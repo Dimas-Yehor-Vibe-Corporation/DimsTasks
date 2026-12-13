@@ -1381,12 +1381,12 @@ function renderTasks(tasks, selectedIds = new Set(), taskLists = [], taskProject
     const selected = selectedIds.has(task.id);
     row.classList.toggle("selected", selected);
     row.setAttribute("aria-selected", String(selected));
+    markSelection(row, task.id, selected);
     renderTaskCardDetails(row, task, taskLists, taskProjects, { contextList, listSections });
     return [task.id, row];
   }));
   if (groupedToday) {
     const groups = new Map(layout.groups.map(group => [group.id, group]));
-    markSelection(row, task.id, selected);
     const placedIds = new Set(layout.groups.flatMap(group => group.taskIds));
     for (const item of layout.items) if (item.type === "task") placedIds.add(item.id);
     const newlyVisible = active.filter(task => !placedIds.has(task.id)).map(task => rows.get(task.id));
