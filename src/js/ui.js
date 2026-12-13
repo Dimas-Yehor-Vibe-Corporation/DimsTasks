@@ -1245,10 +1245,10 @@ function toast(message, options = {}) {
   els.toastMessage.textContent = message;
   els.toast.classList.remove("show", "undoable");
   void els.toast.offsetWidth;
+  const duration = options.duration ?? (toastAction ? 3000 : 1800);
   if (toastAction) {
     els.toast.classList.add("undoable");
     els.toast.style.setProperty("--toast-duration", `${duration}ms`);
-  const duration = options.duration ?? (toastAction ? 3000 : 1800);
   }
   els.toast.classList.add("show");
   toastTimer = setTimeout(hideToast, duration);
