@@ -1336,12 +1336,6 @@ function renderSelectedTodayAction(button, records, selectedIds) {
   button.setAttribute("aria-pressed", String(selected.length > 0 && selected.every(task => task.addedToTodayDate === date)));
 }
 
-function renderTasks(tasks, selectedIds = new Set(), taskLists = [], taskProjects = [], contextList = null, layout = null, selectedGroupIds = new Set(), listSections = []) {
-  const active = tasks.filter(task => !isTaskCompleted(task));
-  const groupSelection = selectedGroupIds.size > 0;
-  const selectionMode = selectedIds.size > 0 || groupSelection;
-  const groupedToday = contextList?.kind === "today" && layout?.groups?.length > 0;
-  const animateSelectionShift = selectionMode !== els.list.classList.contains("selection-mode")
 // Rebuilt rows have no previous computed style. Only animate changed IDs.
 function selectionChanges(container, selector = ".swipe-row", key = "id") {
   const previous = new Set([...container.querySelectorAll(selector + ".selected")].map(row => row.dataset[key]));
@@ -1350,6 +1344,12 @@ function selectionChanges(container, selector = ".swipe-row", key = "id") {
   };
 }
 
+function renderTasks(tasks, selectedIds = new Set(), taskLists = [], taskProjects = [], contextList = null, layout = null, selectedGroupIds = new Set(), listSections = []) {
+  const active = tasks.filter(task => !isTaskCompleted(task));
+  const groupSelection = selectedGroupIds.size > 0;
+  const selectionMode = selectedIds.size > 0 || groupSelection;
+  const groupedToday = contextList?.kind === "today" && layout?.groups?.length > 0;
+  const animateSelectionShift = selectionMode !== els.list.classList.contains("selection-mode")
     && !motionReduced.matches;
   const taskSection = animateSelectionShift ? els.list.closest(".task-section") : null;
   const markSelection = selectionChanges(els.list);
