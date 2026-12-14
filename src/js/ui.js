@@ -1297,7 +1297,7 @@ function renderTaskCardDetails(row, task, taskLists, taskProjects, { contextList
   row.querySelector(".task-list-name").textContent = listLabel;
   taskListBadge.title = listLabel;
   const taskListIcon = taskListBadge.querySelector(".inbox-icon");
-  taskListIcon.className = taskList?.kind === "regular" ? "list-menu-icon" : "inbox-icon";
+  setListGlyph(taskListIcon, taskList);
   const manualToday = task.status === "active" && task.addedToTodayDate === localDateValue();
   row.querySelector(".task-meta-primary").hidden = !task.dueDate && !manualToday && !showTaskList;
   row.querySelector(".task-meta").hidden = !task.dueDate && !manualToday && !hasProjectBadges && !showTaskList;

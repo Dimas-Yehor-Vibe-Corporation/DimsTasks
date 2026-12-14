@@ -473,7 +473,7 @@ function renderProjectTask(task, target = projectEls.taskList) {
   renderTaskProjectBadges(row, task, task.projectId === activeProjectId ? null : project);
   row.querySelector(".task-list-name").textContent = displayListTitle(list);
   const taskListIcon = row.querySelector(".task-list .inbox-icon");
-  taskListIcon.className = list?.kind === "regular" ? "list-menu-icon" : "inbox-icon";
+  setListGlyph(taskListIcon, list);
   const toggle = row.querySelector(".toggle");
   toggle.classList.toggle("done", completed);
   toggle.setAttribute("aria-label", completed ? "Повернути завдання в активні" : "Позначити виконаною");
