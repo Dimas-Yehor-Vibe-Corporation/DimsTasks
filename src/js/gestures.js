@@ -407,15 +407,26 @@ function enableTaskGestures({ container = els.list, onDelete, onAddToday, canAdd
     gesture.followFrame = requestAnimationFrame(renderPreview);
   }
 
-  function updateInsertion(clientY) {
+  function captureInsertionRows(target) {
+    return [...new Set([gesture.placeholder.parentElement, target])]
+      .filter(parent => !parent.hidden)
+      .map(parent => [parent, captureRows(parent)]);
+  }
+
+  function updateInsertion(clientX, clientY) {
     if (gesture.dayGroupDrag) {
-      const placeholder = gesture.placeholder.getBoundingClientRect();
-      if (placeholder.height && clientY >= placeholder.top && clientY < placeholder.bottom) return;
       const outer = [...container.children].filter(row => row.dataset.groupId || row.dataset.id && !gesture.selectedIds.has(row.dataset.id));
-      const group = outer.find(row => row.dataset.groupId
-        && clientY >= row.querySelector(".today-group-heading").getBoundingClientRect().top
-        && clientY < row.getBoundingClientRect().bottom);
+      const group = outer.find(row => {
+        if (!row.dataset.groupId) return false;
+        const bounds = row.getBoundingClientRect();
+        return clientX >= bounds.left && clientX < bounds.right
+          && clientY >= row.querySelector(".today-group-heading").getBoundingClientRect().top
+          && clientY < bounds.bottom;
+      });
       const target = group?.querySelector(".today-group-tasks") || container;
+      const placeholder = gesture.placeholder.getBoundingClientRect();
+      if (target === gesture.placeholder.parentElement
+        && clientY >= placeholder.top && clientY < placeholder.bottom) return;
       const candidates = group ? [...target.children].filter(row => row.dataset.id && !gesture.selectedIds.has(row.dataset.id)) : outer;
       const before = candidates.find(row => {
         const rect = row.getBoundingClientRect();
@@ -428,14 +439,14 @@ function enableTaskGestures({ container = els.list, onDelete, onAddToday, canAdd
       gesture.dropWrapper?.classList.remove("drag-over");
       group?.classList.add("drag-over");
       gesture.dropWrapper = group;
-      const previous = target.hidden ? null : captureRows(target);
+      const previous = captureInsertionRows(target);
       if (before) before.before(gesture.placeholder);
       else target.append(gesture.placeholder);
       gesture.dropGroupId = groupId;
       gesture.lastBeforeId = beforeId;
       gesture.lastBeforeType = beforeType;
       gesture.moved = true;
-      if (previous) animateRows(previous, target);
+      for (const [parent, positions] of previous) animateRows(positions, parent);
       return;
     }
     if (gesture.sectionDrag) {
@@ -450,7 +461,7 @@ function enableTaskGestures({ container = els.list, onDelete, onAddToday, canAdd
       gesture.dropWrapper?.classList.remove("drag-over");
       targetWrapper?.classList.add("drag-over");
       gesture.dropWrapper = targetWrapper;
-      const previous = target.hidden ? null : captureRows(target);
+      const previous = captureInsertionRows(target);
       if (before) before.before(gesture.placeholder);
       else if (target === container && targetWrapper) targetWrapper.before(gesture.placeholder);
       else if (target === container && wrappers.length) wrappers[0].before(gesture.placeholder);
@@ -458,7 +469,7 @@ function enableTaskGestures({ container = els.list, onDelete, onAddToday, canAdd
       gesture.dropSectionId = sectionId;
       gesture.lastBeforeId = beforeId;
       gesture.moved = true;
-      if (previous) animateRows(previous, target);
+      for (const [parent, positions] of previous) animateRows(positions, parent);
       return;
     }
     const candidates = [...gesture.dragContainer.children].filter(row => row.dataset.groupId && gesture.dragContainer === container
@@ -485,7 +496,7 @@ function enableTaskGestures({ container = els.list, onDelete, onAddToday, canAdd
     if (speed) {
       if (scrollContainer) scrollContainer.scrollBy(0, speed);
       else window.scrollBy(0, speed);
-      updateInsertion(clientY);
+      updateInsertion(gesture.lastX, clientY);
     }
     gesture.scrollFrame = requestAnimationFrame(autoScroll);
   }
@@ -502,7 +513,7 @@ function enableTaskGestures({ container = els.list, onDelete, onAddToday, canAdd
     if (gesture.dragging) {
       event.preventDefault();
       positionPreview(event.clientX, event.clientY);
-      updateInsertion(event.clientY);
+      updateInsertion(event.clientX, event.clientY);
       return;
     }
     if (gesture.selectionPress) return;
@@ -554,6 +565,9 @@ function enableTaskGestures({ container = els.list, onDelete, onAddToday, canAdd
   const finishGesture = event => {
     if (!gesture || gesture.pointerId !== event.pointerId) return;
     if (gesture.dragging) {
+      if (gesture.dayGroupDrag && (event.clientX !== gesture.lastX || event.clientY !== gesture.lastY)) {
+        updateInsertion(event.clientX, event.clientY);
+      }
       const finished = gesture;
       gesture = null;
       cancelAnimationFrame(finished.scrollFrame);
@@ -561,7 +575,7 @@ function enableTaskGestures({ container = els.list, onDelete, onAddToday, canAdd
       finished.preview.remove();
       finished.placeholder.remove();
       finished.rows.forEach(row => row.classList.remove("drag-source", "lifted"));
-       finished.dropWrapper?.classList.remove("drag-over");
+      finished.dropWrapper?.classList.remove("drag-over");
       finished.dragContainer.classList.remove("dragging");
       if (finished.sectionDrag || finished.dayGroupDrag) container.classList.remove("dragging");
       finished.row.dataset.swiped = "true";

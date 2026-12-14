@@ -476,11 +476,11 @@ function moveUpcomingGhost(gesture, x, y) {
 async function finishUpcomingGhost(gesture, destination) {
   if (!gesture.ghost) return;
   restoreUpcomingDragRows(gesture);
-  const rect = destination?.getBoundingClientRect()
-    || gesture.source.getBoundingClientRect();
-  const x = rect.left - gesture.sourceRect.left;
-  const y = rect.top - gesture.sourceRect.top;
-  if (!motionReduced.matches) {
+  const target = destination || (gesture.source.isConnected ? gesture.source : null);
+  if (target && !motionReduced.matches) {
+    const rect = target.getBoundingClientRect();
+    const x = rect.left - gesture.sourceRect.left;
+    const y = rect.top - gesture.sourceRect.top;
     const animation = gesture.ghost.animate([
       { transform: gesture.ghost.style.transform, opacity: .94 },
       { transform: `translate3d(${x}px,${y}px,0) scale(.97)`, opacity: 0 }
@@ -488,7 +488,6 @@ async function finishUpcomingGhost(gesture, destination) {
     await waitForMotion(animation);
   }
   gesture.ghost.remove();
-
 }
 function restoreUpcomingDragRows(gesture) {
   gesture.placeholder?.remove();

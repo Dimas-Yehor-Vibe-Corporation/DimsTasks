@@ -38,6 +38,51 @@ const { openTestApp } = require("./e2e-helper");
         await page.mouse.up();
       };
       await card("a" + index).waitFor();
+      if (!index && process.env.DIMSTASKS_MOTION !== "reduce") {
+        const blue = list.locator('[data-group-id="blue"]');
+        const heading = group => group.locator(".today-group-heading");
+        await orange.locator(".today-group-toggle").click();
+        await page.evaluate(() => { selectedTaskIds = new Set(["a0"]); renderCurrentTasks(); });
+        const source = await card("a0").boundingBox();
+        const x = source.x + source.width / 2;
+        const y = source.y + source.height / 2;
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(x, y + 12);
+        await page.locator(".drag-preview").waitFor();
+        await page.evaluate(() => {
+          window.reorderFrames = [];
+          const animate = Element.prototype.animate;
+          Element.prototype.animate = function (frames, options) {
+            if (this.matches('[data-id="b0"],[data-id="c0"]')) {
+              reorderFrames.push({ id: this.dataset.id, frames, options });
+            }
+            return animate.call(this, frames, options);
+          };
+        });
+        for (const group of [orange, blue, orange]) {
+          const box = await heading(group).boundingBox();
+          await page.mouse.move(x, box.y + 8);
+          assert.equal(await group.evaluate(el => el.classList.contains("drag-over")), true);
+        }
+        const slot = await orange.locator(".drag-placeholder").boundingBox();
+        await page.mouse.move(1, slot.y + slot.height / 2);
+        assert.equal(await orange.evaluate(el => el.classList.contains("drag-over")), false);
+        await page.mouse.up();
+        await page.waitForFunction(async date =>
+          (await settingsDb.todayLayout(date)).items.some(item => item.type === "task" && item.id === "a0"), date);
+        const frames = await page.evaluate(() => reorderFrames);
+        assert.ok(frames.filter(frame => frame.id === "b0").length >= 3, JSON.stringify(frames));
+        assert.ok(frames.filter(frame => frame.id === "c0").length >= 3, JSON.stringify(frames));
+        assert.ok(frames.every(({ options }) => options.duration === 240 && options.easing === "cubic-bezier(.2,.8,.2,1)"), JSON.stringify(frames));
+        await page.evaluate(async date => {
+          await settingsDb.saveTodayLayout({ date, groups: [
+            { id: "blue", color: "#3A7BD5", title: null, collapsed: false, taskIds: ["a0", "b0"] },
+            { id: "orange", color: "#E05A3A", title: null, collapsed: true, taskIds: ["c0"] }
+          ], items: [{ type: "group", id: "blue" }, { type: "group", id: "orange" }] }, date);
+          await refresh();
+        }, date);
+      }
       await drag("a" + index, ["a" + index, "b" + index], orange.locator(".today-group-heading"), 8);
       await page.waitForFunction(async ({ date, index }) => {
         const plan = await settingsDb.todayLayout(date);
