@@ -618,7 +618,7 @@ function todayGroupColor(id, ink = false) {
 }
 
 function todayGroupPickerColors() {
-  const colors = ["red", "emerald", "yellow", "orange", "pink", "purple", "lime", "blue"].map(hue => {
+  const colors = ["red", "pink", "orange", "yellow", "lime", "emerald", "blue", "purple"].map(hue => {
     const { id, label } = ACCENT_COLORS.find(color => color.tailwind === hue);
     return [id, label];
   });
