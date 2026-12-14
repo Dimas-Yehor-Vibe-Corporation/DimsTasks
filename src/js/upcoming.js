@@ -5,8 +5,9 @@ let upcomingCalendarMonth = null;
 let upcomingReturnFocus = null;
 let upcomingWeekAnimation = null;
 let upcomingHeightAnimation = null;
-let finishUpcomingScroll = null;
-let upcomingProgrammaticScroll = false;
+let upcomingPageOrigin;
+let upcomingMonthsAhead;
+let upcomingTouchStart = null;
 let upcomingScrollRestore = null;
 let upcomingExpanded = false;
 let upcomingExpandedStart = null;
@@ -17,6 +18,8 @@ const upcoming = {
   feed: document.querySelector("#upcoming-feed"), month: document.querySelector("#upcoming-month"),
   backdrop: document.querySelector("#upcoming-calendar-backdrop"), grid: document.querySelector("#upcoming-calendar-grid")
 };
+const upcomingPastPage = document.querySelector("#upcoming-past-page");
+const upcomingFuturePage = document.querySelector("#upcoming-future-page");
 const upcomingMove = document.querySelector("#upcoming-selection-move");
 const upcomingListOptions = document.querySelector("#upcoming-list-options");
 const upcomingMore = document.querySelector("#upcoming-more");
@@ -24,11 +27,6 @@ const upcomingMonthFormatter = new Intl.DateTimeFormat("uk-UA", { month: "long",
 const upcomingDayFormatter = new Intl.DateTimeFormat("uk-UA", { weekday: "long", day: "numeric", month: "long" });
 const upcomingDateLabel = new Intl.DateTimeFormat("uk-UA", { day: "numeric", month: "long" });
 const upcomingWeekday = new Intl.DateTimeFormat("uk-UA", { weekday: "long" });
-function upcomingAdvance(value, days) {
-  const date = dateFromValue(value);
-  date.setDate(date.getDate() + days);
-  return localDateValue(date);
-}
 function upcomingTasks() {
   return visibleProjectTasks(tasks, projects).filter(task => task.status === "active" && !isTaskCompleted(task) && task.dueDate);
 }
@@ -115,7 +113,7 @@ function renderUpcomingWeek(previousDate = null) {
     previous.scrollTop = oldScroll;
   }
 }
-function appendUpcomingDays(start, count = 21) {
+function buildUpcomingDays(start, end) {
   const today = localDateValue();
   const byDate = new Map();
   for (const task of upcomingTasks()) {
@@ -123,8 +121,7 @@ function appendUpcomingDays(start, count = 21) {
     byDate.get(task.dueDate).push(task);
   }
   const fragment = document.createDocumentFragment();
-  for (let index = 0; index < count; index++) {
-    const value = upcomingAdvance(start, index);
+  for (let value = start; value <= end; value = upcomingAdvance(value, 1)) {
     const day = document.createElement("section");
     day.className = "upcoming-feed-day";
     day.dataset.date = value;
@@ -146,72 +143,81 @@ function appendUpcomingDays(start, count = 21) {
     }
     fragment.append(day);
   }
-  upcoming.feed.append(fragment);
-  if (!upcomingStart) upcomingStart = start;
-  upcomingEnd = upcomingAdvance(start, count - 1);
+  return fragment;
+}
+function revealUpcomingPastPage() {
+  upcomingPastPage.classList.add("revealed");
+}
+function upcomingDayElement(value) {
+  return upcoming.feed.querySelector(`.upcoming-feed-day[data-date="${value}"]`);
+}
+function upcomingFeedOffset(day) {
+  return day.getBoundingClientRect().top - upcoming.feed.getBoundingClientRect().top;
+}
+function loadUpcomingPastPage() {
+  const anchor = upcomingDayElement(upcomingStart);
+  const offset = upcomingFeedOffset(anchor);
+  const start = upcomingAdvance(upcomingStart, -7);
+  upcomingPastPage.after(buildUpcomingDays(start, upcomingAdvance(upcomingStart, -1)));
+  upcomingStart = start;
+  upcoming.feed.scrollTop += upcomingFeedOffset(anchor) - offset;
+  if (document.activeElement === upcomingPastPage)
+    anchor.querySelector("h2").focus({ preventScroll: true });
   renderUpcomingSelection();
 }
-function prependUpcomingDays() {
-  const oldEnd = upcomingEnd;
-  const oldHeight = upcoming.feed.scrollHeight;
-  const oldChildren = upcoming.feed.children.length;
-  const start = upcomingAdvance(upcomingStart, -21);
-  appendUpcomingDays(start);
-  const added = [...upcoming.feed.children].slice(oldChildren);
-  upcoming.feed.prepend(...added);
-  upcomingStart = start;
-  upcomingEnd = oldEnd;
-  upcoming.feed.scrollTop += upcoming.feed.scrollHeight - oldHeight;
-  while (upcoming.feed.children.length > 84) upcoming.feed.lastElementChild.remove();
-  if (upcoming.feed.lastElementChild) upcomingEnd = upcoming.feed.lastElementChild.dataset.date;
+function loadUpcomingFuturePage() {
+  const start = upcomingAdvance(upcomingEnd, 1);
+  upcomingEnd = upcomingMonthBoundary(upcomingPageOrigin, ++upcomingMonthsAhead);
+  upcomingFuturePage.before(buildUpcomingDays(start, upcomingEnd));
+  if (document.activeElement === upcomingFuturePage)
+    upcomingDayElement(start).querySelector("h2").focus({ preventScroll: true });
+  renderUpcomingSelection();
 }
 function rememberUpcomingFeedScroll() {
   if (upcoming.screen.hidden) return;
   const feedTop = upcoming.feed.getBoundingClientRect().top;
-  const anchor = [...upcoming.feed.children].find(day => day.getBoundingClientRect().bottom > feedTop);
-  if (anchor) upcomingScrollRestore = { date: anchor.dataset.date, offset: anchor.getBoundingClientRect().top - feedTop };
+  const anchor = [...upcoming.feed.querySelectorAll(".upcoming-feed-day")]
+    .find(day => day.getBoundingClientRect().bottom > feedTop);
+  if (anchor) upcomingScrollRestore = { date: anchor.dataset.date, offset: upcomingFeedOffset(anchor) };
 }
 function renderUpcomingFeed() {
-  upcoming.feed.replaceChildren();
-  upcomingStart = null;
   const restore = upcomingScrollRestore;
-  const anchorDate = restore?.date || upcomingDate;
-  appendUpcomingDays(upcomingAdvance(anchorDate, -21), 42);
-  const day = upcoming.feed.querySelector(`[data-date="${anchorDate}"]`);
-  upcoming.feed.scrollTop = day.offsetTop - upcoming.feed.offsetTop - (restore?.offset || 0);
   upcomingScrollRestore = null;
+  if (upcomingDate < upcomingStart || upcomingDate > upcomingEnd) {
+    const date = dateFromValue(upcomingDate);
+    const origin = dateFromValue(upcomingPageOrigin);
+    const monthOffset = (date.getFullYear() - origin.getFullYear()) * 12 + date.getMonth() - origin.getMonth();
+    const boundary = upcomingMonthBoundary(upcomingPageOrigin, monthOffset);
+    // A distant calendar jump opens a nearby window without rendering all intervening dates.
+    if (upcomingDate < upcomingMonthBoundary(upcomingStart, -1) || upcomingDate > upcomingMonthBoundary(upcomingEnd, 1)) {
+      upcomingStart = upcomingDate;
+      upcomingMonthsAhead = monthOffset + 1;
+    } else if (upcomingDate < upcomingStart) {
+      upcomingStart = upcomingDate;
+    } else {
+      upcomingMonthsAhead = monthOffset + (upcomingDate >= boundary ? 1 : 0);
+    }
+    upcomingEnd = upcomingMonthBoundary(upcomingPageOrigin, upcomingMonthsAhead);
+  }
+  for (const day of upcoming.feed.querySelectorAll(".upcoming-feed-day")) day.remove();
+  upcomingFuturePage.before(buildUpcomingDays(upcomingStart, upcomingEnd));
+  renderUpcomingSelection();
+  const day = upcomingDayElement(restore?.date || upcomingDate) || upcomingDayElement(upcomingDate);
+  const atHiddenPastEdge = !restore && day.dataset.date === upcomingStart && !upcomingPastPage.classList.contains("revealed");
+  upcoming.feed.scrollTop = atHiddenPastEdge ? 0 : upcoming.feed.scrollTop + upcomingFeedOffset(day) - (restore?.offset || 0);
 }
 function scrollUpcomingToDate(value, animate) {
-  const day = [...upcoming.feed.querySelectorAll(".upcoming-feed-day")].find(item => item.dataset.date === value);
+  const day = upcomingDayElement(value);
   if (!day) return;
-  finishUpcomingScroll?.();
   const feed = upcoming.feed;
-  const top = day.offsetTop - feed.offsetTop;
-  const smooth = animate && !motionReduced.matches && Math.abs(feed.scrollTop - top) > 1;
-  upcomingProgrammaticScroll = smooth;
-  feed.scrollTo({ top, behavior: smooth ? "smooth" : "instant" });
-  if (!smooth) return;
-  // Native smooth scrolling has no fixed duration. Fall back after scroll events stop.
-  let timer;
-  const idle = () => {
-    clearTimeout(timer);
-    timer = setTimeout(finish, motionOptions("navigation").duration);
-  };
-  const finish = () => {
-    clearTimeout(timer);
-    feed.removeEventListener("scroll", idle);
-    feed.removeEventListener("scrollend", finish);
-    upcomingProgrammaticScroll = false;
-    finishUpcomingScroll = null;
-  };
-  finishUpcomingScroll = finish;
-  feed.addEventListener("scroll", idle);
-  feed.addEventListener("scrollend", finish);
-  idle();
+  const atHiddenPastEdge = value === upcomingStart && !upcomingPastPage.classList.contains("revealed");
+  const offset = atHiddenPastEdge ? -feed.scrollTop : upcomingFeedOffset(day);
+  const smooth = animate && !motionReduced.matches && Math.abs(offset) > 1;
+  feed.scrollTo({ top: feed.scrollTop + offset, behavior: smooth ? "smooth" : "instant" });
 }
 function selectUpcomingDate(value, { animate = true } = {}) {
   const previousDate = upcomingDate;
-  const alreadyRendered = [...upcoming.feed.querySelectorAll(".upcoming-feed-day")].some(item => item.dataset.date === value);
+  const alreadyRendered = Boolean(upcomingDayElement(value));
   upcomingDate = value;
   for (const day of upcoming.feed.querySelectorAll(".upcoming-feed-day"))
     day.classList.toggle("selected-day", day.dataset.date === value);
@@ -224,8 +230,15 @@ function selectUpcomingDate(value, { animate = true } = {}) {
   }
   scrollUpcomingToDate(value, animate && alreadyRendered);
 }
-function openUpcoming() {
+function openUpcoming({ date = localDateValue() } = {}) {
   clearSearchDestination();
+  upcomingDate = date;
+  upcomingPageOrigin = localDateValue();
+  upcomingStart = upcomingPageOrigin;
+  upcomingMonthsAhead = 1;
+  upcomingEnd = upcomingMonthBoundary(upcomingPageOrigin, upcomingMonthsAhead);
+  upcomingScrollRestore = null;
+  upcomingPastPage.classList.remove("revealed");
   diagnostics.start("navigation.upcoming");
   closeProjects();
   closeMainMenu();
@@ -374,14 +387,20 @@ window.addEventListener("pointerup", event => {
 window.addEventListener("pointercancel", event => {
   if (upcomingSwipe?.id === event.pointerId) upcomingSwipe = null;
 });
-upcoming.feed.addEventListener("scroll", () => {
-  if (!upcomingProgrammaticScroll && upcoming.feed.scrollTop < 100 && upcomingStart) prependUpcomingDays();
-  if (upcoming.feed.scrollTop + upcoming.feed.clientHeight < upcoming.feed.scrollHeight - 500) return;
-  if (upcoming.feed.querySelectorAll(".upcoming-feed-day").length >= 84) return;
-  appendUpcomingDays(upcomingAdvance(upcomingEnd, 1));
-});
-upcoming.feed.addEventListener("wheel", () => { upcomingProgrammaticScroll = false; }, { passive: true });
-upcoming.feed.addEventListener("touchstart", () => { upcomingProgrammaticScroll = false; }, { passive: true });
+upcomingPastPage.addEventListener("focus", revealUpcomingPastPage);
+upcomingPastPage.addEventListener("click", loadUpcomingPastPage);
+upcomingFuturePage.addEventListener("click", loadUpcomingFuturePage);
+upcoming.feed.addEventListener("wheel", event => {
+  if (event.deltaY < 0 && upcoming.feed.scrollTop <= 1) revealUpcomingPastPage();
+}, { passive: true });
+upcoming.feed.addEventListener("touchstart", event => {
+  upcomingTouchStart = event.touches.length === 1 ? event.touches[0].clientY : null;
+}, { passive: true });
+upcoming.feed.addEventListener("touchmove", event => {
+  if (!upcomingTaskGesture?.dragging && upcomingTouchStart !== null && event.touches.length === 1
+    && event.touches[0].clientY - upcomingTouchStart > 12 && upcoming.feed.scrollTop <= 1)
+    revealUpcomingPastPage();
+}, { passive: true });
 upcoming.feed.addEventListener("click", event => {
   if (upcomingSuppressTaskClick) { upcomingSuppressTaskClick = false; event.preventDefault(); return; }
   const heading = event.target.closest(".upcoming-feed-day h2");
@@ -395,6 +414,8 @@ upcoming.feed.addEventListener("click", event => {
   else if (event.target.closest(".task-open")) openTaskDetails(task);
 });
 upcoming.feed.addEventListener("keydown", event => {
+  if (upcoming.feed.scrollTop <= 1 && ["ArrowUp", "PageUp", "Home"].includes(event.key))
+    revealUpcomingPastPage();
   if (event.target.matches(".upcoming-feed-day h2") && ["Enter", " "].includes(event.key)) {
     event.preventDefault();
     selectUpcomingDate(event.target.parentElement.dataset.date);
@@ -526,11 +547,8 @@ function scrollUpcomingDuringDrag() {
   if (!gesture?.dragging) return;
   const bounds = upcoming.feed.getBoundingClientRect();
   if (gesture.currentY < bounds.top + 45) {
-    if (upcoming.feed.scrollTop <= 0) prependUpcomingDays();
     upcoming.feed.scrollBy(0, -12);
   } else if (gesture.currentY > bounds.bottom - 45) {
-    if (upcoming.feed.scrollTop + upcoming.feed.clientHeight >= upcoming.feed.scrollHeight - 5 && upcoming.feed.children.length < 84)
-      appendUpcomingDays(upcomingAdvance(upcomingEnd, 1));
     upcoming.feed.scrollBy(0, 12);
   }
   moveUpcomingGhost(gesture, gesture.currentX, gesture.currentY);

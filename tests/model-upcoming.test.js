@@ -38,3 +38,17 @@ test("upcoming reorder keeps a selected block together and scopes positions to i
   assert.ok(context.compareUpcomingTasks({ ...ordered[1], dueDate: nextDate },
     { ...ordered[0], dueDate: nextDate }) < 0);
 });
+
+test("upcoming month boundaries clamp short months without shifting the anchor day", () => {
+  assert.equal(context.upcomingMonthBoundary("2026-01-31", 1), "2026-02-28");
+  assert.equal(context.upcomingMonthBoundary("2026-01-31", 2), "2026-03-31");
+  assert.equal(context.upcomingMonthBoundary("2024-01-31", 1), "2024-02-29");
+  assert.equal(context.upcomingMonthBoundary("2026-12-31", 1), "2027-01-31");
+});
+
+test("upcoming week boundaries cross a year and remain adjacent", () => {
+  const start = context.upcomingAdvance("2027-01-04", -7);
+  assert.equal(start, "2026-12-28");
+  assert.equal(context.upcomingAdvance(start, -7), "2026-12-21");
+  assert.equal(context.upcomingAdvance(start, 7), "2027-01-04");
+});

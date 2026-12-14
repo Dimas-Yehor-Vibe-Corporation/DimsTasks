@@ -95,6 +95,11 @@ const { openTestApp } = require("./e2e-helper");
     await page.mouse.up();
     await page.waitForFunction(earlier => tasks.some(task => task.title === "Назад у Скоро" && task.dueDate === earlier), dates.earlier);
     assert.equal(await page.evaluate(async () => (await taskDb.all()).find(task => task.title === "Назад у Скоро")?.dueDate), dates.earlier);
+    await page.locator("#upcoming-feed").evaluate(feed => {
+      feed.scrollTop = 0;
+      feed.dispatchEvent(new WheelEvent("wheel", { deltaY: -100 }));
+    });
+    await page.locator("#upcoming-past-page").click();
     const yesterday = await page.evaluate(() => {
       selectUpcomingDate(localDateValue(), { animate: false });
       return upcomingAdvance(localDateValue(), -1);

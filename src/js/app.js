@@ -4792,8 +4792,7 @@ async function restoreMobileNavigation(view) {
       openProjects();
       if (view.projectId && projects.some(project => project.id === view.projectId)) openProject(view.projectId, { showOverdue: false });
     } else if (view.screen === "upcoming") {
-      upcomingDate = view.upcomingDate || localDateValue();
-      openUpcoming();
+      openUpcoming({ date: view.upcomingDate || localDateValue() });
     } else {
       openList(lists.some(list => list.id === view.listId) || isDayList(view.listId)
         ? view.listId : INBOX_LIST_ID);
