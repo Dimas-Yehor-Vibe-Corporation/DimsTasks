@@ -247,7 +247,7 @@ SOFTWARE.
   --blue-4:#4DABF7;
   --gray-4:#CED4DA;
   --short-group-red:var(--red-4);
-  --short-group-emerald:var(--green-4);
+  --short-group-emerald:var(--open-props-list-teal,var(--teal-4));
   --short-group-yellow:var(--yellow-4);
   --short-group-orange:var(--orange-4);
   --short-group-pink:var(--pink-4);
@@ -258,7 +258,7 @@ SOFTWARE.
 }
 :root[data-open-props]:not([data-theme="dark"]) {
   --short-group-red:#FA5252;
-  --short-group-emerald:#40C057;
+  --short-group-emerald:var(--open-props-list-teal,#12B886);
   --short-group-yellow:#FAB005;
   --short-group-orange:#FD7E14;
   --short-group-pink:#E64980;
@@ -267,4 +267,12 @@ SOFTWARE.
   --short-group-blue:#228BE6;
   --short-group-slate:#868E96;
   --short-group-ink-weight:60%;
+}
+
+/* List colors with no Tailwind interface accent. */
+:root:is([data-accent="brown"],[data-accent="sand"]) {
+  --accent:color-mix(in srgb,var(--palette-interface-accent) 65%,black);
+}
+:root[data-theme="dark"]:is([data-accent="brown"],[data-accent="sand"]) {
+  --accent:color-mix(in srgb,var(--palette-interface-accent) 65%,white);
 }

@@ -26,7 +26,6 @@ const { openTestApp } = require("./e2e-helper");
     await page.locator(".today-group").waitFor();
     assert.equal(await page.locator(".today-group-label").first().textContent(), "Синя · 1");
     assert.deepEqual(await page.locator("#task-list > li").evaluateAll(items => items.map(item => item.className.includes("today-group") ? "group" : item.dataset.id)), ["group", "group-ui-b", "group-ui-c", "group-ui-d"]);
-    assert.equal(await page.locator("#today-order-hint").isVisible(), false);
     const groupToggle = page.locator(".today-group-toggle").first();
     await groupToggle.click();
     await page.waitForFunction(async () => (await appDb.get("settings", dayPlanId(localDateValue()))).groups[0].collapsed === true);
@@ -64,7 +63,7 @@ const { openTestApp } = require("./e2e-helper");
     assert.deepEqual((await page.evaluate(() => appDb.get("settings", dayPlanId(localDateValue())))).groups[0].taskIds, ["group-ui-b", "group-ui-c", "group-ui-a"]);
 
     await page.evaluate(() => selectTask("group-ui-b"));
-    assert.equal(await page.locator("#today-order-hint").isVisible(), true);
+    assert.equal(await page.locator("#today-order-hint").count(), 0);
     await page.click("#group-selected");
     await page.click('[data-color="#3A7BD5"]');
     assert.deepEqual((await page.evaluate(() => appDb.get("settings", dayPlanId(localDateValue())))).groups[0].taskIds, ["group-ui-b", "group-ui-c", "group-ui-a"]);

@@ -41,7 +41,6 @@ const els = {
   todayGroupRenameInput: document.querySelector("#today-group-rename-input"),
   todayGroupRenameError: document.querySelector("#today-group-rename-error"),
   todayGroupRenameCancel: document.querySelector("#today-group-rename-cancel"),
-  todayOrderHint: document.querySelector("#today-order-hint"),
   todayGroupBackdrop: document.querySelector("#today-group-backdrop"),
   todayGroupDialog: document.querySelector("#today-group-dialog"),
   todayGroupOptions: document.querySelector("#today-group-options"),
@@ -549,16 +548,6 @@ function setActivePrimaryNav(name) {
   }
 }
 
-const interfaceAccentLabels = new Map([
-  ["default", "За замовчуванням"], ["red", "Червоний"], ["orange", "Помаранчевий"],
-  ["amber", "Бурштиновий"], ["yellow", "Жовтий"], ["lime", "Лаймовий"],
-  ["green", "Зелений"], ["emerald", "Смарагдовий"], ["teal", "Бірюзовий"],
-  ["cyan", "Блакитний"], ["sky", "Небесний"], ["blue", "Синій"], ["indigo", "Індиго"],
-  ["violet", "Фіолетовий"], ["purple", "Пурпурний"], ["fuchsia", "Фуксія"],
-  ["pink", "Рожевий"], ["rose", "Трояндовий"], ["slate", "Сланцевий"],
-  ["stone", "Кам'яний"], ["taupe", "Коричнево-сірий"]
-]);
-
 function accentColor(id, ink = false) {
   const color = ACCENT_COLORS.find(color => color.id === resolveAccentColorId(id, "tailwind"));
   if (!color) return "var(--muted)";
@@ -593,17 +582,6 @@ function renderOpenProps(palette) {
   }
 }
 
-function activeAccentColors() {
-  if (document.documentElement.dataset.groupPalette !== "tailwind") {
-    return ACCENT_COLORS.filter(color => color.openColor);
-  }
-  return [
-    "red", "orange", "yellow", "lime", "emerald", "blue", "violet", "pink", "slate",
-    "amber", "green", "teal", "cyan", "sky", "indigo", "purple", "fuchsia", "rose", "stone", "taupe"
-  ]
-    .map(id => ACCENT_COLORS.find(color => color.tailwind === id));
-}
-
 function todayGroupColor(id, ink = false) {
   if (id === SAND_COLOR_ID) {
     const fill = listColor(id);
@@ -618,7 +596,7 @@ function todayGroupColor(id, ink = false) {
 }
 
 function todayGroupPickerColors() {
-  const colors = ["red", "pink", "orange", "yellow", "lime", "emerald", "blue", "purple"].map(hue => {
+  const colors = ["red", "orange", "yellow", "lime", "emerald", "blue", "purple", "pink"].map(hue => {
     const { id, label } = ACCENT_COLORS.find(color => color.tailwind === hue);
     return [id, label];
   });
@@ -640,19 +618,42 @@ function createColorOption(name, id, label, selected, dot) {
 }
 
 function renderInterfaceAccent(value) {
-  const selected = interfaceAccentLabels.has(value) ? value : "default";
-  document.documentElement.dataset.accent = selected;
+  const root = document.documentElement;
   const options = document.querySelector("#interface-accent-options .color-options");
-  if (options.childElementCount) {
+  const colors = Array.from(OPEN_PROPS_LIST_COLORS, ([id, { label }]) => ({
+    id,
+    label,
+    key: ACCENT_COLORS.find(color => color.id === id)?.tailwind || id
+  }));
+  const legacy = ACCENT_COLORS.find(color => color.tailwind === value);
+  const active = colors.find(color => color.key === value)
+    || (legacy && { id: legacy.id, label: legacy.tailwindLabel || legacy.label, key: legacy.tailwind });
+  const selected = active?.key || "default";
+  options.dataset.preferredAccent = value || "default";
+  root.dataset.accent = selected;
+  root.style.setProperty("--palette-interface-accent",
+    active ? (selected === "brown" || selected === SAND_COLOR_ID ? listColor(active.id) : accentColor(active.id)) : "");
+
+  const legacyKey = active && !colors.some(color => color.key === selected) ? selected : "";
+  if (options.dataset.legacyAccent === legacyKey) {
     for (const input of options.querySelectorAll("input")) input.checked = input.value === selected;
     return;
   }
-  options.replaceChildren(...Array.from(interfaceAccentLabels, ([id, label]) => {
+
+  const restoreFocus = options.contains(document.activeElement);
+  options.dataset.legacyAccent = legacyKey;
+  options.replaceChildren(...[
+    { key: "default", label: "За замовчуванням" },
+    ...colors,
+    ...(legacyKey ? [active] : [])
+  ].map(({ id, key, label }) => {
     const dot = document.createElement("span");
     dot.className = "interface-accent-swatch";
-    dot.dataset.accent = id;
-    return createColorOption("interfaceAccent", id, label, selected, dot);
+    dot.dataset.accent = key;
+    if (id) dot.style.backgroundColor = listColor(id);
+    return createColorOption("interfaceAccent", key, label, selected, dot);
   }));
+  if (restoreFocus) options.querySelector("input:checked").focus({ preventScroll: true });
 }
 
 function setListGlyph(icon, list, systemClass = "inbox-icon") {
@@ -1368,7 +1369,6 @@ function renderTasks(tasks, selectedIds = new Set(), taskLists = [], taskProject
   els.renameSelectedGroup.disabled = selectedGroupIds.size !== 1;
   els.recolorSelectedGroup.disabled = selectedGroupIds.size !== 1;
   els.groupSelected.hidden = contextList?.kind !== "today" || !selectedIds.size;
-  els.todayOrderHint.hidden = !groupedToday || !selectionMode;
   const allSelected = active.length > 0 && active.every(task => selectedIds.has(task.id));
   els.selectAllTasks.setAttribute("aria-pressed", String(allSelected));
   renderSelectedTodayAction(els.addSelectedToday, active, selectedIds);
