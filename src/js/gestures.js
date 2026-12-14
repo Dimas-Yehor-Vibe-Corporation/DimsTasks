@@ -252,58 +252,67 @@ function animateRows(previous, dragContainer) {
   }
 }
 
+const pendingTaskSwipes = new Set();
+
 function enableTaskGestures({ container = els.list, onDelete, onAddToday, canAddToday = () => true, isSelectionMode, isSelected, onLongPress, onSelectOnly, getSelectedIds, onReorder, requireSelectionForDrag = false, canDragRow = () => true, sectionDragEnabled = () => false, dayGroupDragEnabled = () => false, swipeOnly = false }) {
   let gesture = null;
+  const recognitionThreshold = 8;
   const maxReveal = 112;
   const deleteThreshold = 72;
   const returns = new WeakMap();
-  function settle(row, card) {
-    row.classList.remove("swiping", "swiping-today", "lifted");
+  function setSwipeDirection(row, dx) {
+    row.classList.toggle("swiping", dx < 0);
+    row.classList.toggle("swiping-today", dx > 0);
+  }
+
+  function settle(row, card, dx) {
+    row.style.setProperty("--swipe-release-start", dx + "px");
     row.classList.add("settling");
     card.style.removeProperty("transform");
     const finish = () => {
       if (returns.get(row) !== finish) return;
       returns.delete(row);
-      row.classList.remove("settling");
+      row.classList.remove("settling", "swiping", "swiping-today");
+      row.style.removeProperty("--swipe-release-start");
     };
     returns.set(row, finish);
-    afterMotion(card, ["transform"], finish);
+    afterMotion(card, ["swipe-return"], finish);
   }
 
   function commitSwipe(row, card, dx, today) {
     const id = row.dataset.id;
     const state = today ? "adding-today" : "deleting";
     row.style.setProperty("--swipe-release-start", dx + "px");
-    row.classList.remove("swiping");
+    pendingTaskSwipes.add(id);
+    setSwipeDirection(row, 0);
     row.classList.add(state);
+    card.style.removeProperty("transform");
     row.dataset.swiped = "true";
     afterMotion(card, [today ? "swipe-today-return" : "swipe-delete-out"], async () => {
       try {
         await (today ? onAddToday(id) : onDelete(id));
       } finally {
-        row.classList.remove(state, "swiping-today");
+        pendingTaskSwipes.delete(id);
+        row.classList.remove(state);
         row.style.removeProperty("--swipe-release-start");
-        card.style.removeProperty("transform");
       }
     });
   }
   let momentumFrame = null;
 
   container.addEventListener("pointerdown", event => {
-    if (swipeOnly) {
-      if (!event.isPrimary || isSelectionMode()) return;
-      const previous = event.target.closest(".swipe-row");
-      if (previous) delete previous.dataset.swiped;
-    }
+    if (!event.isPrimary || gesture || swipeOnly && isSelectionMode()) return;
     if (event.target.closest(".toggle, button:not(.task-open)")) return;
     const card = event.target.closest(".task-card");
     if (!card || !container.contains(card) || event.button > 0) return;
     cancelAnimationFrame(momentumFrame);
     const row = card.closest(".swipe-row");
     if (!row || !row.dataset.id) return;
-    if (row.matches(".adding-today,.deleting")) return;
-    returns.delete(row);
-    row.classList.remove("settling");
+    if (pendingTaskSwipes.has(row.dataset.id)) {
+      row.dataset.swiped = "true";
+      return;
+    }
+    delete row.dataset.swiped;
     gesture = { row, card, dragContainer: row.parentElement, id: row.dataset.id, pointerId: event.pointerId, pointerType: event.pointerType, canDrag: isSelectionMode() && canDragRow(row), startX: event.clientX, startY: event.clientY, lastY: event.clientY, dx: 0, horizontal: false, scrolling: false, longPress: false, dragging: false };
     if (swipeOnly) return;
     if (!gesture.canDrag) row.classList.add("pressing");
@@ -486,7 +495,7 @@ function enableTaskGestures({ container = els.list, onDelete, onAddToday, canAdd
     if (!gesture || gesture.pointerId !== event.pointerId) return;
     const dx = event.clientX - gesture.startX;
     const dy = event.clientY - gesture.startY;
-    if (swipeOnly && !gesture.horizontal && (isSelectionMode() || Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx))) {
+    if (swipeOnly && !gesture.horizontal && (isSelectionMode() || Math.abs(dy) > recognitionThreshold && Math.abs(dy) > Math.abs(dx))) {
       gesture = null;
       return;
     }
@@ -502,11 +511,11 @@ function enableTaskGestures({ container = els.list, onDelete, onAddToday, canAdd
       startDrag(event);
       return;
     }
-    if (Math.abs(dx) > 8 || Math.abs(dy) > 8) {
+    if (Math.abs(dx) > recognitionThreshold || Math.abs(dy) > recognitionThreshold) {
       clearTimeout(gesture.longPressTimer);
       gesture.row?.classList.remove("pressing");
     }
-    if (gesture.scrolling || (!gesture.horizontal && Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 8)) {
+    if (gesture.scrolling || (!gesture.horizontal && Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > recognitionThreshold)) {
       event.preventDefault();
       gesture.scrolling = true;
       gesture.row.dataset.swiped = "true";
@@ -521,17 +530,25 @@ function enableTaskGestures({ container = els.list, onDelete, onAddToday, canAdd
       gesture.lastY = event.clientY;
       return;
     }
-    if (gesture.canDrag || dx > 0 && !canAddToday(gesture.id)) return;
-    if (Math.abs(dx) > 8) {
+    const { row, card, id } = gesture;
+    if (gesture.canDrag || isSelectionMode() || container.classList.contains("selection-mode") || !container.contains(row)) return;
+    const canSwipeRight = canAddToday(id);
+    if (!gesture.horizontal) {
+      if (Math.abs(dx) <= recognitionThreshold || dx > 0 && !canSwipeRight) return;
+      const finishReturn = returns.get(row);
+      const transform = finishReturn ? getComputedStyle(card).transform : "none";
+      const visibleX = transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m41;
+      // Absorb the recognition distance and pick up any interrupted return in place.
+      gesture.swipeOrigin = visibleX - Math.sign(dx) * recognitionThreshold;
+      finishReturn?.();
       gesture.horizontal = true;
-      gesture.row.dataset.swiped = "true";
+      row.dataset.swiped = "true";
     }
-    if (!gesture.horizontal) return;
     event.preventDefault();
-    gesture.dx = Math.max(-maxReveal, Math.min(maxReveal, dx));
-    gesture.row.classList.add("swiping");
-    gesture.row.classList.toggle("swiping-today", gesture.dx > 0);
-    gesture.card.style.transform = `translateX(${gesture.dx}px)`;
+    gesture.actionDx = dx;
+    gesture.dx = Math.max(-maxReveal, Math.min(canSwipeRight ? maxReveal : 0, dx + gesture.swipeOrigin));
+    setSwipeDirection(row, gesture.dx);
+    card.style.transform = `translateX(${gesture.dx}px)`;
   });
 
   const finishGesture = event => {
@@ -553,7 +570,7 @@ function enableTaskGestures({ container = els.list, onDelete, onAddToday, canAdd
         movedIds: finished.sectionDrag || finished.dayGroupDrag ? finished.rows.map(row => row.dataset.id) : null });
       return;
     }
-    const { row, card, dx, horizontal, scrolling, longPress, longPressTimer, scrollVelocity } = gesture;
+    const { row, card, dx, actionDx, horizontal, scrolling, longPress, longPressTimer, scrollVelocity } = gesture;
     gesture = null;
     clearTimeout(longPressTimer);
     if (swipeOnly && !horizontal) return;
@@ -573,17 +590,19 @@ function enableTaskGestures({ container = els.list, onDelete, onAddToday, canAdd
       };
       momentumFrame = requestAnimationFrame(coast);
     }
-    if (longPress || scrolling) return;
-    if (!isSelectionMode() && horizontal && dx >= deleteThreshold && canAddToday(row.dataset.id)) {
+    if (longPress || scrolling || !horizontal) return;
+    const canCommit = container.contains(row) && !isSelectionMode()
+      && !container.classList.contains("selection-mode") && !pendingTaskSwipes.has(row.dataset.id);
+    if (canCommit && actionDx >= deleteThreshold && dx > 0 && canAddToday(row.dataset.id)) {
       commitSwipe(row, card, dx, true);
-    } else if (!isSelectionMode() && horizontal && dx <= -deleteThreshold) {
+    } else if (canCommit && actionDx <= -deleteThreshold && dx < 0) {
       commitSwipe(row, card, dx, false);
-    } else if (horizontal) settle(row, card);
+    } else settle(row, card, dx);
   };
 
   const cancelGesture = event => {
     if (!gesture || gesture.pointerId !== event.pointerId) return;
-    const { row, card, dragContainer, dropWrapper, sectionDrag, dayGroupDrag, longPressTimer, dragging, preview, placeholder, rows = [], scrollFrame, followFrame } = gesture;
+    const { row, card, dx, horizontal, dragContainer, dropWrapper, sectionDrag, dayGroupDrag, longPressTimer, dragging, preview, placeholder, rows = [], scrollFrame, followFrame } = gesture;
     row?.classList.remove("pressing");
     gesture = null;
     clearTimeout(longPressTimer);
@@ -598,11 +617,12 @@ function enableTaskGestures({ container = els.list, onDelete, onAddToday, canAdd
       if (sectionDrag || dayGroupDrag) container.classList.remove("dragging");
       return;
     }
-    settle(row, card);
+    row?.classList.remove("lifted");
+    if (horizontal) settle(row, card, dx);
   };
 
-  pointerTarget.addEventListener("pointerup", finishGesture);
-  pointerTarget.addEventListener("pointercancel", cancelGesture);
+  window.addEventListener("pointerup", finishGesture);
+  window.addEventListener("pointercancel", cancelGesture);
   container.addEventListener("lostpointercapture", event => {
     if (gesture?.card === event.target && !gesture.dragging) cancelGesture(event);
   });

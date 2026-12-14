@@ -187,23 +187,13 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
-:root[data-open-props] {
-  --op-tight:.25rem;
-  --op-gap:.5rem;
-  --op-inset:calc(var(--op-gap) + var(--op-tight));
-  --op-section:1rem;
-  --op-panel:1.25rem;
-  --op-radius-small:5px;
-  --op-radius-control:calc(2 * var(--op-radius-small));
-  --op-radius-panel:1rem;
-  --op-stroke:2px;
 /* Open Props ease-3 and ease-out-3 are shared across appearance modes. */
 :root {
   --op-feedback:cubic-bezier(.25,0,.3,1);
   --op-reveal:cubic-bezier(0,0,.3,1);
   --ease-reorder:cubic-bezier(.2,.8,.2,1);
-  --ease-return:cubic-bezier(.18,1.12,.32,1);
-  --ease-delete:cubic-bezier(.45,0,1,1);
+  --ease-swipe-rest:cubic-bezier(0,0,.75,1); /* Open Props: --ease-out-1 */
+  --ease-delete:cubic-bezier(.50,0,1,1); /* Open Props: --ease-in-2 */
   --ease-dismiss:cubic-bezier(.4,0,1,1);
   --motion-press:120ms;
   --motion-feedback:150ms;
@@ -223,6 +213,16 @@ SOFTWARE.
   --motion-complete:400ms;
 }
 
+:root[data-open-props] {
+  --op-tight:.25rem;
+  --op-gap:.5rem;
+  --op-inset:calc(var(--op-gap) + var(--op-tight));
+  --op-section:1rem;
+  --op-panel:1.25rem;
+  --op-radius-small:5px;
+  --op-radius-control:calc(2 * var(--op-radius-small));
+  --op-radius-panel:1rem;
+  --op-stroke:2px;
   --op-depth:12%;
   --shadow-control:0 1px 2px -1px rgb(0 0 0 / var(--op-depth));
   --shadow-sheet:0 3px 5px -2px rgb(0 0 0 / var(--op-depth)),0 7px 14px -5px rgb(0 0 0 / var(--op-depth));

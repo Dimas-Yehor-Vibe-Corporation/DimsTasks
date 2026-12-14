@@ -1242,13 +1242,13 @@ function hideToast() {
 function toast(message, options = {}) {
   clearTimeout(toastTimer);
   toastAction = options.action || null;
+  const duration = options.duration ?? (toastAction ? 3000 : 1800);
   els.toastMessage.textContent = message;
   els.toast.classList.remove("show", "undoable");
   void els.toast.offsetWidth;
   if (toastAction) {
     els.toast.classList.add("undoable");
     els.toast.style.setProperty("--toast-duration", `${duration}ms`);
-  const duration = options.duration ?? (toastAction ? 3000 : 1800);
   }
   els.toast.classList.add("show");
   toastTimer = setTimeout(hideToast, duration);
@@ -1336,12 +1336,6 @@ function renderSelectedTodayAction(button, records, selectedIds) {
   button.setAttribute("aria-pressed", String(selected.length > 0 && selected.every(task => task.addedToTodayDate === date)));
 }
 
-function renderTasks(tasks, selectedIds = new Set(), taskLists = [], taskProjects = [], contextList = null, layout = null, selectedGroupIds = new Set(), listSections = []) {
-  const active = tasks.filter(task => !isTaskCompleted(task));
-  const groupSelection = selectedGroupIds.size > 0;
-  const selectionMode = selectedIds.size > 0 || groupSelection;
-  const groupedToday = contextList?.kind === "today" && layout?.groups?.length > 0;
-  const animateSelectionShift = selectionMode !== els.list.classList.contains("selection-mode")
 // Rebuilt rows have no previous computed style. Only animate changed IDs.
 function selectionChanges(container, selector = ".swipe-row", key = "id") {
   const previous = new Set([...container.querySelectorAll(selector + ".selected")].map(row => row.dataset[key]));
@@ -1350,9 +1344,15 @@ function selectionChanges(container, selector = ".swipe-row", key = "id") {
   };
 }
 
+function renderTasks(tasks, selectedIds = new Set(), taskLists = [], taskProjects = [], contextList = null, layout = null, selectedGroupIds = new Set(), listSections = []) {
+  const active = tasks.filter(task => !isTaskCompleted(task));
+  const markSelection = selectionChanges(els.list);
+  const groupSelection = selectedGroupIds.size > 0;
+  const selectionMode = selectedIds.size > 0 || groupSelection;
+  const groupedToday = contextList?.kind === "today" && layout?.groups?.length > 0;
+  const animateSelectionShift = selectionMode !== els.list.classList.contains("selection-mode")
     && !motionReduced.matches;
   const taskSection = animateSelectionShift ? els.list.closest(".task-section") : null;
-  const markSelection = selectionChanges(els.list);
   const previousSectionTop = taskSection?.getBoundingClientRect().top;
   taskSection?.getAnimations().forEach(animation => animation.cancel());
   els.shell.classList.toggle("selection-active", selectionMode);
@@ -1380,13 +1380,13 @@ function selectionChanges(container, selector = ".swipe-row", key = "id") {
       ? task.dueDate === localDateValue() ? "Зняти сонце" : "Із «Сьогодні»" : "До «Сьогодні»";
     const selected = selectedIds.has(task.id);
     row.classList.toggle("selected", selected);
+    markSelection(row, task.id, selected);
     row.setAttribute("aria-selected", String(selected));
     renderTaskCardDetails(row, task, taskLists, taskProjects, { contextList, listSections });
     return [task.id, row];
   }));
   if (groupedToday) {
     const groups = new Map(layout.groups.map(group => [group.id, group]));
-    markSelection(row, task.id, selected);
     const placedIds = new Set(layout.groups.flatMap(group => group.taskIds));
     for (const item of layout.items) if (item.type === "task") placedIds.add(item.id);
     const newlyVisible = active.filter(task => !placedIds.has(task.id)).map(task => rows.get(task.id));
