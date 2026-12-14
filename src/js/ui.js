@@ -1380,8 +1380,8 @@ function renderTasks(tasks, selectedIds = new Set(), taskLists = [], taskProject
       ? task.dueDate === localDateValue() ? "Зняти сонце" : "Із «Сьогодні»" : "До «Сьогодні»";
     const selected = selectedIds.has(task.id);
     row.classList.toggle("selected", selected);
-    markSelection(row, task.id, selected);
     row.setAttribute("aria-selected", String(selected));
+    markSelection(row, task.id, selected);
     renderTaskCardDetails(row, task, taskLists, taskProjects, { contextList, listSections });
     return [task.id, row];
   }));
