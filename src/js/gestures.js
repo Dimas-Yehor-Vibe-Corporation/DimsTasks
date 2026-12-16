@@ -74,6 +74,47 @@ function enableKeyboardReorder({ container, items, idOf, selectedIds, reorder })
 function enableListReordering({ container = els.mainMenuLists, onReorder, isSelectionMode, isSelected, onLongPress, onSelectOnly, getSelectedIds }) {
   let gesture = null;
   let saving = false;
+  let momentumFrame = null;
+  const mainMenu = container === els.mainMenuLists ? els.mainMenu : null;
+  const velocityWindow = 80;
+
+  function stopMomentum() {
+    if (momentumFrame === null) return;
+    cancelAnimationFrame(momentumFrame);
+    momentumFrame = null;
+  }
+
+  function startMomentum(samples, releaseTime) {
+    if (!samples || motionReduced.matches) return;
+    const first = samples[0];
+    const last = samples.at(-1);
+    const duration = releaseTime - first.time;
+    if (first === last || duration <= 0 || releaseTime - last.time >= velocityWindow) return;
+    let velocity = Math.max(-2.5, Math.min(2.5, (first.y - last.y) / duration));
+    if (Math.abs(velocity) <= .08) return;
+
+    let position = container.scrollTop;
+    let lastTime = performance.now();
+    function coast(now) {
+      momentumFrame = null;
+      if (mainMenu.hidden || !mainMenu.classList.contains("is-open") || motionReduced.matches) return;
+      const elapsed = Math.min(now - lastTime, 32);
+      lastTime = now;
+      position += velocity * elapsed;
+      const max = container.scrollHeight - container.clientHeight;
+      position = Math.max(0, Math.min(max, position));
+      container.scrollTop = position;
+      velocity *= Math.pow(.94, elapsed / 16);
+      if (position > 0 && position < max && Math.abs(velocity) > .08) {
+        momentumFrame = requestAnimationFrame(coast);
+      }
+    }
+    momentumFrame = requestAnimationFrame(coast);
+  }
+
+  mainMenu?.addEventListener("pointerdown", event => {
+    if (event.pointerType === "touch") stopMomentum();
+  }, true);
   // The list can render new rows after a long press. Keep tracking the pointer.
   const pointerTarget = window;
   const rowAnimations = new WeakMap();
@@ -204,7 +245,10 @@ function enableListReordering({ container = els.mainMenuLists, onReorder, isSele
     if (saving || !item || !event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
     if (container !== els.mainMenuLists) delete container.dataset.suppressListClick;
     gesture = { item, id: item.dataset.listId, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, lastY: event.clientY, ready: event.pointerType === "mouse", scrolling: false, dragging: false };
-    if (container === els.mainMenuLists || event.pointerType !== "mouse") item.setPointerCapture?.(event.pointerId);
+    if (mainMenu && event.pointerType === "touch") {
+      gesture.scrollSamples = [{ y: event.clientY, time: event.timeStamp }];
+    }
+    if (mainMenu || event.pointerType !== "mouse") item.setPointerCapture?.(event.pointerId);
     gesture.longPressTimer = setTimeout(() => {
       if (!gesture || gesture.pointerId !== event.pointerId) return;
       gesture.ready = true;
@@ -244,6 +288,12 @@ function enableListReordering({ container = els.mainMenuLists, onReorder, isSele
       gesture.scrolling = true;
       container.dataset.suppressListClick = gesture.id;
       container.scrollBy(0, gesture.lastY - event.clientY);
+      const samples = gesture.scrollSamples;
+      if (samples && event.clientY !== gesture.lastY) {
+        const time = event.timeStamp;
+        while (samples.length > 1 && time - samples[1].time >= velocityWindow) samples.shift();
+        samples.push({ y: event.clientY, time });
+      }
       gesture.lastY = event.clientY;
       return;
     }
@@ -256,7 +306,10 @@ function enableListReordering({ container = els.mainMenuLists, onReorder, isSele
     gesture = null;
     clearTimeout(finished.longPressTimer);
     finished.item?.classList.remove("lifted");
-    if (!finished.dragging) return;
+    if (!finished.dragging) {
+      if (!cancelled && finished.scrolling) startMomentum(finished.scrollSamples, event.timeStamp);
+      return;
+    }
     cancelAnimationFrame(finished.followFrame);
     finished.preview.remove();
     try {
