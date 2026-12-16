@@ -109,11 +109,13 @@ const { openTestApp } = require("./e2e-helper");
     await page.click("#list-section-selection-close");
     await more("section").waitFor({ state: "hidden" });
     await openListInMenu("archive");
+    await page.waitForFunction(async () => (await settingsDb.listArchiveExpansion()).mainMenu);
+    const beforeArchivedCancel = await snapshot();
     await selectSection("archived-section");
     await convert("section");
     await confirm.getByRole("heading", { name: /на архівований список/ }).waitFor();
     await confirm.getByRole("button", { name: "Скасувати" }).click();
-    assert.deepEqual(await snapshot(), source);
+    assert.deepEqual(await snapshot(), beforeArchivedCancel);
 
     await openListInMenu("source");
     await selectSection("moving");

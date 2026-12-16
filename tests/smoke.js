@@ -23,6 +23,35 @@ const scenarios = [
     await page.locator("#backup-export").waitFor();
   }],
 
+  ["Відкриття списку після завершення виділення у ГМ", async ({ page }) => {
+    await page.evaluate(() => listDb.putMany([
+      createList({ id: "active-list", title: "Робота" }),
+      createList({ id: "archived-list", title: "Ідеї", isListArchived: true })
+    ]));
+    await reload(page);
+
+    const menu = page.locator("#main-menu");
+    for (const [id, title] of [["active-list", "Робота"], ["archived-list", "Ідеї"]]) {
+      await page.click("#main-menu-open");
+      if (id === "archived-list") await menu.locator(".list-archive-trigger").click();
+      const row = menu.locator(`[data-list-id="${id}"]`);
+      await row.hover();
+      await page.mouse.down();
+      try {
+        await row.and(page.locator('[aria-selected="true"]')).waitFor();
+      } finally {
+        await page.mouse.up();
+      }
+      assert.equal(await row.getAttribute("aria-selected"), "true");
+
+      await page.click("#main-menu-selection-close");
+      assert.equal(await row.getAttribute("aria-selected"), "false");
+      await row.click();
+      await menu.waitFor({ state: "hidden", timeout: 3000 });
+      assert.equal(await page.locator("#current-list-heading").textContent(), title);
+    }
+  }],
+
   ["Створення, редагування й виконання завдання", async ({ page }) => {
     await page.openFullTaskEditor();
     await page.fill("#task-title", "Купити хліб");

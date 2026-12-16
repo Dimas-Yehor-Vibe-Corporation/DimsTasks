@@ -1307,6 +1307,7 @@ function toggleListSelection(id) {
 }
 
 function clearListSelection() {
+  delete els.mainMenuLists.dataset.suppressListClick;
   selectedListIds = new Set();
   renderListMenu();
 }
