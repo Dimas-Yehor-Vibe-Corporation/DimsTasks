@@ -97,9 +97,12 @@ for (const direction of ["section", "list"]) {
     db.records.tasks.pop();
 
     const accepted = confirm();
-    (fromSection ? source : target).isListArchived = true;
-    await unchangedOnReject(() => db.convertListPlacement(accepted), fromSection ? /Стан архіву .* змінився/ : /в архіві/);
-    (fromSection ? source : target).isListArchived = false;
+    source.isListArchived = true;
+    await unchangedOnReject(() => db.convertListPlacement(accepted), /Стан архіву .* змінився/);
+    source.isListArchived = false;
+    if (!fromSection) {
+      await unchangedOnReject(() => db.convertListPlacement({ ...accepted, destinationId: source.id }), /Список-призначення недоступний/);
+    }
     await db.taskDb.edit({ ...task, description: "- [x] Пункт", updatedAt: "2027-01-01T01:00:00.000Z" }, task);
     db.abortNextAddIn(fromSection ? "lists" : "sections");
     await unchangedOnReject(() => db.convertListPlacement(accepted), /Транзакцію скасовано/);
@@ -187,3 +190,22 @@ test("масовий колір змінює лише вибрані списк�
   assert.deepEqual(byId("one").customFields, { extra: 1 });
   assert.deepEqual(byId("two").customFields, {});
 });
+
+for (const isListArchived of [false, true]) {
+  test(`архівований список стає секцією, стан архіву призначення: ${isListArchived}`, async () => {
+    const db = fixture();
+    const source = db.createList({ id: "source", title: "Черга", isListArchived: true });
+    const target = db.createList({ id: "target", title: "Призначення", isListArchived });
+    db.records.lists.push(source, target);
+    db.records.tasks.push(db.createTask({ id: "task", listId: source.id, title: "Крок" }));
+    const request = { listId: source.id, destinationId: target.id };
+    const { lists, sections, tasks } = db.records;
+    const { titles, taskIds, sourceArchived } = db.listConversionConfirmation(lists, sections, tasks, request);
+    const placement = await db.convertListPlacement({ ...request, confirmation: { titles, taskIds, sourceArchived } });
+    assert.deepEqual(db.records.lists, [structuredClone(target)]);
+    assert.equal(db.records.sections[0].listId, target.id);
+    assert.equal(db.records.sections[0].title, source.title);
+    assert.deepEqual([db.records.tasks[0].listId, db.records.tasks[0].sectionId],
+      [target.id, placement.sectionId]);
+  });
+}

@@ -27,11 +27,11 @@ function listTitleTaken(records, title, exceptId = null) {
     displayListTitle(list).localeCompare(title, "uk", { sensitivity: "accent" }) === 0);
 }
 function conversionDestinations(records, sourceId) {
-  return records.filter(list => list.id !== sourceId && list.kind === "regular" && !isListArchived(list));
+  return records.filter(list => list.id !== sourceId && list.kind === "regular");
 }
 function validateListConversion(records, sections, { listId, sectionId, destinationId }) {
   const source = records.find(list => list.id === listId);
-  if (source?.kind !== "regular" || (!sectionId && isListArchived(source))) throw new Error("Доступні лише активні звичайні списки");
+  if (source?.kind !== "regular") throw new Error("Доступні лише звичайні списки");
   if (sectionId) {
     const section = sections.find(item => item.id === sectionId && item.listId === listId);
     if (!section) throw new Error("Вихідну секцію не знайдено");
@@ -42,7 +42,7 @@ function validateListConversion(records, sections, { listId, sectionId, destinat
   }
   if (sections.some(section => section.listId === listId)) throw new Error("Список із власними секціями перетворити неможливо");
   const destinations = conversionDestinations(records, listId);
-  if (!destinations.length) throw new Error("Немає іншого активного звичайного списку");
+  if (!destinations.length) throw new Error("Немає іншого звичайного списку");
   if (destinationId) {
     if (!destinations.some(list => list.id === destinationId)) throw new Error("Список-призначення недоступний");
     validListSectionTitle(sections, destinationId, source.title);
@@ -57,12 +57,10 @@ function listConversionConfirmation(lists, sections, tasks, request) {
   const parent = lists.find(list => list.id === request.listId);
   if (!parent) throw new Error("Вихідний список більше не існує. Відкрийте перетворення знову");
   const sourceArchived = isListArchived(parent);
-  if (!request.sectionId && sourceArchived) throw new Error("Вихідний список в архіві. Відкрийте перетворення знову");
   const destination = lists.find(list => list.id === request.destinationId);
   if (request.destinationId && !destination) {
     throw new Error("Список-призначення більше не існує. Відкрийте перетворення знову");
   }
-  if (isListArchived(destination)) throw new Error("Список-призначення в архіві. Відкрийте перетворення знову");
   const source = validateListConversion(lists, sections, request);
   const titles = [source.title, request.sectionId ? parent.title : null, destination?.title ?? null];
   const taskIds = tasks.filter(task => matchesListConversion(task, request)).map(task => task.id).sort();

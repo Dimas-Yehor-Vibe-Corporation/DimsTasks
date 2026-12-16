@@ -29,17 +29,20 @@ test("section conversion checks the selected placement and existing list titles"
   assert.throws(() => validate(records, [{ ...ownSection, title: "Нові" }], request), /Список із такою назвою/);
 });
 
-test("list conversion requires an active source without sections and an eligible destination", () => {
+test("list conversion requires a regular source without sections and an eligible destination", () => {
   const validate = context.validateListConversion;
   const records = [sourceList, targetList, archived, inbox];
   const request = { listId: sourceList.id, destinationId: targetList.id };
   const duplicate = { id: "duplicate", listId: targetList.id, title: "ЧЕРГА" };
   assert.equal(validate(records, [], request), sourceList);
   assert.throws(() => validate(records, [ownSection], request), /із власними секціями/);
-  assert.throws(() => validate([sourceList, archived, inbox], [], request), /Немає іншого активного/);
-  assert.throws(() => validate(records, [], { ...request, destinationId: archived.id }), /Список-призначення недоступний/);
+  assert.throws(() => validate([sourceList, inbox], [], request), /Немає іншого звичайного/);
+  assert.equal(validate([sourceList, archived, inbox], [], { ...request, destinationId: archived.id }), sourceList);
+  assert.throws(() => validate(records, [], { ...request, destinationId: inbox.id }), /Список-призначення недоступний/);
   assert.throws(() => validate(records, [], { ...request, destinationId: sourceList.id }), /Список-призначення недоступний/);
-  assert.throws(() => validate(records, [], { ...request, listId: inbox.id }), /активні звичайні списки/);
-  assert.throws(() => validate(records, [], { ...request, listId: archived.id }), /активні звичайні списки/);
+  assert.throws(() => validate(records, [], { ...request, listId: inbox.id }), /звичайні списки/);
+  assert.equal(validate(records, [], { ...request, listId: archived.id }), archived);
+  const secondArchive = { ...targetList, isListArchived: true };
+  assert.equal(validate([archived, secondArchive], [], { ...request, listId: archived.id }), archived);
   assert.throws(() => validate(records, [duplicate], request), /Секція з такою назвою/);
 });

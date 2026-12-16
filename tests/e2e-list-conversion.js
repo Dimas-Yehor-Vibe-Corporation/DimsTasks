@@ -60,15 +60,18 @@ const { openTestApp } = require("./e2e-helper");
       await selected.waitFor();
     };
     const selectSection = id => holdToSelect(sectionHeader(id), sectionHeader(id).and(page.locator('[aria-pressed="true"]')));
-    const selectListInMenu = async id => {
-      await page.click("#main-menu-open");
-      await holdToSelect(listRow(id), listRow(id).and(page.locator('[aria-selected="true"]')));
-    };
-    const openListInMenu = async id => {
+    const openListMenu = async id => {
       await page.click("#main-menu-open");
       const archiveTrigger = page.locator("#main-menu-lists .list-archive-trigger");
       if (await listRow(id).getAttribute("data-list-archived") === "true" &&
           await archiveTrigger.getAttribute("aria-expanded") === "false") await archiveTrigger.click();
+    };
+    const selectListInMenu = async id => {
+      await openListMenu(id);
+      await holdToSelect(listRow(id), listRow(id).and(page.locator('[aria-selected="true"]')));
+    };
+    const openListInMenu = async id => {
+      await openListMenu(id);
       await listRow(id).click();
     };
     const source = await snapshot();
@@ -143,7 +146,7 @@ const { openTestApp } = require("./e2e-helper");
     await selectListInMenu(newListId);
     await convert("list");
     assert.deepEqual(await choose.locator("option").evaluateAll(options => options.map(option => option.value)),
-      ["source", "target"]);
+      ["source", "target", "archive"]);
     await choose.selectOption("target");
     await picker.getByText("Секція з такою назвою вже є", { exact: true }).waitFor();
     assert.equal(await picker.getByRole("button", { name: "Далі" }).isEnabled(), false);
@@ -351,6 +354,41 @@ const { openTestApp } = require("./e2e-helper");
       await reloadAndCompare(afterStaleWrite);
     }
     await stale.close();
+    for (const [destinationId, archived] of [["target", false], ["archive", true]]) {
+      const id = `archived-source-${destinationId}`;
+      const title = `Архівне джерело ${destinationId}`;
+      const taskTitle = `Завдання ${destinationId}`;
+      await page.evaluate(async ({ id, title, taskTitle }) => {
+        await listDb.put(createList({ id, title, isListArchived: true }));
+        await taskDb.put(createTask({ id, title: taskTitle, listId: id }));
+        await initializeApp();
+      }, { id, title, taskTitle });
+
+      await selectListInMenu(id);
+      await convert("list");
+      const options = await choose.locator("option").evaluateAll(items => items.map(option => option.value));
+      assert.ok(options.includes("target") && options.includes("archive"));
+      assert.ok(!options.includes(id));
+      await choose.selectOption(destinationId);
+      await picker.getByRole("button", { name: "Далі" }).click();
+      await confirm.getByRole("button", { name: "Перетворити", exact: true }).click();
+      await page.locator("#task-list").getByText(taskTitle, { exact: true }).waitFor();
+
+      const saved = await snapshot();
+      const section = saved.sections.find(item => item.title === title);
+      assert.equal(section.listId, destinationId);
+      assert.ok(!saved.lists.some(list => list.id === id));
+      assert.equal(saved.lists.find(list => list.id === destinationId).isListArchived, archived);
+      const task = saved.tasks.find(task => task.id === id);
+      assert.deepEqual([task.listId, task.sectionId], [destinationId, section.id]);
+
+      await page.reload();
+      await page.waitForFunction(sectionId => sections.some(section => section.id === sectionId), section.id);
+      await openListInMenu(destinationId);
+      await sectionHeader(section.id).waitFor();
+      await page.locator("#task-list").getByText(taskTitle, { exact: true }).waitFor();
+      assert.deepEqual(await snapshot(), saved);
+    }
     assert.deepEqual(errors, []);
     console.log("list conversion: both directions, empty, cancel, conflict rollback, links and reload passed");
   } finally {
