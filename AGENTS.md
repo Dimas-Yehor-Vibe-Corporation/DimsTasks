@@ -57,13 +57,14 @@ Use the lightest level that covers the change. Run verification once, at the end
 
 Run it when the user asks, when a new screen or user flow is added, or when schema, `DB_VERSION`, a migration that rewrites records, or import/export changed. Skip it for visual tweaks and text changes (Level 1).
 
-Use only the method below, which is known to work in this environment. Do not try alternatives (localhost, a server, other browsers, Browser Use, Computer Use). If the method fails, apply the 3-fix limit in step 5.
+For every Level 3 check, automatically run the browser smoke suite on the branch being verified.
 
-2. Open `dist/index.html` through `file://`. Never use localhost. In this environment Chrome gets `ERR_CONNECTION_TIMED_OUT` even with the server running and the proxy bypassed (confirmed in two projects). Do not start a server, and skip curl and proxy diagnostics.
-4. Playwright headless through the Codex Node, Chrome at `C:/Program Files/Google/Chrome/Application/chrome.exe`, viewport 390×844, a fresh temporary profile on every run so real data stays untouched.
-6. Reuse `tests/e2e-helper.js` (launch, open the `file://` page, collect console errors, clean up; no server code). If it does not exist yet, extract it once from `tests/e2e-projects.js` and make `file://` the default there.
-8. One scenario per feature: main action, cancel, save, persistence after reload, one neighbouring feature. Use explicit waits on elements, no fixed sleeps. Read results from IndexedDB and visible text.
-10. Fix the test script at most 3 times. If it still fails, stop and give the user a manual checklist together with the exact failure message.
+1. Build with the Codex Python runtime, set `NODE_PATH` as described in Runtimes, and use Codex Node to run `node tests/smoke.js chromium`.
+2. Use Playwright's bundled Chromium (headless), with a 390×844 viewport and a fresh temporary profile for each scenario. The suite must open `dist/index.html` through `file://`. Do not start a server or use localhost. Ensure the launcher selects Playwright's bundled Chromium even if system Chrome is installed.
+3. Run `node tests/smoke.js firefox` only at the user's explicit request. Ask for explicit approval before installing Playwright Firefox if its browser build is missing.
+4. If `tests/smoke.js` is absent from the branch being verified, report the smoke suite as unavailable there and run applicable existing Level 3 scenarios with the same Chromium setup. Use `tests/e2e-helper.js` when available. If the run cannot start, report the exact error and complete the remaining applicable checks.
+5. For feature-specific browser checks, cover the main action, cancel, save, persistence after reload, and a neighbouring feature where applicable. Use explicit waits on elements and read results from IndexedDB and visible text.
+6. Fix the test script at most 3 times. If it still fails, give the user a manual checklist and the exact failure message.
 
 **Not testable here:** service worker, offline, install prompt. When a change touches them, list them in the report as "not verified, manual check". Never call them verified.
 
