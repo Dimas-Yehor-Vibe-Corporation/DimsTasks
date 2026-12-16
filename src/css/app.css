@@ -1336,6 +1336,29 @@ body.project-editor-open .projects-overview { visibility:hidden; }
 .project-settings-dialog .rich-description-shell { padding:0; }
 .project-settings-dialog .rich-description { min-height:120px; max-height:40dvh; overflow-y:auto; padding:12px; border:1px solid transparent; border-radius:var(--op-radius-control); background:var(--surface); }
 .project-settings-dialog > .primary-action { margin-top:18px; width:100%; }
+#list-conversion-picker { width:min(430px,calc(100% - 24px)); }
+#list-conversion-picker[open] { display:flex; flex-direction:column; }
+@media (max-width:759px) {
+  #list-conversion-picker { margin-block-start:12px; }
+}
+#list-conversion-picker header { flex:none; }
+#list-conversion-picker header button { padding-inline:0; }
+#list-conversion-picker .form-error { flex:none; margin:10px 0 0; }
+#list-conversion-picker #list-conversion-destination {
+  position:static;
+  min-height:0;
+  width:auto;
+  max-height:min(52dvh, 380px);
+  padding:0;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  box-shadow:none;
+  overscroll-behavior:contain;
+}
+#list-conversion-destination .list-dropdown-search-row { grid-template-columns:minmax(0,1fr); background:var(--bg); }
+#list-conversion-destination .list-dropdown-search-back { display:none; }
+#list-conversion-destination .list-archive-group { border-top:0; }
 #list-bulk-color-dialog { width:min(420px,calc(100% - 24px)); }
 #list-bulk-color-dialog header { margin-bottom:4px; }
 #list-bulk-color-count,#list-bulk-color-choice { margin:0; color:var(--muted); }
@@ -1354,6 +1377,14 @@ body.project-editor-open .projects-overview { visibility:hidden; }
 #project-description-dialog > .primary-action { margin:0; }
 :is(#editor-save-confirm,#task-clear-description-dialog) { width:min(390px,calc(100% - 24px)); }
 :is(#editor-save-confirm,#task-clear-description-dialog) h2 { margin:0 0 16px; font-size:1.2rem; }
+#editor-save-confirm.list-conversion-confirm h2 { font-size:1rem; font-weight:400; line-height:1.5; }
+@keyframes list-conversion-confirm-in {
+  from { opacity:0; transform:translateY(6px); }
+  to { opacity:1; transform:translateY(0); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  #editor-save-confirm.list-conversion-confirm[open] { animation:list-conversion-confirm-in 160ms ease-out; }
+}
 :is(#editor-save-confirm,#task-clear-description-dialog) form { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px; }
 :is(#editor-save-confirm,#task-clear-description-dialog) form button { min-height:44px; padding:0 14px; border:0; border-radius:10px; font:inherit; cursor:pointer; }
 #project-date-countdown { margin:12px 0; }

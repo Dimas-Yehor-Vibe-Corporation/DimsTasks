@@ -825,13 +825,9 @@
 </dialog>
 
 <dialog id="list-conversion-picker" class="project-settings-dialog" aria-labelledby="list-conversion-heading">
-  <header><h3 id="list-conversion-heading">Перетворити на секцію</h3><button id="list-conversion-cancel" type="button">Скасувати</button></header>
-  <form class="list-picker-form">
-    <label for="list-conversion-destination">Список-призначення</label>
-    <select id="list-conversion-destination" class="list-picker-select" required aria-describedby="list-conversion-error"></select>
-    <p id="list-conversion-error" class="form-error" role="alert" hidden></p>
-    <button class="primary-action" type="submit">Далі</button>
-  </form>
+  <header><h3 id="list-conversion-heading">Перетворити на секцію</h3><button id="list-conversion-cancel" class="editor-modal-close" type="button" aria-label="Закрити"><span aria-hidden="true">×</span></button></header>
+  <div id="list-conversion-destination" class="list-dropdown-options" aria-describedby="list-conversion-error"></div>
+  <p id="list-conversion-error" class="form-error" role="alert" hidden></p>
 </dialog>
 <dialog id="duplicate-task-dialog" class="project-settings-dialog" aria-labelledby="duplicate-task-title">
   <header><h3 id="duplicate-task-title">Дублювати завдання</h3><button id="duplicate-task-cancel" type="button">Скасувати</button></header>

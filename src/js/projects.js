@@ -963,7 +963,7 @@ function closeProjectActions({ focus = false } = {}) {
 }
 function syncProjectDialogViewport() {
   const viewport = window.visualViewport;
-  for (const dialog of [projectEls.sectionsDialog, projectEls.descriptionDialog, projectEls.sectionActionDialog, projectEls.newSectionDialog, editorSaveConfirm, document.querySelector("#list-bulk-color-dialog")]) {
+  for (const dialog of [projectEls.sectionsDialog, projectEls.descriptionDialog, projectEls.sectionActionDialog, projectEls.newSectionDialog, editorSaveConfirm, document.querySelector("#list-bulk-color-dialog"), document.querySelector("#list-conversion-picker")]) {
     dialog.style.setProperty("--project-dialog-top", `${viewport?.offsetTop || 0}px`);
     dialog.style.setProperty("--project-dialog-height", `${viewport?.height || window.innerHeight}px`);
     dialog.style.setProperty("--project-dialog-bottom", `${Math.max(0, window.innerHeight - (viewport?.height || window.innerHeight) - (viewport?.offsetTop || 0))}px`);

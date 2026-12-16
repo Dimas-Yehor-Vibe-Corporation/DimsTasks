@@ -360,8 +360,14 @@ let taskEditorSession = 0;
 
 const editorSaveConfirm = document.querySelector("#editor-save-confirm");
 
-function confirmEditorSave(question, save, discard, { saveLabel = "Зберегти", discardLabel = "Не зберігати" } = {}) {
+function confirmEditorSave(question, save, discard, { saveLabel = "Зберегти", discardLabel = "Не зберігати", listConversion = false, returnOnCancel = false } = {}) {
   if (editorSaveConfirm.open) return;
+  editorSaveConfirm.classList.toggle("list-conversion-confirm", listConversion);
+  editorSaveConfirm.oncancel = returnOnCancel ? event => {
+    event.preventDefault();
+    editorSaveConfirm.close();
+    discard();
+  } : null;
   editorSaveConfirm.querySelector("h2").textContent = question;
   editorSaveConfirm.querySelector('[value="save"]').textContent = saveLabel;
   editorSaveConfirm.querySelector('[value="discard"]').textContent = discardLabel;
@@ -975,7 +981,8 @@ function renderSelectedListOptions(lists, currentListId, container = els.selecte
   container.classList.remove("move-section-picker");
   container.setAttribute("role", "listbox");
   container.setAttribute("aria-label", "Призначити список");
-  const archiveState = container.matches(moveDestinationPickerSelector) ? listPickerArchive : undefined;
+  const archiveState = container.matches(moveDestinationPickerSelector) || container.id === "list-conversion-destination"
+    ? listPickerArchive : undefined;
   container.replaceChildren(...createListDropdownSearch(onBack),
     ...groupedListRows(lists, createListDropdownOption, container, archiveState),
     ...(allowCreate ? [createListDropdownCreator("selection")] : []));

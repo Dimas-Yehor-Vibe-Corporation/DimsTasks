@@ -42,6 +42,15 @@ const { openTestApp } = require("./e2e-helper");
     const confirm = page.locator("#editor-save-confirm");
     const picker = page.locator("#list-conversion-picker");
     const choose = page.locator("#list-conversion-destination");
+    const destinationOptions = choose.locator("[data-list-id]");
+    const selectDestination = async id => {
+      const option = choose.locator(`[data-list-id="${id}"]`);
+      if (await option.getAttribute("data-list-archived") === "true") {
+        const archive = choose.getByRole("button", { name: "Архівовані списки" });
+        if (await archive.getAttribute("aria-expanded") === "false") await archive.click();
+      }
+      await option.click();
+    };
     const more = kind => page.locator(`#${kind}-conversion-more`);
     const conversionAction = kind => page.locator(`[data-convert-placement="${kind}"]`);
     const sectionHeader = id => page.locator(`#task-list [data-section-id="${id}"] .list-section-toggle`);
@@ -145,12 +154,13 @@ const { openTestApp } = require("./e2e-helper");
     const beforeSecond = await snapshot();
     await selectListInMenu(newListId);
     await convert("list");
-    assert.deepEqual(await choose.locator("option").evaluateAll(options => options.map(option => option.value)),
+    await choose.locator(".list-dropdown-search:focus").waitFor();
+    assert.deepEqual(await destinationOptions.evaluateAll(options => options.map(option => option.dataset.listId)),
       ["source", "target", "archive"]);
-    await choose.selectOption("target");
+    await selectDestination("target");
     await picker.getByText("Секція з такою назвою вже є", { exact: true }).waitFor();
-    assert.equal(await picker.getByRole("button", { name: "Далі" }).isEnabled(), false);
-    await picker.getByRole("button", { name: "Скасувати" }).click();
+    assert.equal(await confirm.isVisible(), false);
+    await picker.getByRole("button", { name: "Закрити" }).click();
     assert.deepEqual(await snapshot(), beforeSecond);
 
     await page.evaluate(async () => {
@@ -158,15 +168,12 @@ const { openTestApp } = require("./e2e-helper");
       sections = sections.filter(section => section.id !== "duplicate");
     });
     await convert("list");
-    await choose.selectOption("target");
-    await picker.getByRole("button", { name: "Далі" }).click();
+    await selectDestination("target");
     const beforeCancel = await snapshot();
     await confirm.getByRole("button", { name: "Скасувати" }).click();
+    await picker.waitFor();
     assert.deepEqual(await snapshot(), beforeCancel);
-
-    await convert("list");
-    await choose.selectOption("target");
-    await picker.getByRole("button", { name: "Далі" }).click();
+    await selectDestination("target");
     await page.evaluate(async () => {
       await sectionDb.put(createSection({ id: "racing", listId: "target", title: "ЧЕРГА", position: 6 }));
     });
@@ -177,8 +184,7 @@ const { openTestApp } = require("./e2e-helper");
     await page.evaluate(() => appDb.delete("sections", "racing"));
 
     await convert("list");
-    await choose.selectOption("target");
-    await picker.getByRole("button", { name: "Далі" }).click();
+    await selectDestination("target");
     await confirm.getByRole("button", { name: "Перетворити", exact: true }).click();
     await page.locator("#task-list").getByText("Черга", { exact: true }).waitFor();
     const sectionId = await page.evaluate(() => sections.find(section => section.title === "Черга").id);
@@ -228,8 +234,7 @@ const { openTestApp } = require("./e2e-helper");
     const emptyId = await page.evaluate(() => activeListId);
     await selectListInMenu(emptyId);
     await convert("list");
-    await choose.selectOption("target");
-    await picker.getByRole("button", { name: "Далі" }).click();
+    await selectDestination("target");
     await confirm.getByRole("button", { name: "Перетворити", exact: true }).click();
     await page.locator("#task-list").getByText("Порожня", { exact: true }).waitFor();
     const stale = await page.context().newPage();
@@ -266,8 +271,7 @@ const { openTestApp } = require("./e2e-helper");
         }
         await convert(kind);
         if (!fromSection) {
-          await choose.selectOption("target");
-          await picker.getByRole("button", { name: "Далі" }).click();
+          await selectDestination("target");
         }
         await confirm.waitFor();
       };
@@ -366,11 +370,10 @@ const { openTestApp } = require("./e2e-helper");
 
       await selectListInMenu(id);
       await convert("list");
-      const options = await choose.locator("option").evaluateAll(items => items.map(option => option.value));
+      const options = await destinationOptions.evaluateAll(items => items.map(option => option.dataset.listId));
       assert.ok(options.includes("target") && options.includes("archive"));
       assert.ok(!options.includes(id));
-      await choose.selectOption(destinationId);
-      await picker.getByRole("button", { name: "Далі" }).click();
+      await selectDestination(destinationId);
       await confirm.getByRole("button", { name: "Перетворити", exact: true }).click();
       await page.locator("#task-list").getByText(taskTitle, { exact: true }).waitFor();
 

@@ -898,9 +898,15 @@ for (const trigger of document.querySelectorAll("[data-conversion-more]")) {
         return;
       }
       validateListConversion(data.lists, data.sections, request);
+      const destinations = conversionDestinations(data.lists, request.listId).sort(compareLists);
       pendingListConversion = { request, data };
-      renderListSelectOptions(conversionDestination, conversionDestinations(data.lists, request.listId));
-      validateConversionDestination();
+      renderSelectedListOptions(destinations, null, conversionDestination, false, () => conversionPicker.close());
+      conversionDestination.scrollTop = 0;
+      conversionError.hidden = true;
+      conversionError.textContent = "";
+      const search = conversionDestination.querySelector(".list-dropdown-search");
+      search.autofocus = true;
+      syncProjectDialogViewport();
       conversionPicker.showModal();
     } catch (error) {
       toast(error.message);
@@ -964,30 +970,36 @@ listBulkColorDialog.querySelector("form").addEventListener("submit", async event
 });
 
 function validateConversionDestination() {
-  const request = { ...pendingListConversion.request, destinationId: conversionDestination.value };
+  const { request } = pendingListConversion;
   let message = "";
   try { validateListConversion(pendingListConversion.data.lists, pendingListConversion.data.sections, request); }
   catch (error) { message = error.message; }
   conversionError.textContent = message;
   conversionError.hidden = !message;
-  conversionPicker.querySelector('[type="submit"]').disabled = Boolean(message);
   return !message;
 }
 
-conversionDestination.addEventListener("change", validateConversionDestination);
-document.querySelector("#list-conversion-cancel").addEventListener("click", () => conversionPicker.close());
-conversionPicker.querySelector("form").addEventListener("submit", event => {
-  event.preventDefault();
+conversionDestination.addEventListener("click", event => {
+  const option = event.target.closest("[data-list-id]");
+  if (!option || listConversionBusy) return;
+  pendingListConversion.request.destinationId = option.dataset.listId;
+  for (const item of conversionDestination.querySelectorAll("[data-list-id]")) {
+    item.classList.toggle("is-selected", item === option);
+    item.setAttribute("aria-selected", String(item === option));
+  }
   if (!validateConversionDestination()) return;
-  const request = { ...pendingListConversion.request, destinationId: conversionDestination.value };
-  const { data } = pendingListConversion;
+  const { request, data } = pendingListConversion;
   const source = data.lists.find(list => list.id === request.listId);
   const destination = data.lists.find(list => list.id === request.destinationId);
   conversionPicker.close();
-  confirmListConversion(request, data, `Перетворити список «${source.title}» на секцію списку «${destination.title}»?`);
+  confirmListConversion(request, data, `Перетворити список «${source.title}» на секцію списку «${destination.title}»?`, () => {
+    syncProjectDialogViewport();
+    conversionPicker.showModal();
+  });
 });
+document.querySelector("#list-conversion-cancel").addEventListener("click", () => conversionPicker.close());
 
-function confirmListConversion(request, data, question) {
+function confirmListConversion(request, data, question, returnToPicker) {
   const { source, titles, taskIds, sourceArchived } = listConversionConfirmation(data.lists, data.sections, data.tasks, request);
   if (request.sectionId) {
     const listType = sourceArchived ? "архівований список" : "список";
@@ -1027,7 +1039,7 @@ function confirmListConversion(request, data, question) {
     } finally {
       listConversionBusy = false;
     }
-  }, () => {}, { saveLabel: "Перетворити", discardLabel: "Скасувати" });
+  }, returnToPicker || (() => {}), { saveLabel: "Перетворити", discardLabel: "Скасувати", listConversion: true, returnOnCancel: Boolean(returnToPicker) });
 }
 
 function showListEditorError(message = "") {
