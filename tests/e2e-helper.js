@@ -1,11 +1,15 @@
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
-const { chromium } = require("playwright");
+const playwright = require("playwright");
 
-const chrome = "C:/Program Files/Google/Chrome/Application/chrome.exe";
+// Firefox always needs the Playwright build: an ordinary Firefox cannot be driven this way.
+function launchBrowser(browserName, executablePath) {
+  if (browserName !== "chromium") return playwright[browserName].launch({ headless: true });
+  return playwright.chromium.launch({ executablePath: executablePath || undefined, headless: true, args: ["--no-proxy-server"] });
+}
 
-async function openTestApp({ executablePath = process.env.DIMSTASKS_CHROMIUM_PATH || chrome, initScript } = {}) {
-  const browser = await chromium.launch({ executablePath, headless: true, args: ["--no-proxy-server"] });
+async function openTestApp({ executablePath = process.env.DIMSTASKS_CHROMIUM_PATH, initScript, browserName = "chromium", fixedTime } = {}) {
+  const browser = await launchBrowser(browserName, executablePath);
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await context.addInitScript(() => {
     const serviceWorker = new EventTarget();
@@ -14,12 +18,13 @@ async function openTestApp({ executablePath = process.env.DIMSTASKS_CHROMIUM_PAT
     Object.defineProperty(navigator, "serviceWorker", { value: serviceWorker });
   });
   if (initScript) await context.addInitScript(initScript);
+  if (fixedTime) await context.clock.setFixedTime(fixedTime);
   const page = await context.newPage();
   if (process.env.DIMSTASKS_MOTION) await page.emulateMedia({ reducedMotion: process.env.DIMSTASKS_MOTION });
   const errors = [];
   page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
   page.on("pageerror", error => errors.push(error.message));
-  await page.goto(pathToFileURL(path.resolve("dist/index.html")).href, { waitUntil: "networkidle" });
+  await page.goto(pathToFileURL(path.join(__dirname, "..", "dist", "index.html")).href, { waitUntil: "networkidle" });
   page.openFullTaskEditor = async () => {
     await page.locator("#add-task-btn").click();
     const details = page.locator("#quick-task-details");
