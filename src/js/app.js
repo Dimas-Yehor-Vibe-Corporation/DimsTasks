@@ -483,7 +483,7 @@ async function initializeApp({ openStartScreen = false } = {}) {
   await loadAndNormalizeTaskOrder();
   await loadProjects();
   renderCurrentTasks();
-  await processOverdueTasks();
+  if (await processOverdueTasks()) renderCurrentTasks();
   if (openStartScreen) applyStartScreen();
 }
 
@@ -732,7 +732,6 @@ async function processOverdueTasks() {
     if (!changed.length) return false;
     await taskDb.editMany(changed, tasks);
     tasks = updated.sort(compareTasks);
-    renderCurrentTasks();
     return true;
   })().finally(() => { overdueProcessing = null; });
   return overdueProcessing;
@@ -747,7 +746,7 @@ async function refreshDateDependentUI() {
   currentLocalDate = today;
   currentLocalMinute = minute;
   await processOverdueTasks();
-  renderCurrentTasks();
+  requestDateTaskRedraw(renderCurrentTasks);
   if (!els.editor.hidden) {
     els.dateLabel.textContent = readableDueDate(els.date.value, els.time.value);
     applyDateTone(els.datePickerOpen, els.date.value, els.time.value);
@@ -3254,7 +3253,7 @@ els.returnOverdueToggle.addEventListener("change", async () => {
   returnOverdueToInbox = els.returnOverdueToggle.checked;
   try {
     await diagnostics.bind(diagnosticOp, settingsDb.setReturnOverdueToInbox)(returnOverdueToInbox);
-    await processOverdueTasks();
+    if (await processOverdueTasks()) renderCurrentTasks();
   } catch (_error) { diagnostics.error(diagnosticOp, _error);
     returnOverdueToInbox = previous;
     els.returnOverdueToggle.checked = previous;
@@ -4560,7 +4559,7 @@ els.taskDetachDialog.addEventListener("keydown", event => {
   if (event.key === "Escape") { event.preventDefault(); closeTaskDetachDialog(); }
 });
 
-enableTaskGestures({
+const requestDateTaskRedraw = enableTaskGestures({
   onDelete: deleteTask,
   onAddToday: swipeTaskToday,
   canAddToday: id => tasks.some(task => task.id === id && task.status === "active"),

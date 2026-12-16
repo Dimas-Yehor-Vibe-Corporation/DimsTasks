@@ -4,7 +4,7 @@ const { chromium } = require("playwright");
 
 const chrome = "C:/Program Files/Google/Chrome/Application/chrome.exe";
 
-async function openTestApp({ executablePath = chrome, initScript } = {}) {
+async function openTestApp({ executablePath = process.env.DIMSTASKS_CHROMIUM_PATH || chrome, initScript } = {}) {
   const browser = await chromium.launch({ executablePath, headless: true, args: ["--no-proxy-server"] });
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await context.addInitScript(() => {

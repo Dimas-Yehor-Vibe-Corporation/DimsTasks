@@ -371,6 +371,16 @@ function enableTaskGestures({ container = els.list, onDelete, onAddToday, canAdd
   const maxReveal = 112;
   const deleteThreshold = 72;
   const returns = new WeakMap();
+  let swipeActions = 0;
+  let pendingRedraw;
+
+  function flushRedraw() {
+    if (gesture || swipeActions || !pendingRedraw) return;
+    const redraw = pendingRedraw;
+    pendingRedraw = null;
+    redraw();
+  }
+
   function setSwipeDirection(row, dx) {
     row.classList.toggle("swiping", dx < 0);
     row.classList.toggle("swiping-today", dx > 0);
@@ -395,6 +405,7 @@ function enableTaskGestures({ container = els.list, onDelete, onAddToday, canAdd
     const state = today ? "adding-today" : "deleting";
     row.style.setProperty("--swipe-release-start", dx + "px");
     pendingTaskSwipes.add(id);
+    swipeActions++;
     setSwipeDirection(row, 0);
     row.classList.add(state);
     card.style.removeProperty("transform");
@@ -406,6 +417,8 @@ function enableTaskGestures({ container = els.list, onDelete, onAddToday, canAdd
         pendingTaskSwipes.delete(id);
         row.classList.remove(state);
         row.style.removeProperty("--swipe-release-start");
+        swipeActions--;
+        flushRedraw();
       }
     });
   }
@@ -746,10 +759,16 @@ function enableTaskGestures({ container = els.list, onDelete, onAddToday, canAdd
     if (horizontal) settle(row, card, dx);
   };
 
-  window.addEventListener("pointerup", finishGesture);
-  window.addEventListener("pointercancel", cancelGesture);
+  function finishAndFlush(finish, event) {
+    finish(event);
+    // Keep the pressed row attached through the browser's click dispatch.
+    if (pendingRedraw && !gesture) setTimeout(flushRedraw, 0);
+  }
+
+  window.addEventListener("pointerup", event => finishAndFlush(finishGesture, event));
+  window.addEventListener("pointercancel", event => finishAndFlush(cancelGesture, event));
   container.addEventListener("lostpointercapture", event => {
-    if (gesture?.card === event.target && !gesture.dragging) cancelGesture(event);
+    if (gesture?.card === event.target && !gesture.dragging) finishAndFlush(cancelGesture, event);
   });
   if (swipeOnly) return;
   enableKeyboardReorder({ container,
@@ -782,6 +801,11 @@ function enableTaskGestures({ container = els.list, onDelete, onAddToday, canAdd
         sectionId: section?.dataset.sectionId || null,
         movedIds: sectionDragEnabled() ? moving.map(row => row.dataset.id) : null });
     } });
+
+  return redraw => {
+    pendingRedraw = redraw;
+    flushRedraw();
+  };
 }
 
 function enableGroupReordering({ container, isSelected, onSelect, onReorder,
