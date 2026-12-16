@@ -1,0 +1,278 @@
+// Коротка перевірка головних дій у справжніх браузерах.
+//   node tests/smoke.js            Chromium і Firefox
+//   node tests/smoke.js firefox    лише один браузер
+// Працює з dist/index.html через file://, у чистому тимчасовому профілі.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const root = path.join(__dirname, "..");
+const browserNames = ["chromium", "firefox"];
+const scenarioTimeout = 60000;
+
+const scenarios = [
+  ["Запуск і перехід між екранами", async ({ page }) => {
+    for (const [button, screen] of [["#nav-today"], ["#nav-upcoming", "#upcoming-screen"],
+      ["#nav-projects", "#projects-overview"], ["#nav-inbox"]]) {
+      await page.click(button);
+      if (screen) await page.locator(screen).waitFor();
+      await page.waitForFunction(button => document.querySelector(button).getAttribute("aria-current") === "page", button);
+    }
+    await page.click("#main-menu-open");
+    await page.click("#settings-open");
+    await page.locator("#backup-export").waitFor();
+  }],
+
+  ["Створення, редагування й виконання завдання", async ({ page }) => {
+    await page.openFullTaskEditor();
+    await page.fill("#task-title", "Купити хліб");
+    await page.click("#task-editor-back");
+    await page.locator("#task-editor").waitFor({ state: "hidden" });
+    await card(page, "Купити хліб").waitFor();
+    await card(page, "Купити хліб").locator(".task-open").click();
+    await page.fill("#task-title", "Купити хліб і молоко");
+    await page.click("#task-editor-back");
+    await card(page, "Купити хліб і молоко").waitFor();
+    await reload(page);
+    await card(page, "Купити хліб і молоко").locator(".toggle").click();
+    await waitForTask(page, "Купити хліб і молоко", { status: "completed" });
+    await card(page, "Купити хліб і молоко").waitFor({ state: "hidden" });
+  }],
+
+  ["Кольорова група в «Сьогодні»", async ({ page }) => {
+    await seedTasks(page, ["Перше", "Друге"], { today: true });
+    await page.click("#nav-today");
+    await longPress(page, "Перше");
+    await page.click("#group-selected");
+    await page.click('[data-color="#3A7BD5"]');
+    await page.locator(".today-group .task-card", { hasText: "Перше" }).waitFor();
+    await page.click(".today-group-add");
+    await page.fill("#quick-task-title", "У групі");
+    await page.click('#quick-task-form [type="submit"]');
+    await page.locator(".today-group .task-card", { hasText: "У групі" }).waitFor();
+    await reload(page);
+    await page.click("#nav-today");
+    await page.locator(".today-group .task-card", { hasText: "У групі" }).waitFor();
+    assert.equal(await page.locator(".today-group .task-card").count(), 2);
+    assert.equal(await page.locator("#task-list .task-card").count(), 3);
+  }],
+
+  ["Перетягування завдання", async ({ page }) => {
+    await seedTasks(page, ["Перше", "Друге", "Третє"], { today: true });
+    await page.click("#nav-today");
+    assert.deepEqual(await titles(page), ["Перше", "Друге", "Третє"]);
+    await longPress(page, "Третє");
+    const from = await center(card(page, "Третє"));
+    const to = await card(page, "Перше").boundingBox();
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x, from.y - 12);
+    await page.locator(".drag-preview").waitFor();
+    await page.mouse.move(from.x, to.y + 5, { steps: 8 });
+    await page.mouse.up();
+    await page.waitForFunction(() => document.querySelector("#task-list .task-card")?.textContent.includes("Третє"));
+    await reload(page);
+    await page.click("#nav-today");
+    assert.deepEqual(await titles(page), ["Третє", "Перше", "Друге"]);
+  }],
+
+  ["Свайп: додати до «Сьогодні», видалити, скасувати", async ({ page }) => {
+    await seedTasks(page, ["Праворуч", "Ліворуч"]);
+    await swipe(page, "Праворуч", 95);
+    await card(page, "Праворуч").locator(".task-today-indicator").waitFor();
+    await swipe(page, "Ліворуч", -95);
+    await page.waitForFunction(() => !tasks.some(task => task.title === "Ліворуч"));
+    await card(page, "Ліворуч").waitFor({ state: "detached" });
+    await page.click("#toast-action");
+    await card(page, "Ліворуч").waitFor();
+    await reload(page);
+    assert.deepEqual(await titles(page), ["Праворуч", "Ліворуч"]);
+  }],
+
+  ["Дата для кількох вибраних завдань", async ({ page }) => {
+    await seedTasks(page, ["Перше", "Друге", "Третє"]);
+    await longPress(page, "Перше");
+    await card(page, "Друге").locator(".task-open").click();
+    await page.waitForFunction(() => selectedTaskIds.size === 2);
+    await page.click("#date-selected");
+    await page.click('[data-date-shortcut="tomorrow"]');
+    const save = page.locator("#date-picker-save");
+    if (await save.isVisible()) await save.click();
+    await page.waitForFunction(async () =>
+      (await taskDb.all()).filter(task => task.dueDate === nextLocalDate()).length === 2);
+    const dates = await page.evaluate(async () =>
+      Object.fromEntries((await taskDb.all()).map(task => [task.title, task.dueDate])));
+    assert.equal(dates["Третє"], null);
+  }],
+
+  ["Проєкт із кроками", async ({ page }) => {
+    await page.click("#nav-projects");
+    await page.click("#project-add");
+    await page.fill("#project-create-title", "Ремонт");
+    await page.click('#project-create-form button[type="submit"]');
+    await page.locator("#project-screen").waitFor();
+    await page.addProjectStep("Виміряти стіни");
+    await page.addProjectStep("Купити фарбу");
+    const step = title => page.locator("#project-task-list .swipe-row", { hasText: title });
+    await step("Виміряти стіни").locator(".toggle").click();
+    await waitForTask(page, "Виміряти стіни", { status: "completed" });
+    await reload(page);
+    await page.click("#nav-projects");
+    await page.locator(".project-card", { hasText: "Ремонт" }).click();
+    await page.locator("#project-screen").waitFor();
+    await step("Купити фарбу").waitFor();
+    await waitForTask(page, "Купити фарбу", { status: "active" });
+  }],
+
+  ["Резервна копія: експорт і відновлення", async ({ page }) => {
+    await seedTasks(page, ["Збережене"]);
+    await page.click("#main-menu-open");
+    await page.click("#settings-open");
+    const [download] = await Promise.all([page.waitForEvent("download"), page.click("#backup-export")]);
+    const backup = fs.readFileSync(await download.path());
+    await page.evaluate(async () => {
+      for (const task of await taskDb.all()) await taskDb.put({ ...task, title: "Зіпсоване" });
+    });
+    await page.setInputFiles("#backup-file", { name: "backup.json", mimeType: "application/json", buffer: backup });
+    await page.locator("#backup-preview").waitFor();
+    await page.click("#backup-replace");
+    await page.waitForFunction(() => document.querySelector("#backup-status").textContent.includes("Дані замінено"));
+    await reload(page);
+    await page.click("#nav-inbox");
+    assert.deepEqual(await titles(page), ["Збережене"]);
+  }]
+];
+
+const card = (page, title) => page.locator("#task-list .swipe-row", {
+  has: page.locator(".task-text", { hasText: new RegExp(`^\\s*${title}\\s*$`) })
+});
+const titles = page => page.locator("#task-list .swipe-row .task-text").allTextContents();
+const reload = page => page.reload({ waitUntil: "networkidle" });
+
+// Після переходу список може перемалюватися ще раз, тож координати беремо лише тоді,
+// коли та сама картка кілька кадрів поспіль стоїть на місці.
+async function center(row) {
+  const deadline = Date.now() + 10000;
+  while (Date.now() < deadline) {
+    const point = await row.locator(".task-card").evaluate(async card => {
+      let previous = "";
+      for (let still = 0, frame = 0; frame < 120; frame += 1) {
+        await new Promise(requestAnimationFrame);
+        if (!card.isConnected) return null;
+        const { x, y, width, height } = card.getBoundingClientRect();
+        const current = [x, y, width, height].join();
+        still = width && current === previous ? still + 1 : 0;
+        if (still === 10) return { x: x + width / 2, y: y + height / 2 };
+        previous = current;
+      }
+      return null;
+    });
+    if (point) return point;
+  }
+  throw new Error("Картка не зупинилася на місці за 10 с");
+}
+
+async function seedTasks(page, names, { today = false } = {}) {
+  await page.evaluate(async ({ names, today }) => {
+    await taskDb.putMany(names.map((title, position) => createTask({
+      title, position, dueDate: today ? localDateValue() : null,
+      createdAt: new Date(Date.UTC(2026, 0, 1, 0, names.length - position)).toISOString()
+    })));
+  }, { names, today });
+  await reload(page);
+}
+
+async function waitForTask(page, title, expected) {
+  await page.waitForFunction(async ({ title, expected }) => {
+    const task = (await taskDb.all()).find(task => task.title === title);
+    return task && Object.entries(expected).every(([key, value]) => task[key] === value);
+  }, { title, expected });
+}
+
+async function longPress(page, title) {
+  const point = await center(card(page, title));
+  await page.mouse.move(point.x, point.y);
+  await page.mouse.down();
+  await page.waitForFunction(() => selectedTaskIds.size > 0);
+  await page.mouse.up();
+}
+
+async function swipe(page, title, distance) {
+  const point = await center(card(page, title));
+  await page.mouse.move(point.x, point.y);
+  await page.mouse.down();
+  await page.mouse.move(point.x + distance, point.y, { steps: 8 });
+  await page.mouse.up();
+}
+
+function newestChange(directory) {
+  return Math.max(...fs.readdirSync(directory, { withFileTypes: true }).map(entry => {
+    const file = path.join(directory, entry.name);
+    return entry.isDirectory() ? newestChange(file) : fs.statSync(file).mtimeMs;
+  }));
+}
+
+function checkSetup() {
+  const built = path.join(root, "dist", "index.html");
+  if (!fs.existsSync(built)) return "Немає dist/index.html. Спершу запустіть scripts/build.py.";
+  if (Math.max(newestChange(path.join(root, "src")), newestChange(path.join(root, "static"))) > fs.statSync(built).mtimeMs)
+    return "dist/ старіший за src/ або static/. Спершу запустіть scripts/build.py.";
+  try { require.resolve("playwright"); } catch {
+    return "Не знайдено Playwright. У Codex задайте NODE_PATH (див. AGENTS.md), інакше: npm install --no-save playwright";
+  }
+  return null;
+}
+
+function withTimeout(promise) {
+  let timer;
+  const limit = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`Сценарій не завершився за ${scenarioTimeout / 1000} с`)), scenarioTimeout);
+  });
+  return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
+}
+
+async function runScenario(openTestApp, browserName, scenario) {
+  // Застосунок перемальовує список щохвилини, а опівночі просить перезавантаження.
+  // Годинник стоїть на полудні, щоб результат не залежав від часу запуску.
+  const app = await openTestApp({ browserName, fixedTime: new Date().setHours(12, 0, 0, 0) });
+  app.page.setDefaultTimeout(10000);
+  try {
+    await withTimeout(scenario(app));
+    assert.deepEqual(app.errors, [], "Помилки в консолі браузера");
+  } catch (error) {
+    if (app.errors.length) error.message += `\nКонсоль браузера: ${app.errors.join(" | ")}`;
+    throw error;
+  } finally { await app.browser.close(); }
+}
+
+async function main() {
+  const requested = process.argv.slice(2);
+  const unknown = requested.filter(name => !browserNames.includes(name));
+  const problem = unknown.length ? `Невідомий браузер: ${unknown.join(", ")}. Є: ${browserNames.join(", ")}.` : checkSetup();
+  if (problem) { console.error(problem); process.exitCode = 1; return; }
+
+  const { openTestApp } = require("./e2e-helper");
+  let failed = 0;
+  for (const browserName of requested.length ? requested : browserNames) {
+    console.log(`\n${browserName}`);
+    for (const [name, scenario] of scenarios) {
+      const started = Date.now();
+      try {
+        await runScenario(openTestApp, browserName, scenario);
+        console.log(`  ok    ${name} (${((Date.now() - started) / 1000).toFixed(1)} с)`);
+      } catch (error) {
+        failed += 1;
+        if (/Executable doesn't exist/.test(error.message)) {
+          const cli = path.join(path.dirname(require.resolve("playwright/package.json")), "cli.js");
+          console.log(`  ПОМИЛКА  Браузер не встановлено. Запустіть:\n           node "${cli}" install ${browserName}`);
+          break;
+        }
+        console.log(`  ПОМИЛКА  ${name}\n${String(error.stack || error).replace(/^/gm, "           ")}`);
+      }
+    }
+  }
+  console.log(failed ? `\nНе пройшло: ${failed}` : "\nУсе пройшло");
+  if (failed) process.exitCode = 1;
+}
+
+main().catch(error => { console.error(error); process.exitCode = 1; });
