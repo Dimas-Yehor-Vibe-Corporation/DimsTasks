@@ -4560,6 +4560,7 @@ els.taskDetachDialog.addEventListener("keydown", event => {
 });
 
 const requestDateTaskRedraw = enableTaskGestures({
+  canRedraw: () => !isTodayGroupBusy(),
   onDelete: deleteTask,
   onAddToday: swipeTaskToday,
   canAddToday: id => tasks.some(task => task.id === id && task.status === "active"),
@@ -4584,7 +4585,8 @@ enableTaskGestures({
   canAddToday: () => false,
   isSelectionMode: () => selectedTaskIds.size > 0
 });
-enableGroupReordering({ container: els.list, isSelected: id => selectedTodayGroupIds.has(id), onSelect: selectTodayGroup, onReorder: reorderSelectedTodayGroup });
+const isTodayGroupBusy = enableGroupReordering({ container: els.list, isSelected: id => selectedTodayGroupIds.has(id), onSelect: selectTodayGroup, onReorder: reorderSelectedTodayGroup,
+  onRelease: () => requestDateTaskRedraw() });
 let appServiceWorkerRegistration = null;
 let lastAppUpdateCheck = 0;
 

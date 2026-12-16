@@ -365,7 +365,7 @@ function animateRows(previous, dragContainer) {
 
 const pendingTaskSwipes = new Set();
 
-function enableTaskGestures({ container = els.list, onDelete, onAddToday, canAddToday = () => true, isSelectionMode, isSelected, onLongPress, onSelectOnly, getSelectedIds, onReorder, requireSelectionForDrag = false, canDragRow = () => true, sectionDragEnabled = () => false, dayGroupDragEnabled = () => false, swipeOnly = false }) {
+function enableTaskGestures({ container = els.list, onDelete, onAddToday, canAddToday = () => true, isSelectionMode, isSelected, onLongPress, onSelectOnly, getSelectedIds, onReorder, requireSelectionForDrag = false, canDragRow = () => true, sectionDragEnabled = () => false, dayGroupDragEnabled = () => false, swipeOnly = false, canRedraw = () => true }) {
   let gesture = null;
   const recognitionThreshold = 8;
   const maxReveal = 112;
@@ -375,7 +375,7 @@ function enableTaskGestures({ container = els.list, onDelete, onAddToday, canAdd
   let pendingRedraw;
 
   function flushRedraw() {
-    if (gesture || swipeActions || !pendingRedraw) return;
+    if (gesture || swipeActions || !pendingRedraw || !canRedraw()) return;
     const redraw = pendingRedraw;
     pendingRedraw = null;
     redraw();
@@ -802,19 +802,21 @@ function enableTaskGestures({ container = els.list, onDelete, onAddToday, canAdd
         movedIds: sectionDragEnabled() ? moving.map(row => row.dataset.id) : null });
     } });
 
-  return redraw => {
+  // Without an argument, runs a redraw that is already waiting.
+  return (redraw = pendingRedraw) => {
     pendingRedraw = redraw;
     flushRedraw();
   };
 }
 
 function enableGroupReordering({ container, isSelected, onSelect, onReorder,
-  toggleSelector = ".today-group-toggle", groupKey = "groupId", includeTasks = true }) {
+  toggleSelector = ".today-group-toggle", groupKey = "groupId", includeTasks = true, onRelease = () => {} }) {
   const groupId = item => item?.dataset[groupKey];
   const items = () => [...container.children].filter(item => groupId(item) || includeTasks && item.dataset.id);
   const idOf = item => groupId(item) || item?.dataset.id || null;
   const typeOf = item => groupId(item) ? "group" : item ? "task" : null;
   let gesture = null;
+  let saving = 0;
   container.addEventListener("contextmenu", event => {
     if (event.target.closest(toggleSelector)) event.preventDefault();
   });
@@ -926,17 +928,28 @@ function enableGroupReordering({ container, isSelected, onSelect, onReorder,
     g.placeholder.remove();
     g.source.classList.remove("drag-source");
     container.classList.remove("dragging");
-    if (!cancelled && g.moved) onReorder(g.beforeType, g.beforeId, g.id, "drag");
+    if (!cancelled && g.moved) return onReorder(g.beforeType, g.beforeId, g.id, "drag");
   }
-  window.addEventListener("pointerup", event => finish(event));
-  window.addEventListener("pointercancel", event => finish(event, true));
+  async function finishAndRelease(event, cancelled) {
+    saving++;
+    try { await finish(event, cancelled); }
+    finally {
+      saving--;
+      // Keep the pressed group attached through the browser's click dispatch.
+      setTimeout(onRelease, 0);
+    }
+  }
+  window.addEventListener("pointerup", event => finishAndRelease(event));
+  window.addEventListener("pointercancel", event => finishAndRelease(event, true));
   container.addEventListener("lostpointercapture", event => {
-    if (event.target === container) finish(event, true);
+    if (event.target === container) finishAndRelease(event, true);
   });
   enableKeyboardReorder({ container, items,
     idOf: item => `${typeOf(item)}:${idOf(item)}`,
     selectedIds: () => new Set(items().filter(item => groupId(item) && isSelected(groupId(item))).map(item => `group:${groupId(item)}`)),
     reorder: ({ before, moving }) => onReorder(typeOf(before), idOf(before), groupId(moving[0]), "keyboard") });
+
+  return () => Boolean(gesture) || saving > 0;
 }
 
 function enableProjectCardReorder({ container, isSelectionMode, isSelected, onLongPress, onSelectOnly, getSelectedIds, onReorder, cardSelector = ".project-card", idKey = "projectId", scrollElement = window, requireSelectionForDrag = false, handleSelector = null, insertionSelector = null, groupKey = null, sectionHeadingKey = null, keyboard = true }) {
