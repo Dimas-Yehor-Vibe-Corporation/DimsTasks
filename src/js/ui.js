@@ -1422,7 +1422,7 @@ function renderTaskCardDetails(row, task, taskLists, taskProjects, { contextList
   row.querySelector(".task-list-name").textContent = listLabel;
   taskListBadge.title = listLabel;
   const taskListIcon = taskListBadge.querySelector(".inbox-icon");
-  taskListIcon.className = taskList?.kind === "regular" ? "list-menu-icon" : "inbox-icon";
+  setListGlyph(taskListIcon, taskList);
   const manualToday = task.status === "active" && task.addedToTodayDate === localDateValue();
   row.querySelector(".task-meta-primary").hidden = !task.dueDate && !manualToday && !showTaskList;
   row.querySelector(".task-meta").hidden = !task.dueDate && !manualToday && !hasProjectBadges && !showTaskList;
@@ -1505,8 +1505,8 @@ function renderTasks(tasks, selectedIds = new Set(), taskLists = [], taskProject
       ? task.dueDate === localDateValue() ? "Зняти сонце" : "Із «Сьогодні»" : "До «Сьогодні»";
     const selected = selectedIds.has(task.id);
     row.classList.toggle("selected", selected);
-    markSelection(row, task.id, selected);
     row.setAttribute("aria-selected", String(selected));
+    markSelection(row, task.id, selected);
     renderTaskCardDetails(row, task, taskLists, taskProjects, { contextList, listSections });
     return [task.id, row];
   }));
