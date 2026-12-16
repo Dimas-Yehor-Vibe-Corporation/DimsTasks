@@ -163,6 +163,16 @@
 :root[data-theme="dark"][data-accent="slate"], :root[data-theme="dark"] .interface-accent-swatch[data-accent="slate"] { --accent: #90A1B9; --on-accent: #17191C; }
 :root[data-theme="dark"][data-accent="stone"], :root[data-theme="dark"] .interface-accent-swatch[data-accent="stone"] { --accent: #A6A09B; --on-accent: #17191C; }
 :root[data-theme="dark"][data-accent="taupe"], :root[data-theme="dark"] .interface-accent-swatch[data-accent="taupe"] { --accent: #ABA09C; --on-accent: #17191C; }
+/* Нестандартні акценти класичної палітри та Open Color. */
+:root:not([data-group-palette="tailwind"])[data-accent]:not([data-accent="default"]),
+:root:not([data-group-palette="tailwind"]) .interface-accent-swatch:not([data-accent="default"]) {
+  --accent:color-mix(in srgb,var(--palette-interface-accent) 55%,black);
+}
+:root[data-theme="dark"]:not([data-group-palette="tailwind"])[data-accent]:not([data-accent="default"]),
+:root[data-theme="dark"]:not([data-group-palette="tailwind"]) .interface-accent-swatch:not([data-accent="default"]) {
+  --accent:color-mix(in srgb,var(--palette-interface-accent) 55%,white);
+}
+
 :root[data-accent]:not([data-accent="default"]) { --selected:color-mix(in srgb,var(--accent) 15%,var(--surface)); }
 
 /*! Open Props — https://github.com/argyleink/open-props

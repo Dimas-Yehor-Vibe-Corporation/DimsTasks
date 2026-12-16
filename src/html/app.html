@@ -280,11 +280,17 @@
       <button id="settings-close" class="settings-close" type="button" aria-label="Повернутися до головного меню"><span aria-hidden="true"></span></button>
       <h2 id="settings-title">Налаштування</h2>
     </header>
+    <div class="settings-search-field">
+      <input id="settings-search" type="search" placeholder="Пошук налаштувань" aria-label="Пошук налаштувань" aria-controls="settings-search-results" autocomplete="off">
+      <button id="settings-search-clear" type="button" aria-label="Очистити пошук">×</button>
+    </div>
+    <p id="settings-search-empty" role="status" hidden>Налаштувань не знайдено</p>
+    <ul id="settings-search-results" hidden></ul>
     <div class="settings-list">
       <details class="settings-group" open>
         <summary><h3 id="settings-appearance-heading">Вигляд і запуск</h3></summary>
         <div class="settings-group-body">
-          <label class="settings-row" for="system-theme-toggle">
+          <label class="settings-row" for="system-theme-toggle" data-settings-keywords="автоматична тема оформлення">
             <span class="theme-icon" aria-hidden="true"></span>
             <span class="settings-copy"><strong>Використовувати системну тему</strong><small>Як у налаштуваннях пристрою</small></span>
             <span class="theme-switch">
@@ -292,7 +298,7 @@
               <span aria-hidden="true"></span>
             </span>
           </label>
-          <label class="settings-row" for="theme-toggle">
+          <label class="settings-row" for="theme-toggle" data-settings-keywords="темна тема темний режим світла тема оформлення">
             <span class="theme-icon" aria-hidden="true"></span>
             <span class="settings-copy"><strong>Нічна тема</strong><small id="theme-label">Денна</small></span>
             <span class="theme-switch">
@@ -300,11 +306,11 @@
               <span aria-hidden="true"></span>
             </span>
           </label>
-          <fieldset id="interface-accent-options" class="settings-accent-field">
+          <fieldset id="interface-accent-options" class="settings-accent-field" data-settings-keywords="колір палітра оформлення">
             <legend>Акцент інтерфейсу</legend>
             <div class="color-options"></div>
           </fieldset>
-          <label class="settings-row settings-select-row" for="start-screen-select">
+          <label class="settings-row settings-select-row" for="start-screen-select" data-settings-keywords="початковий екран відкриття програми">
             <span class="overview-icon" aria-hidden="true"></span>
             <span class="settings-copy"><strong>Стартовий екран</strong><small>Відкривати після запуску</small></span>
             <select id="start-screen-select">
@@ -320,16 +326,16 @@
       <details class="settings-group" open>
         <summary><h3 id="settings-tasks-heading">Завдання</h3></summary>
         <div class="settings-group-body">
-          <label class="settings-row" for="search-active-lists-first-toggle">
+          <label class="settings-row" for="search-active-lists-first-toggle" data-settings-keywords="пошук пріоритет сортування архівовані списки">
             <span class="project-attach-search-icon" aria-hidden="true"></span>
             <span class="settings-copy"><strong>Спочатку завдання з активних списків</strong></span>
             <span class="theme-switch"><input id="search-active-lists-first-toggle" type="checkbox" role="switch" checked><span aria-hidden="true"></span></span>
           </label>
-          <label class="settings-row" for="task-description-expanded-toggle">
+          <label class="settings-row" for="task-description-expanded-toggle" data-settings-keywords="повний текст подробиці">
             <span class="settings-copy"><strong>Розгортати опис за замовчуванням</strong><small>Показувати весь опис при відкритті завдання</small></span>
             <span class="theme-switch"><input id="task-description-expanded-toggle" type="checkbox" role="switch" checked><span aria-hidden="true"></span></span>
           </label>
-          <label class="settings-row" for="inbox-continuous-add-toggle">
+          <label class="settings-row" for="inbox-continuous-add-toggle" data-settings-keywords="безперервне швидке створення">
             <span class="inbox-icon" aria-hidden="true"></span>
             <span class="settings-copy"><strong>Додавати завдання одне за одним у «Нові»</strong><small>Після збереження залишати вікно відкритим</small></span>
             <span class="theme-switch"><input id="inbox-continuous-add-toggle" type="checkbox" role="switch"><span aria-hidden="true"></span></span>
@@ -343,7 +349,7 @@
               <option value="both">Дата й сонечко</option>
             </select>
           </label>
-          <label class="settings-row" for="return-overdue-toggle">
+          <label class="settings-row" for="return-overdue-toggle" data-settings-keywords="пропущені терміни дедлайн">
             <span class="calendar-icon" aria-hidden="true"></span>
             <span class="settings-copy"><strong>Повертати прострочені до «Нові»</strong><small>Зберігати прострочені дату й час</small></span>
             <span class="theme-switch">
@@ -351,7 +357,7 @@
               <span aria-hidden="true"></span>
             </span>
           </label>
-          <label class="settings-row settings-select-row" for="calendar-range-select">
+          <label class="settings-row settings-select-row" for="calendar-range-select" data-settings-keywords="діапазон тривалість тижні">
             <span class="calendar-icon" aria-hidden="true"></span>
             <span class="settings-copy"><strong>Період календаря</strong><small>Дати у вікні вибору</small></span>
             <select id="calendar-range-select">
@@ -361,19 +367,19 @@
               <option value="1-week">1 тиждень</option>
             </select>
           </label>
-          <button id="completed-tasks-open" class="settings-row" type="button" aria-controls="completed-tasks-screen"><span class="completed-tasks-icon" aria-hidden="true">✓</span><span class="settings-copy"><strong>Завершені завдання</strong><small>Історія виконання за тижнями</small></span><span aria-hidden="true">›</span></button>
-          <button id="trash-open" class="settings-row" type="button" aria-controls="trash-screen"><span class="trash-icon" aria-hidden="true"></span><span class="settings-copy"><strong>Кошик</strong><small>Видалені завдання й проєкти</small></span><span aria-hidden="true">›</span></button>
+          <button id="completed-tasks-open" class="settings-row" data-settings-keywords="виконані закінчені" type="button" aria-controls="completed-tasks-screen"><span class="completed-tasks-icon" aria-hidden="true">✓</span><span class="settings-copy"><strong>Завершені завдання</strong><small>Історія виконання за тижнями</small></span><span aria-hidden="true">›</span></button>
+          <button id="trash-open" class="settings-row" data-settings-keywords="смітник відновлення" type="button" aria-controls="trash-screen"><span class="trash-icon" aria-hidden="true"></span><span class="settings-copy"><strong>Кошик</strong><small>Видалені завдання й проєкти</small></span><span aria-hidden="true">›</span></button>
         </div>
       </details>
       <details class="settings-group" open>
         <summary><h3 id="settings-projects-heading">Проєкти</h3></summary>
         <div class="settings-group-body">
-          <label class="settings-row" for="project-preview-toggle">
+          <label class="settings-row" for="project-preview-toggle" data-settings-keywords="попередній перегляд скорочений вигляд">
             <span class="projects-icon" aria-hidden="true"></span>
             <span class="settings-copy"><strong>Показувати лише перші 3 кроки проєкту</strong><small>Решту можна розгорнути на екрані проєкту</small></span>
             <span class="theme-switch"><input id="project-preview-toggle" type="checkbox" role="switch"><span aria-hidden="true"></span></span>
           </label>
-          <label class="settings-row" for="show-completed-projects-toggle">
+          <label class="settings-row" for="show-completed-projects-toggle" data-settings-keywords="виконані закінчені">
             <span class="projects-icon" aria-hidden="true"></span>
             <span class="settings-copy"><strong>Показувати завершені проєкти</strong></span>
             <span class="theme-switch"><input id="show-completed-projects-toggle" type="checkbox" role="switch"><span aria-hidden="true"></span></span>
@@ -384,16 +390,16 @@
         <summary><h3 id="settings-backup-heading">Резервна копія</h3></summary>
         <div class="settings-group-body">
           <div class="backup-setting">
-            <p>Перенесіть усі списки, проєкти, завдання й налаштування між пристроями через JSON-файл.</p>
-            <label class="backup-prefix-field" for="backup-prefix"><span>Префікс назви файлу</span><input id="backup-prefix" type="text" value="Dimstasks" maxlength="48" autocomplete="off" spellcheck="false"></label>
+            <p id="backup-description">Перенесіть усі списки, проєкти, завдання й налаштування між пристроями через JSON-файл.</p>
+            <label class="backup-prefix-field" for="backup-prefix" data-settings-keywords="ім’я файла"><span>Префікс назви файлу</span><input id="backup-prefix" type="text" value="Dimstasks" maxlength="48" autocomplete="off" spellcheck="false"></label>
             <div class="backup-actions">
-              <button id="backup-export" type="button"><span class="backup-action-icon backup-export-icon" aria-hidden="true"></span><span>Експортувати копію</span></button>
-              <button id="backup-import-open" type="button"><span class="backup-action-icon backup-import-icon" aria-hidden="true"></span><span>Імпортувати копію</span></button>
+              <button id="backup-export" type="button" data-settings-keywords="вивантажити зберегти дані" aria-describedby="backup-description"><span class="backup-action-icon backup-export-icon" aria-hidden="true"></span><span>Експортувати копію</span></button>
+              <button id="backup-import-open" type="button" data-settings-keywords="завантажити відновити дані" aria-describedby="backup-description"><span class="backup-action-icon backup-import-icon" aria-hidden="true"></span><span>Імпортувати копію</span></button>
               <a id="backup-download-link" hidden aria-hidden="true" tabindex="-1"></a>
               <input id="backup-file" type="file" accept=".json,application/json" aria-label="Резервна копія JSON" hidden>
             </div>
-            <label class="backup-latest-option" for="backup-latest"><span>Вибирати найновішу копію</span><span class="theme-switch"><input id="backup-latest" type="checkbox" role="switch" checked><span aria-hidden="true"></span></span></label>
-            <button id="backup-folder-choose" class="backup-folder-choose" type="button" hidden>Вибрати папку копій</button>
+            <label class="backup-latest-option" for="backup-latest" data-settings-keywords="остання свіжа копія"><span>Вибирати найновішу копію</span><span class="theme-switch"><input id="backup-latest" type="checkbox" role="switch" checked><span aria-hidden="true"></span></span></label>
+            <button id="backup-folder-choose" class="backup-folder-choose" data-settings-keywords="каталог місце збереження" type="button" hidden>Вибрати папку копій</button>
             <p id="backup-folder-name" class="backup-folder-name" hidden></p>
             <div id="backup-file-list" class="backup-file-list" hidden></div>
             <p id="backup-status" class="backup-status" role="status" aria-live="polite"></p>
@@ -413,8 +419,8 @@
         <summary><h3 id="settings-diagnostics-heading">Діагностика</h3></summary>
         <div class="settings-group-body">
           <details id="diagnostics-settings" class="backup-setting">
-            <summary>Журнал і звіт<span class="text-arrow right" aria-hidden="true"></span></summary>
-            <label class="backup-prefix-field" for="diagnostics-retention"><span>Період зберігання журналу</span>
+            <summary data-settings-keywords="помилки події">Журнал і звіт<span class="text-arrow right" aria-hidden="true"></span></summary>
+            <label class="backup-prefix-field" for="diagnostics-retention" data-settings-keywords="тривалість запису історія подій"><span>Період зберігання журналу</span>
               <select id="diagnostics-retention">
                 <option value="0">Без журналу</option>
                 <option value="1">1 година</option>
@@ -425,8 +431,8 @@
             </label>
             <p id="diagnostics-coverage"></p>
             <div class="backup-actions">
-              <button id="diagnostics-copy" type="button">Скопіювати звіт</button>
-              <button id="diagnostics-download" type="button">Завантажити .txt</button>
+              <button id="diagnostics-copy" type="button" data-settings-keywords="журнал буфер обміну">Скопіювати звіт</button>
+              <button id="diagnostics-download" type="button" data-settings-keywords="зберегти журнал звіт файл">Завантажити .txt</button>
             </div>
             <p id="diagnostics-status" role="status"></p>
             <textarea id="diagnostics-report" aria-label="Діагностичний звіт" rows="8" readonly hidden></textarea>
@@ -436,11 +442,11 @@
       <details class="settings-group" open>
         <summary><h3 id="settings-reset-heading">Очищення</h3></summary>
         <div class="settings-group-body">
-          <button id="clear-data-open" class="settings-row clear-data-open" type="button" aria-haspopup="dialog" aria-controls="clear-data-dialog"><span class="trash-icon" aria-hidden="true"></span><span class="settings-copy"><strong>Очистити дані</strong><small>Завдання, списки, проєкти й налаштування</small></span><span aria-hidden="true">›</span></button>
+          <button id="clear-data-open" class="settings-row clear-data-open" data-settings-keywords="скинути видалити стерти" type="button" aria-haspopup="dialog" aria-controls="clear-data-dialog"><span class="trash-icon" aria-hidden="true"></span><span class="settings-copy"><strong>Очистити дані</strong><small>Завдання, списки, проєкти й налаштування</small></span><span aria-hidden="true">›</span></button>
         </div>
       </details>
     </div>
-    <p class="settings-version"><span>Версія 0.43 · 14 грудня 2026</span><button id="check-app-update" type="button">Перевірити оновлення</button></p>
+    <p class="settings-version"><span>Версія 0.44 · 16 грудня 2026</span><button id="check-app-update" type="button" data-settings-keywords="нова версія">Перевірити оновлення</button></p>
   </div>
 </section>
 <dialog id="clear-data-dialog" class="clear-data-dialog" aria-labelledby="clear-data-title">

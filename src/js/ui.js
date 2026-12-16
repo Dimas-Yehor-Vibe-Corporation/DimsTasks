@@ -720,35 +720,44 @@ function createListDropdownOption(list) {
     return option;
 }
 
-function createListDropdownSearch(onBack) {
+const listDestinationOptionSelector = "[data-list-id], [data-move-list-id]";
+
+function matchesDestinationQuery(option, query) {
+  const sectionTitle = option.dataset.moveSectionTitle;
+  return sectionTitle === undefined
+    ? option.textContent.toLocaleLowerCase("uk-UA").includes(query)
+    : Boolean(query) && sectionTitle.toLocaleLowerCase("uk-UA").includes(query);
+}
+
+function createListDropdownSearch(onBack, includeSections = false) {
   const row = document.createElement("span");
   row.className = "list-dropdown-search-row";
   const input = document.createElement("input");
   input.type = "search";
   input.className = "list-dropdown-search";
-  input.placeholder = "Пошук списку";
-  input.setAttribute("aria-label", "Пошук списку");
+  input.placeholder = includeSections ? "Пошук списку або секції" : "Пошук списку";
+  input.setAttribute("aria-label", input.placeholder);
   input.autocomplete = "off";
   input.addEventListener("input", () => {
     const container = row.parentElement;
     container.querySelectorAll(".list-dropdown-keyboard-active").forEach(option => option.classList.remove("list-dropdown-keyboard-active"));
     const query = input.value.trim().toLocaleLowerCase("uk-UA");
-    const options = container.querySelectorAll("[data-list-id]");
+    const options = container.querySelectorAll(listDestinationOptionSelector);
     let visible = 0;
     for (const option of options) {
-      option.hidden = !option.textContent.toLocaleLowerCase("uk-UA").includes(query);
+      option.hidden = !matchesDestinationQuery(option, query);
       if (!option.hidden) visible++;
     }
     container.querySelector(".list-dropdown-empty").hidden = visible > 0;
     const archive = container.querySelector(".list-archive-group");
     if (archive) {
-      archive.hidden = !archive.querySelector("[data-list-id]:not([hidden])");
+      archive.hidden = !archive.querySelector(".list-dropdown-option:not([hidden])");
       setArchiveGroupExpanded(archive, Boolean(query) || archive.dataset.manualExpanded === "true");
     }
   });
   input.addEventListener("keydown", event => {
     if (!["ArrowDown", "ArrowUp", "Enter"].includes(event.key) || event.isComposing) return;
-    const options = [...row.parentElement.querySelectorAll("[data-list-id]")].filter(option => !option.closest("[hidden], [inert]"));
+    const options = [...row.parentElement.querySelectorAll(listDestinationOptionSelector)].filter(option => !option.closest("[hidden], [inert]"));
     if (!options.length) return;
     event.preventDefault();
     event.stopPropagation();
@@ -778,7 +787,7 @@ function createListDropdownSearch(onBack) {
   });
   const empty = document.createElement("span");
   empty.className = "list-dropdown-empty";
-  empty.textContent = "Списків не знайдено";
+  empty.textContent = includeSections ? "Списків або секцій не знайдено" : "Списків не знайдено";
   empty.hidden = true;
   row.append(back, input);
   return [row, empty];
@@ -982,10 +991,16 @@ function renderSelectedListOptions(lists, currentListId, container = els.selecte
   container.classList.remove("move-section-picker");
   container.setAttribute("role", "listbox");
   container.setAttribute("aria-label", "Призначити список");
-  const archiveState = container.matches(moveDestinationPickerSelector) || container.id === "list-conversion-destination"
+  const includeSections = container.matches(moveDestinationPickerSelector);
+  const archiveState = includeSections || container.id === "list-conversion-destination"
     ? listPickerArchive : undefined;
-  container.replaceChildren(...createListDropdownSearch(onBack),
-    ...groupedListRows(lists, createListDropdownOption, container, archiveState),
+  const renderRow = includeSections ? list => {
+    const rows = document.createDocumentFragment();
+    rows.append(...createMoveDestinationOptions(list));
+    return rows;
+  } : createListDropdownOption;
+  container.replaceChildren(...createListDropdownSearch(onBack, includeSections),
+    ...groupedListRows(lists, renderRow, container, archiveState),
     ...(allowCreate ? [createListDropdownCreator("selection")] : []));
   for (const option of container.querySelectorAll("[data-list-id]")) {
     const selected = option.dataset.listId === currentListId;
@@ -1044,6 +1059,18 @@ function renderListSectionOptions(available, selectedId = null) {
     option.append(icon, label);
     return option;
   });
+}
+
+function createMoveDestinationOptions(list) {
+  const [, ...options] = renderListSectionOptions(listSections(list.id));
+  for (const option of options) {
+    const label = option.lastElementChild;
+    option.dataset.moveListId = list.id;
+    option.dataset.moveSectionTitle = label.textContent;
+    label.textContent += ` — ${displayListTitle(list)}`;
+    option.hidden = true;
+  }
+  return [createListDropdownOption(list), ...options];
 }
 
 function syncListPickerViewport(picker) {
@@ -1225,11 +1252,85 @@ function closeMainMenu({ fromHistory = false } = {}) {
   if (!mobileNavigationEnabled() && !fromHistory && history.state?.mainMenu) history.back();
 }
 
+const settingsSearch = document.querySelector("#settings-search");
+const settingsSearchResults = document.querySelector("#settings-search-results");
+const settingsSearchEmpty = document.querySelector("#settings-search-empty");
+const settingsList = els.settingsScreen.querySelector(".settings-list");
+const settingsVersion = els.settingsScreen.querySelector(".settings-version");
+
+function settingsSearchEntries() {
+  const targets = els.settingsScreen.querySelectorAll(".settings-list .settings-row, [data-settings-keywords]");
+  const available = [...targets].filter(target => {
+    const hidden = target.closest("[hidden]");
+    return !hidden || hidden === settingsList || hidden === settingsVersion;
+  });
+  return prepareSearchEntries(available.map(target => {
+    const copy = target.querySelector(".settings-copy");
+    const label = copy?.querySelector("strong") || target.querySelector("legend, :scope > span:first-child");
+    const title = label?.textContent.trim() || target.textContent.trim();
+    const heading = target.closest(".settings-group")?.querySelector("h3") || els.settingsScreen.querySelector("#settings-title");
+    const section = heading.textContent;
+    const relatedDescription = document.getElementById(target.getAttribute("aria-describedby"));
+    const description = [copy?.querySelector("small")?.textContent, relatedDescription?.textContent,
+      section, target.dataset.settingsKeywords].filter(Boolean).join(" ");
+    return { title, section, description, target };
+  }));
+}
+
+function updateSettingsSearch() {
+  const query = settingsSearch.value.trim();
+  const searching = Boolean(query);
+  const matches = searching ? searchEntries(settingsSearchEntries(), query) : [];
+  settingsSearchResults.replaceChildren(...matches.map(({ entry }) => {
+    const item = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    const title = document.createElement("span");
+    title.textContent = entry.title;
+    const section = document.createElement("small");
+    section.textContent = entry.section;
+    button.append(title, section);
+    button.addEventListener("click", () => revealSetting(entry.target));
+    item.append(button);
+    return item;
+  }));
+  settingsList.hidden = settingsVersion.hidden = searching;
+  settingsSearchResults.hidden = !matches.length;
+  settingsSearchEmpty.hidden = !searching || matches.length > 0;
+}
+
+function clearSettingsSearch() {
+  settingsSearch.value = "";
+  updateSettingsSearch();
+}
+
+function revealSetting(target) {
+  clearSettingsSearch();
+  target.classList.add("settings-search-target");
+  for (let group = target.closest("details"); group; group = group.parentElement.closest("details")) {
+    group.open = true;
+  }
+  if (!target.matches("button, summary")) target.tabIndex = -1;
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ block: "center" });
+  target.addEventListener("blur", () => target.classList.remove("settings-search-target"), { once: true });
+}
+
+settingsSearch.addEventListener("input", event => {
+  if (!event.isComposing) updateSettingsSearch();
+});
+settingsSearch.addEventListener("compositionend", updateSettingsSearch);
+document.querySelector("#settings-search-clear").addEventListener("click", () => {
+  clearSettingsSearch();
+  settingsSearch.focus({ preventScroll: true });
+});
+
 function openSettings() {
   diagnostics.start("navigation.settings");
   closingScreens.delete(els.settingsScreen);
   cancelAnimationFrame(settingsOpenFrame);
   els.settingsScreen.hidden = false;
+  clearSettingsSearch();
   els.settingsScreen.classList.remove("is-open");
   els.settingsOpen.setAttribute("aria-expanded", "true");
   document.querySelector("#desktop-settings-open").setAttribute("aria-expanded", "true");

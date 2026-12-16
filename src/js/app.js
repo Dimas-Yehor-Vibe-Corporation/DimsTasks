@@ -3208,7 +3208,7 @@ enableListReordering({
 });
 document.querySelector("#interface-accent-options").addEventListener("change", async event => {
   const options = event.currentTarget;
-  const previous = document.documentElement.dataset.accent;
+  const previous = options.querySelector(".color-options").dataset.preferredAccent;
   const selected = event.target.value;
   options.disabled = true;
   try {

@@ -166,16 +166,17 @@ function openSearchDestination(task, type, trigger) {
   searchDestination.querySelector("label").textContent = heading;
   searchDestinationInput.hidden = false;
   searchDestinationInput.value = "";
+  searchDestinationInput.placeholder = type === "list" ? "Пошук списку або секції" : "Пошук";
   searchDestination.dataset.taskId = task.id;
   const options = type === "list"
-    ? lists.filter(list => list.id !== task.listId).map(list => {
-      const option = createListDropdownOption(list);
-      option.removeAttribute("role");
-      return option;
-    })
+    ? lists.filter(list => list.id !== task.listId).flatMap(createMoveDestinationOptions)
     : projects.filter(project => project.id !== task.projectId && project.status === "active")
       .sort(compareProjects).map(createTaskProjectOption);
   searchDestinationOptions.setAttribute("aria-label", heading);
+  for (const option of options) {
+    option.removeAttribute("role");
+    option.removeAttribute("aria-selected");
+  }
   searchDestinationOptions.replaceChildren(...options);
   searchDestination.scrollTop = 0;
   searchDestination.querySelector("p").hidden = options.length > 0;
@@ -186,7 +187,7 @@ function openSearchDestination(task, type, trigger) {
 searchDestinationInput.addEventListener("input", () => {
   const query = searchDestinationInput.value.trim().toLocaleLowerCase("uk-UA");
   for (const option of searchDestinationOptions.children) {
-    option.hidden = !option.textContent.toLocaleLowerCase("uk-UA").includes(query);
+    option.hidden = !matchesDestinationQuery(option, query);
   }
   searchDestination.querySelector("p").hidden = [...searchDestinationOptions.children].some(option => !option.hidden);
 });
