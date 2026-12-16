@@ -410,6 +410,13 @@ const listDb = {
   }),
   editMany: (records, originals) => readwriteSnapshot(["lists"], (data, stores) =>
     writeExistingRecords(data.lists, stores.lists, records, originals, "Список більше не існує")),
+  reorder: (selectedIds, beforeId, placement) => readwriteSnapshot(["lists"], (data, stores) => {
+    const ordered = reorderLists(data.lists, selectedIds, beforeId, placement);
+    const originals = new Set(data.lists);
+    const changed = ordered.filter(list => !originals.has(list));
+    for (const list of changed) stores.lists.put(list);
+    return { ordered, changed, originals: data.lists };
+  }),
   setAccentColor: (ids, color) => readwriteSnapshot(["lists"], (data, stores) => {
     const selected = data.lists.filter(list => ids.has(list.id) && list.kind === "regular");
     if (!selected.length || selected.length !== ids.size) throw new Error("Вибрані списки змінилися. Виберіть їх знову");
@@ -927,6 +934,14 @@ const settingsDb = {
     return settings?.showCompletedProjects === true;
   },
   setShowCompletedProjects: enabled => updateWorkflowSettings({ showCompletedProjects: enabled === true }),
+  listArchiveExpansion: async () => {
+    const settings = await appDb.get("settings", WORKFLOW_SETTINGS_ID);
+    return {
+      mainMenu: settings?.mainMenuArchiveExpanded === true,
+      listPicker: settings?.listPickerArchiveExpanded === true
+    };
+  },
+  setListArchiveExpansion: (field, expanded) => updateWorkflowSettings({ [field]: expanded }),
   setReturnOverdueToInbox: enabled => updateWorkflowSettings({ returnOverdueToInbox: enabled === true }),
   startScreen: async () => {
     const settings = await appDb.get("settings", NAVIGATION_SETTINGS_ID);

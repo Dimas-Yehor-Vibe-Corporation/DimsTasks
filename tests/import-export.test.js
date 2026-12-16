@@ -635,3 +635,25 @@ test("backup 34 validates trash snapshots and preserves original deletion time",
   current.trash[0].steps[0].projectId = "wrong-parent";
   await assert.rejects(parseBackup(file(payload)), /Некоректний запис кошика/);
 });
+
+test("list drops move a block into or out of the archive at the destination position", () => {
+  const { createList, isListArchived, reorderLists } = vm.runInContext("({ createList, isListArchived, reorderLists })", context);
+  const active = createList({ id: "active", position: 1 });
+  const first = createList({ id: "first", position: 2, isListArchived: true });
+  const last = createList({ id: "last", position: 3, isListArchived: true });
+  const inbox = createList({ id: "inbox", kind: "inbox" });
+  const ids = new Set(["first", "last"]);
+  const records = [inbox, active, first, last];
+  const restored = reorderLists(records, ids, "active", { sourceArchived: true, destinationArchived: false });
+  assert.deepEqual(Array.from(restored, list => [list.id, isListArchived(list), list.position]),
+    [["inbox", false, 0], ["first", false, 0], ["last", false, 1], ["active", false, 2]]);
+  const archived = reorderLists(restored, ids, null, { sourceArchived: false, destinationArchived: true });
+  assert.deepEqual(Array.from(archived.filter(isListArchived), list => [list.id, list.position]),
+    [["first", 0], ["last", 1]]);
+  assert.equal(archived.find(list => list.id === "active"), restored.find(list => list.id === "active"));
+  assert.equal(reorderLists(archived, ids, null, { sourceArchived: false, destinationArchived: true }), archived);
+  assert.equal(reorderLists(archived, new Set(["first", "inbox"]), null,
+    { sourceArchived: true, destinationArchived: false }), archived);
+  assert.equal(reorderLists(archived, ids, "missing",
+    { sourceArchived: true, destinationArchived: false }), archived);
+});

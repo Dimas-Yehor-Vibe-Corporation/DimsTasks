@@ -69,21 +69,25 @@ function listConversionConfirmation(lists, sections, tasks, request) {
   return { source, titles, taskIds, sourceArchived };
 }
 
-function reorderLists(records, selectedIds, beforeId) {
-  const regular = records.filter(list => list.kind !== "inbox").sort(compareLists);
+function reorderLists(records, selectedIds, beforeId, { sourceArchived, destinationArchived } = {}) {
+  const regular = records.filter(list => list.kind === "regular").sort(compareLists);
   const selected = regular.filter(list => selectedIds.has(list.id));
   if (!selected.length) return records;
-  const archived = isListArchived(selected[0]);
+  const archived = sourceArchived ?? isListArchived(selected[0]);
+  const destination = destinationArchived ?? archived;
   const target = regular.find(list => list.id === beforeId);
-  if (selected.some(list => isListArchived(list) !== archived) || target && isListArchived(target) !== archived) return records;
-  const group = regular.filter(list => isListArchived(list) === archived);
+  if (selected.some(list => isListArchived(list) !== archived)
+    || (sourceArchived !== undefined && selected.length !== selectedIds.size)
+    || (beforeId && (!target || isListArchived(target) !== destination || selectedIds.has(beforeId)))) return records;
+  const group = regular.filter(list => isListArchived(list) === destination);
   const remaining = group.filter(list => !selectedIds.has(list.id));
   const insertionIndex = beforeId ? remaining.findIndex(list => list.id === beforeId) : remaining.length;
   const ordered = remaining.slice();
   ordered.splice(insertionIndex < 0 ? remaining.length : insertionIndex, 0, ...selected);
   const now = nowIso();
   const replacements = new Map(ordered.map((list, position) => [list.id,
-    list.position === position ? list : { ...list, position, updatedAt: now }
+    list.position === position && isListArchived(list) === destination ? list
+      : { ...list, position, ...(isListArchived(list) !== destination && { isListArchived: destination }), updatedAt: now }
   ]));
   return records.map(list => replacements.get(list.id) || list).sort(compareLists);
 }

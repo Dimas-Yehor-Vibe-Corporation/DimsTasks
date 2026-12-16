@@ -23,6 +23,8 @@ DimsTasks зберігає доменні об'єкти в чотирьох ок
 
 `kind`: `inbox | regular`. Системний Інбокс має стабільний id `system-list-inbox` і створюється автоматично.
 
+Перетягування списку між активною групою й архівом змінює `isListArchived` та порядок у групі призначення в одній транзакції. ID списку та його зв’язки із секціями, завданнями й проєктами зберігаються.
+
 ### Section
 
 ```js
@@ -128,8 +130,10 @@ DimsTasks зберігає доменні об'єкти в чотирьох ок
 Поведінка прострочених задач зберігається окремим записом:
 
 ```js
-{ id: "workflow", entityVersion, returnOverdueToInbox, projectPreview, showCompletedProjects, todayTaskCreationMode, inboxContinuousAdd, createdAt, updatedAt }
+{ id: "workflow", entityVersion, returnOverdueToInbox, projectPreview, showCompletedProjects, todayTaskCreationMode, inboxContinuousAdd, mainMenuArchiveExpanded, listPickerArchiveExpanded, createdAt, updatedAt }
 ```
+
+`mainMenuArchiveExpanded` і `listPickerArchiveExpanded` незалежно зберігають стан групи «Архівовані списки» в ГМ і в селекторах списку для завдань. Якщо поле відсутнє, група згорнута.
 
 `returnOverdueToInbox` за замовчуванням `false`. Коли значення `true`, активні прострочені задачі з інших списків без `returnedToInboxAt` один раз переносяться до кореня Інбоксу стабільним порядком перед його наявними задачами. Вимкнення не скасовує виконаних перенесень.
 `todayTaskCreationMode` визначає початкові поля завдань, створених на «Сьогодні», зокрема швидким додаванням до кольорової групи. `sun` (типово, зокрема для старих записів) задає лише `addedToTodayDate`, `date` — лише `dueDate`, `both` — обидва поля. Явно вибрана дата в редакторі має пріоритет над типовим терміном. «Завтра» далі встановлює термін завтра. Попереднє поле `groupTasksWithoutDueDate` приймається під час імпорту старих копій.

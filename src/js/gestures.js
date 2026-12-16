@@ -73,11 +73,15 @@ function enableKeyboardReorder({ container, items, idOf, selectedIds, reorder })
 
 function enableListReordering({ container = els.mainMenuLists, onReorder, isSelectionMode, isSelected, onLongPress, onSelectOnly, getSelectedIds }) {
   let gesture = null;
+  let saving = false;
   // The list can render new rows after a long press. Keep tracking the pointer.
   const pointerTarget = window;
+  const rowAnimations = new WeakMap();
 
   function capturePositions() {
-    return new Map([...container.querySelectorAll("[data-list-id]")].map(item => [item.dataset.listId, item.getBoundingClientRect().top]));
+    return new Map([...container.querySelectorAll("[data-list-id]:not(.drag-source)")]
+      .filter(item => !item.closest("[inert]"))
+      .map(item => [item.dataset.listId, item.getBoundingClientRect().top]));
   }
 
   function animatePositions(previous) {
@@ -85,8 +89,13 @@ function enableListReordering({ container = els.mainMenuLists, onReorder, isSele
     for (const item of container.querySelectorAll("[data-list-id]")) {
       const top = previous.get(item.dataset.listId);
       if (top === undefined) continue;
+      rowAnimations.get(item)?.cancel();
       const delta = top - item.getBoundingClientRect().top;
-      if (Math.abs(delta) > 1) item.animate([{ transform: `translateY(${delta}px)` }, { transform: "translateY(0)" }], motionOptions("reorder", "ease-reorder"));
+      if (Math.abs(delta) > 1) {
+        rowAnimations.set(item, item.animate([
+          { transform: `translateY(${delta}px)` }, { transform: "translateY(0)" }
+        ], motionOptions("reorder", "ease-reorder")));
+      }
     }
   }
 
@@ -103,20 +112,40 @@ function enableListReordering({ container = els.mainMenuLists, onReorder, isSele
     gesture.currentX += (gesture.targetX - gesture.currentX) * follow;
     gesture.currentY += (gesture.targetY - gesture.currentY) * follow;
     gesture.preview.style.transform = `translate3d(${gesture.currentX}px,${gesture.currentY}px,0)`;
+    const bounds = container.getBoundingClientRect();
+    const edge = 48;
+    const y = gesture.lastY;
+    const speed = y < bounds.top + edge ? -Math.min(14, (bounds.top + edge - y) / 4)
+      : y > bounds.bottom - edge ? Math.min(14, (y - bounds.bottom + edge) / 4) : 0;
+    if (speed) {
+      const scrollTop = container.scrollTop;
+      container.scrollBy(0, speed);
+      if (scrollTop !== container.scrollTop) updateInsertion(y);
+    }
     gesture.followFrame = requestAnimationFrame(renderPreview);
   }
 
   function updateInsertion(clientY) {
-    const candidates = [...container.querySelectorAll('[data-list-kind="regular"]')]
-      .filter(item => item.dataset.listArchived === gesture.item.dataset.listArchived
-        && !gesture.selectedIds.has(item.dataset.listId));
-    const before = candidates.find(item => clientY < item.getBoundingClientRect().top + item.getBoundingClientRect().height / 2) || null;
+    const { archive, archiveHeader, archiveItems, placeholder, selectedIds } = gesture;
+    const destinationArchived = clientY >= archiveHeader.getBoundingClientRect().top;
+    if (destinationArchived) setArchiveGroupExpanded(archive, true);
+    const destination = destinationArchived ? archiveItems : container;
+    const candidates = [...destination.children]
+      .filter(item => item.dataset.listKind === "regular" && !selectedIds.has(item.dataset.listId));
+    const before = candidates.find(item => {
+      const rect = item.getBoundingClientRect();
+      const transform = getComputedStyle(item).transform;
+      const offsetY = transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m42;
+      return clientY < rect.top - offsetY + rect.height / 2;
+    }) || null;
     const beforeId = before?.dataset.listId || null;
-    if (beforeId === gesture.lastBeforeId) return;
+    if (beforeId === gesture.lastBeforeId && destinationArchived === gesture.destinationArchived) return;
     const previous = capturePositions();
-    if (before) before.before(gesture.placeholder);
-    else if (candidates.length) candidates.at(-1).after(gesture.placeholder);
+    if (before) before.before(placeholder);
+    else if (destinationArchived) archiveItems.append(placeholder);
+    else archive.before(placeholder);
     gesture.lastBeforeId = beforeId;
+    gesture.destinationArchived = destinationArchived;
     gesture.moved = true;
     animatePositions(previous);
   }
@@ -138,8 +167,10 @@ function enableListReordering({ container = els.mainMenuLists, onReorder, isSele
     selectedItems.forEach(item => item.classList.add("drag-source"));
     const preview = document.createElement("div");
     preview.className = "list-drag-preview";
+    preview.setAttribute("aria-hidden", "true");
     preview.style.width = `${rect.width}px`;
     const previewItem = gesture.item.cloneNode(true);
+    previewItem.classList.remove("drag-source", "lifted");
     if (selectedIds.size > 1) {
       const count = document.createElement("span");
       count.className = "drag-count";
@@ -148,19 +179,29 @@ function enableListReordering({ container = els.mainMenuLists, onReorder, isSele
     }
     preview.append(previewItem);
     document.body.append(preview);
+    const archive = container.querySelector(".list-archive-group");
+    const archiveHeader = archive.querySelector(".list-archive-trigger");
+    const sourceArchived = gesture.item.dataset.listArchived === "true";
+    const siblings = [...gesture.item.parentElement.children];
+    const beforeId = siblings.slice(siblings.indexOf(gesture.item) + 1)
+      .find(item => item.dataset.listKind === "regular" && !selectedIds.has(item.dataset.listId))?.dataset.listId || null;
     gesture = {
-      ...gesture, item: gesture.item, selectedIds, selectedItems, dragging: true, placeholder, preview, moved: false, lastBeforeId: gesture.id,
+      ...gesture, selectedIds, selectedItems, dragging: true, placeholder, preview, moved: false,
+      lastBeforeId: beforeId, sourceArchived, destinationArchived: sourceArchived,
+      archive, archiveHeader, archiveItems: archive.querySelector(".list-archive-items"),
+      archiveWasExpanded: archiveHeader.getAttribute("aria-expanded") === "true",
       offsetX: event.clientX - rect.left, offsetY: event.clientY - rect.top,
       currentX: rect.left, currentY: rect.top, targetX: rect.left, targetY: rect.top
     };
     container.classList.add("dragging");
     positionPreview(event.clientX, event.clientY);
+    updateInsertion(event.clientY);
     gesture.followFrame = requestAnimationFrame(renderPreview);
   }
 
   container.addEventListener("pointerdown", event => {
     const item = event.target.closest('[data-list-kind="regular"]');
-    if (!item || !event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
+    if (saving || !item || !event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
     if (container !== els.mainMenuLists) delete container.dataset.suppressListClick;
     gesture = { item, id: item.dataset.listId, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, lastY: event.clientY, ready: event.pointerType === "mouse", scrolling: false, dragging: false };
     if (container === els.mainMenuLists || event.pointerType !== "mouse") item.setPointerCapture?.(event.pointerId);
@@ -209,7 +250,7 @@ function enableListReordering({ container = els.mainMenuLists, onReorder, isSele
     if (!gesture.ready && distance > 8) clearTimeout(gesture.longPressTimer);
   });
 
-  function finish(event, cancelled = false) {
+  async function finish(event, cancelled = false) {
     if (!gesture || gesture.pointerId !== event.pointerId) return;
     const finished = gesture;
     gesture = null;
@@ -218,14 +259,31 @@ function enableListReordering({ container = els.mainMenuLists, onReorder, isSele
     if (!finished.dragging) return;
     cancelAnimationFrame(finished.followFrame);
     finished.preview.remove();
-    finished.placeholder.remove();
-    finished.selectedItems.forEach(item => item.classList.remove("drag-source"));
-    container.classList.remove("dragging");
-    if (!cancelled && finished.moved) onReorder({ selectedIds: finished.selectedIds, beforeId: finished.lastBeforeId, method: "drag" });
+    try {
+      if (!cancelled && finished.moved) {
+        saving = true;
+        await onReorder({
+          selectedIds: finished.selectedIds, beforeId: finished.lastBeforeId, method: "drag",
+          sourceArchived: finished.sourceArchived, destinationArchived: finished.destinationArchived
+        });
+      }
+    } finally {
+      saving = false;
+      finished.placeholder.remove();
+      finished.selectedItems.forEach(item => item.classList.remove("drag-source"));
+      container.classList.remove("dragging");
+      setArchiveGroupExpanded(finished.archive, finished.archiveWasExpanded);
+    }
   }
 
   pointerTarget.addEventListener("pointerup", event => finish(event));
   pointerTarget.addEventListener("pointercancel", event => finish(event, true));
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || !gesture?.dragging) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    finish(gesture, true);
+  }, true);
   enableKeyboardReorder({ container,
     items: () => {
       const rows = [...container.querySelectorAll('[data-list-kind="regular"]')];

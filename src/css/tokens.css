@@ -225,6 +225,7 @@ SOFTWARE.
   --op-stroke:2px;
   --op-depth:12%;
   --shadow-control:0 1px 2px -1px rgb(0 0 0 / var(--op-depth));
+  --shadow-bar:0 2px 5px -1px rgb(0 0 0 / var(--op-depth));
   --shadow-sheet:0 3px 5px -2px rgb(0 0 0 / var(--op-depth)),0 7px 14px -5px rgb(0 0 0 / var(--op-depth));
   --shadow-raised:var(--shadow-control),var(--shadow-sheet);
 }

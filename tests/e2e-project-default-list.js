@@ -22,7 +22,13 @@ const { openTestApp } = require("./e2e-helper");
       return { work: work.id, home: home.id, prep: prep.id, errands: errands.id, phase: phase.id, project: project.id };
     });
 
-    const list = page.locator("#project-default-list");
+    const list = page.locator("#project-default-list-trigger");
+    const listOptions = page.locator("#project-default-list-options");
+    async function chooseList(name) {
+      await list.click();
+      await listOptions.getByRole("option", { name, exact: true }).click();
+      await listOptions.waitFor({ state: "hidden" });
+    }
     const section = page.getByLabel("Секція для нових кроків", { exact: true });
     const openProjectScreen = async () => {
       await page.click("#nav-projects");
@@ -57,9 +63,9 @@ const { openTestApp } = require("./e2e-helper");
 
     await openProjectScreen();
     await edit();
-    assert.equal(await list.inputValue(), "");
+    assert.equal(await list.innerText(), "Останній вибраний");
     assert.equal(await section.isVisible(), false);
-    await list.selectOption(ids.work);
+    await chooseList("Робота");
     assert.equal(await section.inputValue(), "");
     await section.selectOption(ids.prep);
     await save();
@@ -67,7 +73,7 @@ const { openTestApp } = require("./e2e-helper");
     await page.reload({ waitUntil: "networkidle" });
     await openProjectScreen();
     await edit();
-    assert.equal(await list.inputValue(), ids.work);
+    assert.equal(await list.innerText(), "Робота");
     assert.equal(await section.inputValue(), ids.prep);
     await save();
     const added = await add("Крок після перезавантаження", ids.work, ids.prep, ids.phase);
@@ -82,7 +88,7 @@ const { openTestApp } = require("./e2e-helper");
     delete legacy.data.projects[0].defaultListSectionId;
 
     await edit();
-    await list.selectOption(ids.home);
+    await chooseList("Дім");
     assert.equal(await section.inputValue(), "");
     await save();
     await add("Крок після зміни списку", ids.home, null);
@@ -108,7 +114,7 @@ const { openTestApp } = require("./e2e-helper");
     await save();
 
     await edit();
-    await list.selectOption("");
+    await chooseList("Останній вибраний");
     assert.equal(await section.isVisible(), false);
     await save();
     await add("Автоматичний список", ids.home, null);

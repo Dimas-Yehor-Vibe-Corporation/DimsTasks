@@ -17,8 +17,9 @@ const systemThemeQuery = matchMedia("(prefers-color-scheme: dark)");
 let selectedTaskIds = new Set();
 let selectedTodayGroupIds = new Set();
 let selectedListIds = new Set();
-const mainMenuArchive = { expanded: false, onToggle: updateArchiveListSelection };
+const mainMenuArchive = { expanded: false, preference: "mainMenuArchiveExpanded", onToggle: updateArchiveListSelection };
 const desktopArchive = { expanded: false, onToggle: updateArchiveListSelection };
+const listPickerArchive = { expanded: false, preference: "listPickerArchiveExpanded" };
 let completionAudioContext;
 let editingSelectedTaskDates = false;
 let editingProjectDate = false;
@@ -461,6 +462,9 @@ async function initializeApp({ openStartScreen = false } = {}) {
   todayTaskCreationMode = await settingsDb.todayTaskCreationMode();
   startScreen = await settingsDb.startScreen();
   calendarRangeMode = await settingsDb.calendarRange();
+  const archiveExpansion = await settingsDb.listArchiveExpansion();
+  mainMenuArchive.expanded = archiveExpansion.mainMenu;
+  listPickerArchive.expanded = archiveExpansion.listPicker;
   const backupNaming = await settingsDb.backupNaming();
   els.backupPrefix.value = backupNaming.prefix;
   backupNextVersion = backupNaming.nextVersion;
@@ -913,8 +917,9 @@ const listBulkColorChoice = document.querySelector("#list-bulk-color-choice");
 let bulkColorListIds;
 let bulkColorSaving = false;
 
+const listConversionMore = document.querySelector("#list-conversion-more");
 document.querySelector("#list-bulk-color-open").addEventListener("click", () => {
-  closeConversionMenu(document.querySelector("#list-conversion-more"), true);
+  closeConversionMenu(listConversionMore, true);
   if (!selectedListIds.size) return;
   bulkColorListIds = new Set(selectedListIds);
   renderListColorOptions(listBulkColorOptions);
@@ -1296,7 +1301,7 @@ function closeSelectedListsDeleteDialog() {
   els.listSelectionDeleteBackdrop.hidden = true;
   document.body.classList.remove("project-delete-dialog-open");
   (matchMedia("(min-width: 760px)").matches && els.mainMenu.hidden
-    ? document.querySelector("#desktop-list-delete-selected") : els.mainMenuDeleteSelected).focus({ preventScroll: true });
+    ? document.querySelector("#desktop-list-delete-selected") : listConversionMore).focus({ preventScroll: true });
 }
 
 async function deleteSelectedLists() {
@@ -1339,26 +1344,20 @@ async function deleteSelectedLists() {
   }
 }
 
-async function reorderTaskLists({ selectedIds, beforeId, method }) {
-  const diagnosticOp = diagnostics.start("list.reorder", { count: selectedIds.size ?? selectedIds.length, beforeList: beforeId, method });
-  const previous = lists;
-  const reordered = reorderLists(lists, selectedIds, beforeId);
-  const changed = reordered.filter(list => {
-    const old = lists.find(item => item.id === list.id);
-    return old && old !== list;
-  });
-  if (!changed.length) {
-    renderListMenu();
-    return false;
-  }
-  diagnostics.order(diagnosticOp, "list", previous, changed, selectedIds);
-  lists = reordered;
-  diagnostics.observe(diagnosticOp, renderListMenu);
+async function reorderTaskLists({ selectedIds, beforeId, method, sourceArchived, destinationArchived, archiveState }) {
+  const diagnosticOp = diagnostics.start("list.reorder", { count: selectedIds.size, beforeList: beforeId, method });
   try {
-    await diagnostics.bind(diagnosticOp, listDb.editMany)(changed, previous);
-    return true;
+    const { ordered, changed, originals } = await diagnostics.bind(diagnosticOp, listDb.reorder)(
+      selectedIds, beforeId, { sourceArchived, destinationArchived }
+    );
+    lists = ordered.sort(compareLists);
+    if (changed.length) {
+      diagnostics.order(diagnosticOp, "list", originals, changed, selectedIds);
+      if (destinationArchived) rememberArchiveExpansion(archiveState, true);
+    }
+    diagnostics.observe(diagnosticOp, renderListMenu);
+    return changed.length > 0;
   } catch (_error) { diagnostics.error(diagnosticOp, _error);
-    lists = previous;
     renderListMenu();
     toast("Не вдалося зберегти порядок списків");
     return false;
@@ -2996,7 +2995,10 @@ function openSelectedListsDeleteDialog() {
   document.body.classList.add("project-delete-dialog-open");
   requestAnimationFrame(() => els.listSelectionDeleteDialog.focus());
 }
-els.mainMenuDeleteSelected.addEventListener("click", openSelectedListsDeleteDialog);
+els.mainMenuDeleteSelected.addEventListener("click", () => {
+  closeConversionMenu(listConversionMore);
+  openSelectedListsDeleteDialog();
+});
 document.querySelector("#desktop-list-delete-selected").addEventListener("click", openSelectedListsDeleteDialog);
 els.listSelectionDeleteCancel.addEventListener("click", closeSelectedListsDeleteDialog);
 els.listSelectionDeleteConfirm.addEventListener("click", deleteSelectedLists);
@@ -3173,7 +3175,7 @@ enableHorizontalSwipe(els.mainMenu.querySelector(".main-menu-panel"), {
   onSwipe: closeMainMenu
 });
 enableListReordering({
-  onReorder: reorderTaskLists,
+  onReorder: placement => reorderTaskLists({ ...placement, archiveState: mainMenuArchive }),
   isSelectionMode: () => selectedListIds.size > 0,
   isSelected: id => selectedListIds.has(id),
   onLongPress: selectList,
@@ -3182,7 +3184,7 @@ enableListReordering({
 });
 enableListReordering({
   container: document.querySelector("#desktop-nav-lists"),
-  onReorder: reorderTaskLists,
+  onReorder: placement => reorderTaskLists({ ...placement, archiveState: desktopArchive }),
   isSelectionMode: () => selectedListIds.size > 0,
   isSelected: id => selectedListIds.has(id),
   onLongPress: selectList,

@@ -250,10 +250,7 @@
       <div id="main-menu-selection-toolbar" class="main-menu-selection-toolbar" hidden>
         <button id="main-menu-selection-close" class="toolbar-action" type="button" aria-label="Завершити виділення"><span class="back-icon" aria-hidden="true"></span></button>
         <p id="main-menu-selection-count">Вибрано: 0</p>
-        <button id="list-conversion-more" class="toolbar-action selection-more-placeholder" type="button" aria-label="Додаткові дії з вибраними списками" aria-haspopup="menu" aria-expanded="false" aria-controls="list-conversion-menu" data-conversion-more><span class="selection-more-dots" aria-hidden="true"></span></button><div id="list-conversion-menu" class="task-actions-menu conversion-menu" role="menu" hidden><button id="list-bulk-color-open" type="button" role="menuitem" aria-haspopup="dialog"><svg class="selection-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0 0 18h1.1a1.6 1.6 0 0 0 1.1-2.7 1.6 1.6 0 0 1 1.1-2.7H17a5 5 0 0 0 5-5A9 9 0 0 0 12 3Z"/><circle cx="8" cy="11" r="1"/><circle cx="12" cy="7" r="1"/><circle cx="17" cy="10" r="1"/></svg><span>Змінити колір</span></button><button type="button" role="menuitem" data-convert-placement="list"><svg class="selection-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#selection-icon-move"/></svg><span>Перетворити на секцію</span></button></div>
-        <div class="selection-actions" aria-label="Дії з вибраними списками">
-          <button id="main-menu-delete-selected" class="toolbar-action destructive" type="button" aria-label="Видалити вибрані списки"><span class="trash-icon" aria-hidden="true"></span></button>
-        </div>
+        <button id="list-conversion-more" class="toolbar-action selection-more-placeholder" type="button" aria-label="Додаткові дії з вибраними списками" aria-haspopup="menu" aria-expanded="false" aria-controls="list-conversion-menu" data-conversion-more><span class="selection-more-dots" aria-hidden="true"></span></button><div id="list-conversion-menu" class="task-actions-menu conversion-menu" role="menu" hidden><button id="list-bulk-color-open" type="button" role="menuitem" aria-haspopup="dialog"><svg class="selection-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0 0 18h1.1a1.6 1.6 0 0 0 1.1-2.7 1.6 1.6 0 0 1 1.1-2.7H17a5 5 0 0 0 5-5A9 9 0 0 0 12 3Z"/><circle cx="8" cy="11" r="1"/><circle cx="12" cy="7" r="1"/><circle cx="17" cy="10" r="1"/></svg><span>Змінити колір</span></button><button type="button" role="menuitem" data-convert-placement="list"><svg class="selection-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#selection-icon-move"/></svg><span>Перетворити на секцію</span></button><button id="main-menu-delete-selected" class="task-delete-action" type="button" role="menuitem" aria-haspopup="dialog"><svg class="selection-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#selection-icon-delete"/></svg><span>Видалити вибрані списки</span></button></div>
       </div>
     </header>
     <nav id="main-menu-lists" class="main-menu-list" aria-label="Списки завдань"></nav>
@@ -591,13 +588,18 @@
 
 
       <div class="project-deadline"><span class="project-deadline-label">Термін</span><div class="project-deadline-controls"><button id="project-date-picker-open" class="meta-chip date-chip" type="button" aria-haspopup="dialog"><span class="calendar-icon" aria-hidden="true"></span><span id="project-date-label">Без дати</span></button></div><small id="project-countdown" class="project-countdown" hidden></small><input id="project-due-date" type="hidden"><input id="project-due-time" type="hidden"></div>
-       <label class="project-setting-row project-default-list-row"><span>Нові завдання</span><select id="project-default-list" aria-label="Список для нових завдань"><option value="">Останній вибраний</option></select></label>
+       <div class="project-setting-row project-default-list-row">
+         <span id="project-default-list-label">Нові завдання</span>
+         <input id="project-default-list" type="hidden">
+         <button id="project-default-list-trigger" class="list-dropdown-trigger" type="button" aria-labelledby="project-default-list-label project-default-list-value" aria-haspopup="listbox" aria-controls="project-default-list-options" aria-expanded="false"><span id="project-default-list-value"></span><span class="dropdown-chevron" aria-hidden="true"></span></button>
+       </div>
        <label id="project-default-section-row" class="project-setting-row project-default-list-row" hidden><span>Секція для нових кроків</span><select id="project-default-section"><option value="">Без секції</option></select></label>
         <label class="project-setting-row project-step-placement"><span>Нові завдання — на початок</span><input id="project-add-new-first" type="checkbox" role="switch"></label>
         <label class="project-setting-row project-step-placement"><span>Приховати «Звичайні кроки» на КП</span><input id="project-hide-root" type="checkbox" role="switch"></label>
 
        <p id="project-save-status" class="project-save-status" aria-live="polite"></p>
       </div>
+       <div id="project-default-list-options" class="list-dropdown-options" role="listbox" aria-labelledby="project-default-list-label" hidden></div>
 
     </div>
   </section>

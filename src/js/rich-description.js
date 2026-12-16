@@ -126,9 +126,13 @@ function richMarkdownFragment(value) {
   return root;
 }
 function richPreviewText(value) {
-  const holder = document.createElement("div");
-  holder.append(richMarkdownFragment(value));
-  return holder.innerText || holder.textContent || "";
+  const lines = [];
+  for (const block of richMarkdownFragment(value).children) {
+    if (block.matches("ol, ul")) {
+      for (const item of block.children) lines.push(item.textContent);
+    } else lines.push(block.textContent);
+  }
+  return lines.join("\n");
 }
 function richSerializeInline(node) {
   if (node.nodeType === Node.TEXT_NODE) return node.textContent;

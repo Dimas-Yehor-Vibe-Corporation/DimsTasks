@@ -127,11 +127,13 @@ async function touchEnd(session) {
 
     await page.locator('.main-menu-item[data-list-kind="regular"]').filter({ hasText: "Другий" }).click();
     await page.waitForFunction(() => document.querySelector("#main-menu-selection-count").textContent === "Вибрано: 2");
+    await page.click("#list-conversion-more");
     await page.click("#main-menu-delete-selected");
     await page.waitForFunction(() => !document.querySelector("#list-selection-delete-backdrop").hidden);
     await page.click("#list-selection-delete-cancel");
     assert.equal(await page.locator('.main-menu-item[data-list-kind="regular"]').count(), 2, "cancel must preserve selected lists");
 
+    await page.click("#list-conversion-more");
     await page.click("#main-menu-delete-selected");
     await page.click("#list-selection-delete-confirm");
     await page.waitForFunction(() => document.querySelectorAll('.main-menu-item[data-list-kind="regular"]').length === 0);
@@ -146,6 +148,7 @@ async function touchEnd(session) {
     await page.waitForFunction(() => document.querySelector('.main-menu-item[data-list-kind="regular"].selected')?.textContent.includes("Перший"));
     await touchEnd(session);
     await page.locator('.main-menu-item[data-list-kind="regular"]').filter({ hasText: "Другий" }).click();
+    await page.click("#list-conversion-more");
     await page.click("#main-menu-delete-selected");
     await page.click("#list-selection-delete-confirm");
     await page.waitForFunction(() => document.querySelectorAll('.main-menu-item[data-list-kind="regular"]').length === 0);

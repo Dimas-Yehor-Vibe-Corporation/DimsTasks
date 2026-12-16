@@ -251,28 +251,25 @@ function enableCalendarSwipe() {
 function enableDatePickerLongPress(container, selector, onLongPress) {
   let press = null;
   let suppressClick = false;
-  const cancel = () => {
-    if (press) clearTimeout(press.timer);
-    press = null;
-  };
   container.addEventListener("pointerdown", event => {
     const button = event.target.closest(selector);
     if (!button || !event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
     suppressClick = false;
-    cancel();
-    press = { id: event.pointerId, x: event.clientX, y: event.clientY,
-      timer: setTimeout(() => {
-        if (els.datePickerBackdrop.hidden) return;
-        suppressClick = true;
-        onLongPress(button);
-        press = null;
-      }, 550) };
+    press = { button, id: event.pointerId, x: event.clientX, y: event.clientY, startedAt: event.timeStamp };
   });
   window.addEventListener("pointermove", event => {
-    if (press?.id === event.pointerId && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 12) cancel();
+    if (press?.id === event.pointerId && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 12) press = null;
   });
-  window.addEventListener("pointerup", event => { if (press?.id === event.pointerId) cancel(); });
-  window.addEventListener("pointercancel", event => { if (press?.id === event.pointerId) cancel(); });
+  window.addEventListener("pointerup", event => {
+    if (press?.id !== event.pointerId) return;
+    const { button, startedAt } = press;
+    press = null;
+    if (els.datePickerBackdrop.hidden || !button.isConnected || event.timeStamp - startedAt < 550) return;
+    suppressClick = true;
+    // Focus the time input during the release gesture so the touch keyboard can open.
+    onLongPress(button);
+  });
+  window.addEventListener("pointercancel", event => { if (press?.id === event.pointerId) press = null; });
   container.addEventListener("contextmenu", event => {
     if (event.target.closest(selector)) event.preventDefault();
   });

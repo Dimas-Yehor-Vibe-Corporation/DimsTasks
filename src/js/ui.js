@@ -414,23 +414,32 @@ function setArchiveGroupExpanded(group, expanded) {
   group.querySelector(".list-archive-panel").inert = !expanded;
 }
 
+function rememberArchiveExpansion(state, expanded) {
+  if (state.expanded === expanded) return;
+  state.expanded = expanded;
+  if (state.preference) {
+    settingsDb.setListArchiveExpansion(state.preference, expanded).catch(() => toast("Не вдалося зберегти стан архіву"));
+  }
+}
+
 function groupedListRows(lists, renderRow, container, state = { expanded: false }) {
   const rows = lists.filter(list => !isListArchived(list)).map(renderRow);
   const archived = lists.filter(isListArchived).map(renderRow);
-  if (!archived.length) return rows;
-
   const inMainMenu = container === els.mainMenuLists;
+  const canReorder = inMainMenu || container.id === "desktop-nav-lists";
+  if (!archived.length && !canReorder) return rows;
   const group = document.createElement(inMainMenu ? "div" : "span");
   group.className = "list-archive-group";
+  group.classList.toggle("list-archive-empty", !archived.length);
   const trigger = document.createElement("button");
   trigger.type = "button";
   trigger.className = "list-archive-trigger";
   trigger.textContent = "Архівовані списки";
-  const panel = document.createElement("span");
+  const panel = document.createElement(canReorder ? "div" : "span");
   panel.id = `${container.id}-archive-panel`;
   panel.className = "list-archive-panel";
   trigger.setAttribute("aria-controls", panel.id);
-  const items = document.createElement("span");
+  const items = document.createElement(canReorder ? "div" : "span");
   items.className = "list-archive-items";
   items.append(...archived);
   panel.append(items);
@@ -451,10 +460,13 @@ function groupedListRows(lists, renderRow, container, state = { expanded: false 
   } else {
     group.append(trigger, panel);
   }
-  setArchiveGroupExpanded(group, state.expanded);
+  group.dataset.manualExpanded = String(state.expanded);
+  setArchiveGroupExpanded(group, archived.length > 0 && state.expanded);
   trigger.addEventListener("click", () => {
     const expanded = trigger.getAttribute("aria-expanded") === "false";
-    if (!container.querySelector(".list-dropdown-search")?.value.trim()) state.expanded = expanded;
+    if (state.preference || !container.querySelector(".list-dropdown-search")?.value.trim()) {
+      rememberArchiveExpansion(state, expanded);
+    }
     group.dataset.manualExpanded = String(state.expanded);
     setArchiveGroupExpanded(group, expanded);
     if (!expanded) panel.querySelector(".list-dropdown-keyboard-active")?.classList.remove("list-dropdown-keyboard-active");
@@ -701,7 +713,7 @@ function createListDropdownOption(list) {
     return option;
 }
 
-function createListDropdownSearch() {
+function createListDropdownSearch(onBack) {
   const row = document.createElement("span");
   row.className = "list-dropdown-search-row";
   const input = document.createElement("input");
@@ -747,11 +759,12 @@ function createListDropdownSearch() {
   const back = document.createElement("button");
   back.type = "button";
   back.className = "list-dropdown-search-back";
-  back.setAttribute("aria-label", "Назад до завдань");
+  back.setAttribute("aria-label", onBack ? "Закрити вибір списку" : "Назад до завдань");
   back.innerHTML = '<span aria-hidden="true">←</span>';
   back.addEventListener("click", () => {
     const container = row.parentElement;
-    if (container === els.selectedListOptions) closeSelectedListDropdown();
+    if (onBack) onBack();
+    else if (container === els.selectedListOptions) closeSelectedListDropdown();
     else if (container === els.taskListOptions) closeTaskListDropdown();
     else if (container === upcomingListOptions) closeUpcomingListDropdown({ restoreFocus: true });
     else closeProjectListDropdown({ returnFocus: true });
@@ -940,7 +953,9 @@ function hideDropdownListCreator(container, { returnFocus = true } = {}) {
 function renderTaskListOptions(lists) {
   const selectedListId = els.taskListSelect.value;
   const selectedSectionId = els.taskSectionSelect.value;
-  els.taskListOptions.replaceChildren(...createListDropdownSearch(), ...groupedListRows(lists, createListDropdownOption, els.taskListOptions), createListDropdownCreator("task"));
+  els.taskListOptions.replaceChildren(...createListDropdownSearch(),
+    ...groupedListRows(lists, createListDropdownOption, els.taskListOptions, listPickerArchive),
+    createListDropdownCreator("task"));
   for (const option of els.taskListOptions.querySelectorAll("[data-list-id]")) {
     if (sections.some(section => section.listId === option.dataset.listId))
       option.querySelector("span:nth-child(2)").textContent += "…";
@@ -956,11 +971,13 @@ function selectedTasksListId(tasks, selectedIds) {
     ? selected[0].listId : null;
 }
 
-function renderSelectedListOptions(lists, currentListId, container = els.selectedListOptions, allowCreate = true) {
+function renderSelectedListOptions(lists, currentListId, container = els.selectedListOptions, allowCreate = true, onBack) {
   container.classList.remove("move-section-picker");
   container.setAttribute("role", "listbox");
   container.setAttribute("aria-label", "Призначити список");
-  container.replaceChildren(...createListDropdownSearch(), ...groupedListRows(lists, createListDropdownOption, container),
+  const archiveState = container.matches(moveDestinationPickerSelector) ? listPickerArchive : undefined;
+  container.replaceChildren(...createListDropdownSearch(onBack),
+    ...groupedListRows(lists, createListDropdownOption, container, archiveState),
     ...(allowCreate ? [createListDropdownCreator("selection")] : []));
   for (const option of container.querySelectorAll("[data-list-id]")) {
     const selected = option.dataset.listId === currentListId;
@@ -1171,7 +1188,6 @@ function hideNewListForm({ returnFocus = true } = {}) {
 function openMainMenu({ fromHistory = false, slide = false } = {}) {
   clearSearchDestination();
   if (!els.mainMenu.classList.contains("is-open")) {
-    mainMenuArchive.expanded = false;
     clearArchivedListSelection();
     renderListMenu();
   }

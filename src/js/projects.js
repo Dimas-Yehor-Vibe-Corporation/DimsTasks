@@ -89,6 +89,9 @@ const projectEls = {
   dateLabel: document.querySelector("#project-date-label"),
   showCountdown: document.querySelector("#project-show-countdown"),
   defaultList: document.querySelector("#project-default-list"),
+  defaultListTrigger: document.querySelector("#project-default-list-trigger"),
+  defaultListValue: document.querySelector("#project-default-list-value"),
+  defaultListOptions: document.querySelector("#project-default-list-options"),
   defaultSectionRow: document.querySelector("#project-default-section-row"),
   defaultSection: document.querySelector("#project-default-section"),
   countdown: document.querySelector("#project-countdown"),
@@ -576,10 +579,7 @@ function renderOpenProject() {
   applyDateTone(projectEls.datePickerOpen, project.dueDate, project.dueTime);
   projectEls.showCountdown.checked = project.showCountdown === true;
   if (projectEls.editor.hidden) {
-    projectEls.defaultList.replaceChildren(new Option("Останній вибраний", ""),
-      ...lists.map(list => new Option(displayListTitle(list), list.id)));
-    projectEls.defaultList.value = lists.some(list => list.id === project.defaultListId) ? project.defaultListId : "";
-    renderProjectDefaultSection(project.defaultListSectionId);
+    setProjectDefaultList(project.defaultListId, project.defaultListSectionId);
   }
   renderProjectCountdown();
   projectEls.progress.textContent = `${steps.length} завд. · ${completedCount} виконано`;
@@ -1039,6 +1039,22 @@ async function assignSelectedProjectTasks(sectionId = null) {
   closeProjectSections();
   renderCurrentTasks();
 }
+const projectLastListOption = { id: "", title: "Останній вибраний" };
+
+function setProjectDefaultList(listId, sectionId = null) {
+  const list = lists.find(item => item.id === listId) || projectLastListOption;
+  projectEls.defaultList.value = list.id;
+  projectEls.defaultListValue.textContent = displayListTitle(list);
+  renderProjectDefaultSection(sectionId);
+}
+
+function closeProjectDefaultList({ returnFocus = false } = {}) {
+  resetListDropdownKeyboard(projectEls.defaultListOptions);
+  projectEls.defaultListOptions.hidden = true;
+  projectEls.defaultListTrigger.setAttribute("aria-expanded", "false");
+  if (returnFocus) projectEls.defaultListTrigger.focus({ preventScroll: true });
+}
+
 function renderProjectDefaultSection(sectionId = null) {
   const listId = projectEls.defaultList.value;
   const available = listId ? listSections(listId) : [];
@@ -1059,6 +1075,7 @@ function openProjectEditor() {
 }
 
 function closeProjectEditor() {
+  closeProjectDefaultList();
   selectedProjectSectionIds.clear();
   syncProjectSectionSelection();
   if (projectEls.sectionActionDialog.open) closeProjectSectionAction();
@@ -1712,9 +1729,32 @@ projectEls.editClose.addEventListener("click", () => saveProjectFields({ closeAf
 projectEls.tasksExpand.addEventListener("click", toggleProjectTasks);
 projectEls.mainComplete.addEventListener("click", toggleProjectStatus);
 [projectEls.title, projectEls.description, projectEls.dueDate, projectEls.dueTime, projectEls.defaultSection].forEach(field => field.addEventListener("input", markProjectDirty));
-projectEls.defaultList.addEventListener("change", () => {
-  renderProjectDefaultSection();
+projectEls.defaultListTrigger.addEventListener("click", () => {
+  const picker = projectEls.defaultListOptions;
+  if (!picker.hidden) { closeProjectDefaultList(); return; }
+  renderSelectedListOptions([projectLastListOption, ...lists], projectEls.defaultList.value,
+    picker, false, () => closeProjectDefaultList({ returnFocus: true }));
+  projectEls.defaultListTrigger.setAttribute("aria-expanded", "true");
+  openListPicker(picker);
+});
+projectEls.defaultListOptions.addEventListener("click", event => {
+  const option = event.target.closest("[data-list-id]");
+  if (!option) return;
+  closeProjectDefaultList({ returnFocus: true });
+  if (projectEls.defaultList.value === option.dataset.listId) return;
+  setProjectDefaultList(option.dataset.listId);
   markProjectDirty();
+});
+projectEls.editor.addEventListener("keydown", event => {
+  if (event.key !== "Escape" || projectEls.defaultListOptions.hidden) return;
+  event.preventDefault();
+  event.stopPropagation();
+  closeProjectDefaultList({ returnFocus: true });
+});
+document.addEventListener("pointerdown", event => {
+  if (!projectEls.defaultListOptions.hidden && !event.target.closest("#project-default-list-options, #project-default-list-trigger")) {
+    closeProjectDefaultList();
+  }
 });
 projectEls.datePickerOpen.addEventListener("click", () => {
   editingSelectedTaskDates = false;
