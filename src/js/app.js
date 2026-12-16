@@ -8,6 +8,7 @@ let returnOverdueToInbox = false;
 let projectPreview = false;
 let showCompletedProjects = false;
 let inboxContinuousAdd = false;
+let taskDescriptionExpanded = true;
 let searchActiveListsFirst = true;
 let todayTaskCreationMode = "sun";
 let startScreen = "inbox";
@@ -458,6 +459,7 @@ async function initializeApp({ openStartScreen = false } = {}) {
   projectPreview = await settingsDb.projectPreview();
   showCompletedProjects = await settingsDb.showCompletedProjects();
   inboxContinuousAdd = await settingsDb.inboxContinuousAdd();
+  taskDescriptionExpanded = await settingsDb.taskDescriptionExpanded();
   searchActiveListsFirst = await settingsDb.searchActiveListsFirst();
   todayTaskCreationMode = await settingsDb.todayTaskCreationMode();
   startScreen = await settingsDb.startScreen();
@@ -473,6 +475,7 @@ async function initializeApp({ openStartScreen = false } = {}) {
   els.projectPreviewToggle.checked = projectPreview;
   els.showCompletedProjectsToggle.checked = showCompletedProjects;
   els.inboxContinuousAddToggle.checked = inboxContinuousAdd;
+  els.taskDescriptionExpandedToggle.checked = taskDescriptionExpanded;
   els.searchActiveListsFirstToggle.checked = searchActiveListsFirst;
   els.todayTaskCreationSelect.value = todayTaskCreationMode;
   els.startScreenSelect.value = startScreen;
@@ -3271,6 +3274,19 @@ els.searchActiveListsFirstToggle.addEventListener("change", async () => {
     toast("Не вдалося зберегти налаштування");
   } finally { toggle.disabled = false; }
 });
+els.taskDescriptionExpandedToggle.addEventListener("change", async () => {
+  const toggle = els.taskDescriptionExpandedToggle;
+  const diagnosticOp = diagnostics.start("settings.task_description_expanded");
+  toggle.disabled = true;
+  try {
+    await diagnostics.bind(diagnosticOp, settingsDb.setTaskDescriptionExpanded)(toggle.checked);
+    taskDescriptionExpanded = toggle.checked;
+  } catch (error) {
+    diagnostics.error(diagnosticOp, error);
+    toggle.checked = taskDescriptionExpanded;
+    toast("Не вдалося зберегти налаштування");
+  } finally { toggle.disabled = false; }
+});
 els.inboxContinuousAddToggle.addEventListener("change", async () => {
   const toggle = els.inboxContinuousAddToggle;
   const diagnosticOp = diagnostics.start("settings.inbox_continuous_add");
@@ -3749,8 +3765,8 @@ function openDescriptionEdit() {
   els.form.setAttribute("aria-modal", "true");
   els.form.setAttribute("aria-label", "Редагувати опис завдання");
   descriptionEditOverlay.hidden = false;
+  taskDescriptionPanel.inert = false;
   els.description.hidden = false;
-  els.description.inert = false;
   els.description.contentEditable = "true";
   els.description.setAttribute("role", "textbox");
   els.description.setAttribute("aria-multiline", "true");
@@ -3761,7 +3777,10 @@ function openDescriptionEdit() {
   });
 }
 taskDescriptionEdit.addEventListener("click", openDescriptionEdit);
-taskDescriptionToggle.addEventListener("click", () => {
+taskDescriptionField.addEventListener("click", event => {
+  if (taskDescriptionToggle.disabled || els.editor.classList.contains("description-edit-mode")) return;
+  const control = event.target.closest("a, button, input, label, [role=checkbox]");
+  if (control && control !== taskDescriptionToggle) return;
   const expanded = taskDescriptionToggle.getAttribute("aria-expanded") === "true";
   taskDescriptionToggle.setAttribute("aria-expanded", String(!expanded));
   resizeDescription();

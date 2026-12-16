@@ -914,6 +914,11 @@ const settingsDb = {
     return settings?.searchActiveListsFirst !== false;
   },
   setSearchActiveListsFirst: enabled => updateWorkflowSettings({ searchActiveListsFirst: enabled }),
+  taskDescriptionExpanded: async () => {
+    const settings = await appDb.get("settings", WORKFLOW_SETTINGS_ID);
+    return settings?.taskDescriptionExpanded !== false;
+  },
+  setTaskDescriptionExpanded: enabled => updateWorkflowSettings({ taskDescriptionExpanded: enabled }),
   inboxContinuousAdd: async () => {
     const settings = await appDb.get("settings", WORKFLOW_SETTINGS_ID);
     return settings?.inboxContinuousAdd === true;

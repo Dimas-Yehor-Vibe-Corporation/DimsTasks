@@ -185,6 +185,7 @@ const els = {
   themeToggle: document.querySelector("#theme-toggle"),
   themeLabel: document.querySelector("#theme-label"),
   searchActiveListsFirstToggle: document.querySelector("#search-active-lists-first-toggle"),
+  taskDescriptionExpandedToggle: document.querySelector("#task-description-expanded-toggle"),
   inboxContinuousAddToggle: document.querySelector("#inbox-continuous-add-toggle"),
   returnOverdueToggle: document.querySelector("#return-overdue-toggle"),
   projectPreviewToggle: document.querySelector("#project-preview-toggle"),
@@ -1532,13 +1533,14 @@ function showTaskEditor() {
 
 const taskDescriptionToggle = document.querySelector("#task-description-toggle");
 const taskDescriptionEdit = document.querySelector("#task-description-edit");
-const taskDescriptionLabel = document.querySelector("#task-description-label");
+const taskDescriptionField = els.description.closest(".detail-fields");
+const taskDescriptionPanel = els.description.closest(".task-description-panel");
 const taskClearDescription = document.querySelector("#task-clear-description");
 const taskDescriptionCopyActions = [...document.querySelectorAll('[data-rich-target="task-description"]')];
 
 function syncTaskDescriptionActions() {
   const hasDescription = Boolean(els.description.value.trim());
-  taskDescriptionEdit.textContent = hasDescription ? "Редагувати" : "Додати опис";
+  taskDescriptionEdit.setAttribute("aria-label", hasDescription ? "Редагувати опис" : "Додати опис");
   taskClearDescription.hidden = !hasDescription || !els.editor.dataset.taskId;
   for (const action of taskDescriptionCopyActions) action.hidden = !hasDescription;
   return hasDescription;
@@ -1574,14 +1576,8 @@ function resizeDescription() {
   if (els.editor.classList.contains("description-edit-mode")) return;
   const expanded = taskDescriptionToggle.getAttribute("aria-expanded") === "true";
   els.description.hidden = !hasDescription;
-  els.description.classList.toggle("is-truncated", hasDescription);
-  const canExpand = hasDescription && els.description.scrollHeight > els.description.clientHeight + 1;
-  els.description.classList.toggle("is-truncated", canExpand && !expanded);
-  els.description.inert = canExpand && !expanded;
-  if (!expanded) els.description.scrollTop = 0;
-  taskDescriptionLabel.hidden = canExpand;
-  taskDescriptionToggle.hidden = !canExpand;
-  taskDescriptionToggle.textContent = expanded ? "Згорнути опис" : "Розгорнути опис";
+  taskDescriptionPanel.inert = !hasDescription || !expanded;
+  taskDescriptionToggle.disabled = !hasDescription;
 }
 
 const TASK_TITLE_LIMIT = 240;
@@ -1643,7 +1639,7 @@ function openNewTaskEditor(listId, originListId = listId) {
   els.editor.dataset.originListId = originListId;
   els.form.reset();
   els.description.value = "";
-  taskDescriptionToggle.setAttribute("aria-expanded", "false");
+  taskDescriptionToggle.setAttribute("aria-expanded", String(taskDescriptionExpanded));
   els.savedSteps.hidden = true;
   els.savedSteps.open = false;
   els.detailFields.hidden = false;
@@ -1668,10 +1664,10 @@ function openNewTaskEditor(listId, originListId = listId) {
   els.dateLabel.textContent = readableDueDate(els.date.value);
   applyDateTone(els.datePickerOpen, els.date.value, els.time.value);
   rememberEditorState();
+  resizeDescription();
   showTaskEditor();
   requestAnimationFrame(() => {
     resizeTaskTitle();
-    resizeDescription();
     els.input.focus();
     recordTaskTitleState("open");
   });
@@ -1710,7 +1706,7 @@ function openTaskDetails(task) {
   setTaskEditorSectionUI(task.listId || INBOX_LIST_ID, task.sectionId);
   els.input.value = task.title;
   els.description.value = task.description || "";
-  taskDescriptionToggle.setAttribute("aria-expanded", String(Boolean(els.description.querySelector(".rich-checklist"))));
+  taskDescriptionToggle.setAttribute("aria-expanded", String(taskDescriptionExpanded));
   syncTaskActionsMenu();
   const snapshot = Array.isArray(task.savedSteps) ? task.savedSteps : [];
   const savedSectionNames = new Map((task.savedProjectLayout?.projectSections ?? []).map(section => [section.id, section.title]));
@@ -1738,10 +1734,10 @@ function openTaskDetails(task) {
   els.dateLabel.textContent = readableDueDate(task.dueDate, task.dueTime);
   applyDateTone(els.datePickerOpen, els.date.value, els.time.value);
   rememberEditorState();
+  resizeDescription();
   showTaskEditor();
   requestAnimationFrame(() => {
     resizeTaskTitle();
-    resizeDescription();
     recordTaskTitleState("open");
   });
 }

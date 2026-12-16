@@ -107,13 +107,10 @@ const { openTestApp } = require("./e2e-helper");
     await page.locator(".description-edit-mode").waitFor({ state: "hidden" });
     const preview = await page.locator("#task-description").evaluate(element => ({
       height: element.clientHeight, fullHeight: element.scrollHeight, scrollTop: element.scrollTop,
-      lineHeight: Number.parseFloat(getComputedStyle(element).lineHeight),
-      truncated: element.classList.contains("is-truncated"), value: element.value
+      value: element.value
     }));
-    assert.equal(preview.truncated, true);
-    assert.ok(preview.fullHeight > preview.height);
+    assert.equal(preview.fullHeight, preview.height);
     assert.equal(preview.scrollTop, 0);
-    assert.ok(preview.height > preview.lineHeight * 4 && preview.height < preview.lineHeight * 5 + 14);
     assert.equal(preview.value, longDescription);
     await page.evaluate(() => {
       window.__copiedDescription = null;
@@ -123,14 +120,15 @@ const { openTestApp } = require("./e2e-helper");
     });
     const toggle = page.locator("#task-description-toggle");
     const description = page.locator("#task-description");
+    assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+    await description.getByText("Рядок 3", { exact: true }).click();
+    assert.equal(await page.locator(".description-edit-mode").count(), 0);
+    assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+    await description.waitFor({ state: "hidden" });
     await toggle.click();
     assert.equal(await toggle.getAttribute("aria-expanded"), "true");
-    assert.equal(await description.evaluate(element => element.clientHeight === element.scrollHeight && !element.isContentEditable), true);
-    await description.getByText("Рядок 30", { exact: true }).click();
-    assert.equal(await page.locator(".description-edit-mode").count(), 0);
+    await description.getByText("Рядок 30", { exact: true }).waitFor();
     await toggle.click();
-    assert.equal(await toggle.getAttribute("aria-expanded"), "false");
-    assert.equal(await description.evaluate(element => element.scrollHeight > element.clientHeight), true);
     await page.click("#task-actions-trigger");
     await page.click("#task-copy-description");
     await page.waitForFunction(value => window.__copiedDescription === value, longDescription);
@@ -188,6 +186,21 @@ ${longDescription}`);
         assert.equal(await title.isVisible(), true);
       }
     }
+    await page.reload({ waitUntil: "networkidle" });
+    await page.click("#main-menu-open");
+    await page.click("#settings-open");
+    const preference = page.locator("#task-description-expanded-toggle");
+    assert.equal(await preference.isChecked(), true);
+    await preference.uncheck();
+    await page.waitForFunction(async () => (await appDb.get("settings", "workflow"))?.taskDescriptionExpanded === false);
+    await page.reload({ waitUntil: "networkidle" });
+    await page.locator("#task-list .task-open").first().click();
+    assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+    await description.waitFor({ state: "hidden" });
+    await toggle.press("Enter");
+    await description.getByText("Пункт").waitFor();
+    assert.equal(await page.evaluate(() => settingsDb.taskDescriptionExpanded()), false);
+
     assert.deepEqual(errors, []);
     console.log("description modal: pass");
   } finally { await browser.close(); }

@@ -325,6 +325,10 @@
             <span class="settings-copy"><strong>Спочатку завдання з активних списків</strong></span>
             <span class="theme-switch"><input id="search-active-lists-first-toggle" type="checkbox" role="switch" checked><span aria-hidden="true"></span></span>
           </label>
+          <label class="settings-row" for="task-description-expanded-toggle">
+            <span class="settings-copy"><strong>Розгортати опис за замовчуванням</strong><small>Показувати весь опис при відкритті завдання</small></span>
+            <span class="theme-switch"><input id="task-description-expanded-toggle" type="checkbox" role="switch" checked><span aria-hidden="true"></span></span>
+          </label>
           <label class="settings-row" for="inbox-continuous-add-toggle">
             <span class="inbox-icon" aria-hidden="true"></span>
             <span class="settings-copy"><strong>Додавати завдання одне за одним у «Нові»</strong><small>Після збереження залишати вікно відкритим</small></span>
@@ -649,11 +653,12 @@
     </div>
     <div class="detail-fields" hidden>
       <div class="task-description-controls">
-        <span id="task-description-label">Опис</span>
-        <button id="task-description-toggle" class="task-description-toggle" type="button" aria-controls="task-description" aria-expanded="false" hidden>Розгорнути опис</button>
-        <button id="task-description-edit" class="task-description-edit" type="button" aria-haspopup="dialog">Додати опис</button>
+        <button id="task-description-toggle" class="task-description-toggle" type="button" aria-controls="task-description" aria-expanded="false">Опис</button>
+        <button id="task-description-edit" class="task-description-edit" type="button" aria-label="Додати опис" aria-haspopup="dialog"><svg class="selection-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m14 6 4 4M4 20l4.5-1L20 7.5 16.5 4 5 15.5 4 20Z"/></svg></button>
       </div>
-      <div class="rich-description-shell"><div id="task-description" class="rich-description" role="region" aria-label="Опис завдання" data-placeholder="Додати опис…"></div><div class="rich-toolbar" role="toolbar" aria-label="Форматування опису завдання"><button type="button" data-rich-command="checklist" aria-label="Додати чекліст"><span class="checklist-icon" aria-hidden="true">☑</span></button><button type="button" data-rich-command="bold" aria-label="Жирний">Ж</button><button type="button" data-rich-command="italic" aria-label="Курсив"><i>К</i></button><button type="button" data-rich-command="underline" aria-label="Підкреслення"><u>П</u></button><button type="button" data-rich-command="link" aria-label="Додати посилання"><span class="rich-external-icon" aria-hidden="true"></span></button></div></div>
+      <div class="task-description-panel">
+        <div class="rich-description-shell"><div id="task-description" class="rich-description" role="region" aria-label="Опис завдання" data-placeholder="Додати опис…"></div><div class="rich-toolbar" role="toolbar" aria-label="Форматування опису завдання"><button type="button" data-rich-command="checklist" aria-label="Додати чекліст"><span class="checklist-icon" aria-hidden="true">☑</span></button><button type="button" data-rich-command="bold" aria-label="Жирний">Ж</button><button type="button" data-rich-command="italic" aria-label="Курсив"><i>К</i></button><button type="button" data-rich-command="underline" aria-label="Підкреслення"><u>П</u></button><button type="button" data-rich-command="link" aria-label="Додати посилання"><span class="rich-external-icon" aria-hidden="true"></span></button></div></div>
+      </div>
     </div>
     <div class="description-edit-actions"><button id="description-edit-save" type="button">Зберегти</button></div>
     <details id="task-saved-steps" hidden><summary id="task-saved-steps-title"></summary><ol id="task-saved-steps-list"></ol></details>

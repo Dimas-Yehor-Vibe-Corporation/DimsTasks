@@ -942,10 +942,15 @@ body.task-editor-open { overflow:hidden; }
 .task-description-controls { display:flex; align-items:center; justify-content:space-between; gap:8px; color:var(--muted); font-size:.9rem; font-weight:700; }
 .task-description-controls button { min-height:44px; border:0; border-radius:8px; padding:0 6px; background:transparent; color:var(--accent); font:inherit; text-align:left; }
 .task-description-controls button:focus-visible { outline:2px solid var(--accent); }
-.task-description-edit { margin-inline-start:auto; }
-.task-description-toggle::after { content:""; display:inline-block; width:6px; height:6px; margin-inline-start:8px; border:solid currentColor; border-width:0 2px 2px 0; transform:translateY(-2px) rotate(45deg); }
-.task-description-toggle[aria-expanded="true"]::after { transform:translateY(2px) rotate(225deg); }
+.task-description-controls .task-description-toggle { flex:1; padding-inline:0; color:inherit; }
+.task-description-controls .task-description-edit { display:grid; width:44px; flex:none; place-items:center; }
+.task-editor:not(.description-edit-mode) .detail-fields:has(.task-description-toggle:not(:disabled)) { cursor:pointer; }
 .description-edit-mode #task-form .task-description-controls { display:none; }
+.task-description-panel { display:grid; grid-template-rows:1fr; opacity:1; visibility:visible; transition:grid-template-rows var(--motion-expand) var(--ease-swipe),opacity var(--motion-expand) var(--ease-swipe),visibility var(--motion-expand) var(--ease-swipe); }
+.task-description-panel[inert] { grid-template-rows:0fr; opacity:0; visibility:hidden; }
+.task-description-panel > .rich-description-shell { min-height:0; overflow:clip; }
+.description-edit-mode #task-form .task-description-panel { display:contents; }
+.description-edit-mode #task-form .task-description-panel > .rich-description-shell { overflow:visible; }
 .description-icon { position:relative; border:0; border-radius:6px; padding:0; background:transparent; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; transition:transform var(--motion-press) var(--op-feedback),background-color var(--motion-press) var(--op-feedback),color var(--motion-press) var(--op-feedback); }
 .description-icon:active { transform:scale(.88); background:var(--control-strong); color:var(--accent); }
 .description-icon::before,.description-icon::after { content:""; position:absolute; width:17px; height:19px; border:2px solid currentColor; border-radius:3px; box-sizing:border-box; }
@@ -994,7 +999,6 @@ body.task-editor-open { overflow:hidden; }
 .rich-description { min-height:100px; max-height:min(58dvh,620px); overflow:auto; outline:0; padding:7px 0; color:var(--text); font:400 1.04rem/1.5 system-ui,sans-serif; overflow-wrap:anywhere; }
 .detail-fields .rich-description { min-height:0; padding:6px 0; }
 .task-editor:not(.description-edit-mode) #task-description { max-height:none; overflow:visible; }
-.task-editor:not(.description-edit-mode) #task-description.is-truncated { max-height:calc(6em + 12px); overflow:hidden; }
 .rich-description:empty::before { content:attr(data-placeholder); color:var(--muted); pointer-events:none; }
 .rich-description p,.rich-description > div { margin:0 0 .4em; }
 .rich-description p:last-child,.rich-description > div:last-child { margin-bottom:0; }
@@ -1027,7 +1031,7 @@ body.task-editor-open { overflow:hidden; }
 .description-save-confirm section { width:min(100%,390px); padding:22px; border-radius:var(--radius); background:var(--surface); box-shadow:var(--shadow-sheet); }
 .description-save-confirm h2 { margin:0 0 20px; font-size:1.2rem; }
 .description-save-confirm section > div { display:flex; justify-content:flex-end; gap:10px; }
-@media (prefers-reduced-motion:reduce) { .detail-fields .rich-toolbar,.description-icon { transition:none; } }
+@media (prefers-reduced-motion:reduce) { .detail-fields .rich-toolbar,.description-icon,.task-description-panel { transition:none; } }
 .project-description-field .rich-description-shell { border:1px solid transparent; border-radius:var(--op-radius-control); padding:8px 12px; background:var(--surface); }
 .project-description-field .rich-description-shell:focus-within { border-color:var(--accent); }
 #task-saved-steps[hidden] { display:none; }
