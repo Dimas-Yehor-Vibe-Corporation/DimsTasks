@@ -132,8 +132,10 @@ DimsTasks зберігає доменні об'єкти в чотирьох ок
 Поведінка прострочених задач зберігається окремим записом:
 
 ```js
-{ id: "workflow", entityVersion, returnOverdueToInbox, projectPreview, showCompletedProjects, todayTaskCreationMode, inboxContinuousAdd, mainMenuArchiveExpanded, listPickerArchiveExpanded, createdAt, updatedAt }
+{ id: "workflow", entityVersion, returnOverdueToInbox, projectPreview, showCompletedProjects, todayTaskCreationMode, inboxContinuousAdd, showEarliestGroupTime, mainMenuArchiveExpanded, listPickerArchiveExpanded, createdAt, updatedAt }
 ```
+
+`showEarliestGroupTime` типово ввімкнено, зокрема для записів без цього поля. Заголовок КоГр у «Сьогодні» й «Завтра» обчислює найраніший `dueTime` серед видимих незавершених завдань групи.
 
 `mainMenuArchiveExpanded` і `listPickerArchiveExpanded` незалежно зберігають стан групи «Архівовані списки» в ГМ і в селекторах списку для завдань. Якщо поле відсутнє, група згорнута.
 

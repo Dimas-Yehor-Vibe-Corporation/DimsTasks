@@ -185,6 +185,7 @@ const els = {
   themeToggle: document.querySelector("#theme-toggle"),
   themeLabel: document.querySelector("#theme-label"),
   searchActiveListsFirstToggle: document.querySelector("#search-active-lists-first-toggle"),
+  showEarliestGroupTimeToggle: document.querySelector("#show-earliest-group-time-toggle"),
   taskDescriptionExpandedToggle: document.querySelector("#task-description-expanded-toggle"),
   inboxContinuousAddToggle: document.querySelector("#inbox-continuous-add-toggle"),
   returnOverdueToggle: document.querySelector("#return-overdue-toggle"),
@@ -1512,6 +1513,7 @@ function renderTasks(tasks, selectedIds = new Set(), taskLists = [], taskProject
     return [task.id, row];
   }));
   if (groupedToday) {
+    const tasksById = showEarliestGroupTime ? new Map(active.map(task => [task.id, task])) : null;
     const groups = new Map(layout.groups.map(group => [group.id, group]));
     const placedIds = new Set(layout.groups.flatMap(group => group.taskIds));
     for (const item of layout.items) if (item.type === "task") placedIds.add(item.id);
@@ -1535,7 +1537,8 @@ function renderTasks(tasks, selectedIds = new Set(), taskLists = [], taskProject
       toggle.setAttribute("aria-controls", `today-group-tasks-${group.id}`);
       toggle.setAttribute("aria-expanded", String(!group.collapsed));
       const groupTitle = group.title || TODAY_GROUP_NAMES.get(group.color);
-      toggle.setAttribute("aria-label", `${group.collapsed ? "Розгорнути" : "Згорнути"} групу «${groupTitle}»`);
+      const earliest = tasksById ? earliestGroupTime(group.taskIds, tasksById) : null;
+      toggle.setAttribute("aria-label", `${group.collapsed ? "Розгорнути" : "Згорнути"} групу «${groupTitle}»${earliest ? `, найраніший час ${earliest}` : ""}`);
       const label = document.createElement("span");
       label.className = "today-group-label";
       const count = document.createElement("span");
@@ -1545,6 +1548,13 @@ function renderTasks(tasks, selectedIds = new Set(), taskLists = [], taskProject
       name.className = "today-group-name";
       name.textContent = groupTitle;
       label.append(name, "\u00a0", count);
+      if (earliest) {
+        const time = document.createElement("time");
+        time.className = "today-group-time";
+        time.dateTime = earliest;
+        time.textContent = earliest;
+        label.append(time);
+      }
       toggle.append(label);
       const add = document.createElement("button");
       add.type = "button";

@@ -158,7 +158,7 @@ const scenarios = [
     await page.click("#nav-today");
     await longPress(page, "Перше");
     await page.click("#group-selected");
-    await page.click('[data-color="#3A7BD5"]');
+    await page.click('#today-group-options [data-color="indigo"]');
     await page.locator(".today-group .task-card", { hasText: "Перше" }).waitFor();
     await page.click(".today-group-add");
     await page.fill("#quick-task-title", "У групі");

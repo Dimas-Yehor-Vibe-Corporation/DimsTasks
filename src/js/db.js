@@ -914,6 +914,11 @@ const settingsDb = {
     return settings?.searchActiveListsFirst !== false;
   },
   setSearchActiveListsFirst: enabled => updateWorkflowSettings({ searchActiveListsFirst: enabled }),
+  showEarliestGroupTime: async () => {
+    const settings = await appDb.get("settings", WORKFLOW_SETTINGS_ID);
+    return settings?.showEarliestGroupTime !== false;
+  },
+  setShowEarliestGroupTime: enabled => updateWorkflowSettings({ showEarliestGroupTime: enabled }),
   taskDescriptionExpanded: async () => {
     const settings = await appDb.get("settings", WORKFLOW_SETTINGS_ID);
     return settings?.taskDescriptionExpanded !== false;

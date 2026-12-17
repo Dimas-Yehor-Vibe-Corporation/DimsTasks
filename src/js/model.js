@@ -359,6 +359,17 @@ function projectToTaskChanges(project, records, choice, updatedAt) {
   return { task, updates: updates.filter(task => !records.includes(task)), deletedIds };
 }
 function isTaskCompleted(task) { return task.status === "completed" || task.done === true; }
+
+function earliestGroupTime(taskIds, tasksById) {
+  let earliest = null;
+  for (const id of taskIds) {
+    const task = tasksById.get(id);
+    if (task?.dueTime && !isTaskCompleted(task) && (!earliest || task.dueTime < earliest)) {
+      earliest = task.dueTime;
+    }
+  }
+  return earliest;
+}
 function completedTasksInRange(records, start, end) {
   return records.filter(task => task.status === "completed" && task.completedAt
     && !Number.isNaN(Date.parse(task.completedAt))

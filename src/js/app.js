@@ -10,6 +10,7 @@ let showCompletedProjects = false;
 let inboxContinuousAdd = false;
 let taskDescriptionExpanded = true;
 let searchActiveListsFirst = true;
+let showEarliestGroupTime = true;
 let todayTaskCreationMode = "sun";
 let startScreen = "inbox";
 let manualTheme = "light";
@@ -461,6 +462,7 @@ async function initializeApp({ openStartScreen = false } = {}) {
   inboxContinuousAdd = await settingsDb.inboxContinuousAdd();
   taskDescriptionExpanded = await settingsDb.taskDescriptionExpanded();
   searchActiveListsFirst = await settingsDb.searchActiveListsFirst();
+  showEarliestGroupTime = await settingsDb.showEarliestGroupTime();
   todayTaskCreationMode = await settingsDb.todayTaskCreationMode();
   startScreen = await settingsDb.startScreen();
   calendarRangeMode = await settingsDb.calendarRange();
@@ -477,6 +479,7 @@ async function initializeApp({ openStartScreen = false } = {}) {
   els.inboxContinuousAddToggle.checked = inboxContinuousAdd;
   els.taskDescriptionExpandedToggle.checked = taskDescriptionExpanded;
   els.searchActiveListsFirstToggle.checked = searchActiveListsFirst;
+  els.showEarliestGroupTimeToggle.checked = showEarliestGroupTime;
   els.todayTaskCreationSelect.value = todayTaskCreationMode;
   els.startScreenSelect.value = startScreen;
   els.calendarRangeSelect.value = calendarRangeMode;
@@ -3273,6 +3276,21 @@ els.searchActiveListsFirstToggle.addEventListener("change", async () => {
     toggle.checked = searchActiveListsFirst;
     toast("Не вдалося зберегти налаштування");
   } finally { toggle.disabled = false; }
+});
+els.showEarliestGroupTimeToggle.addEventListener("change", async () => {
+  const toggle = els.showEarliestGroupTimeToggle;
+  const diagnosticOp = diagnostics.start("settings.show_earliest_group_time");
+  toggle.disabled = true;
+  try {
+    await diagnostics.bind(diagnosticOp, settingsDb.setShowEarliestGroupTime)(toggle.checked);
+  } catch (error) {
+    diagnostics.error(diagnosticOp, error);
+    toggle.checked = showEarliestGroupTime;
+    toast("Не вдалося зберегти налаштування");
+    return;
+  } finally { toggle.disabled = false; }
+  showEarliestGroupTime = toggle.checked;
+  renderCurrentTasks();
 });
 els.taskDescriptionExpandedToggle.addEventListener("change", async () => {
   const toggle = els.taskDescriptionExpandedToggle;
