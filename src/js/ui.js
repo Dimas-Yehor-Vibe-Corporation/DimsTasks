@@ -529,8 +529,9 @@ function renderMainMenuLists(lists, activeListId, selectedIds = new Set(), tasks
 
 function updateMainMenuTaskTotals(tasks, lists) {
   const archivedListIds = new Set(lists.filter(isListArchived).map(list => list.id));
-  const archivedCount = tasks.filter(task => archivedListIds.has(task.listId)).length;
-  els.mainMenuActiveTaskCount.textContent = String(tasks.length - archivedCount);
+  const unfinishedTasks = tasks.filter(task => !isTaskCompleted(task));
+  const archivedCount = unfinishedTasks.filter(task => archivedListIds.has(task.listId)).length;
+  els.mainMenuActiveTaskCount.textContent = String(unfinishedTasks.length - archivedCount);
   els.mainMenuArchivedTaskCount.textContent = String(archivedCount);
 }
 
