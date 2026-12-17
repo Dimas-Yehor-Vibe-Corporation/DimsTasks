@@ -601,8 +601,12 @@ function renderOpenProps(palette) {
   }
 }
 
+const SHORT_GROUP_COLOR_IDS = [
+  "red", "#D4A017", "#2D9E6B", "cyan", "indigo", "#9B59B6", "#E05E87", SAND_COLOR_ID
+];
+
 function todayGroupColor(id, ink = false) {
-  if (id === SAND_COLOR_ID) {
+  if (SHORT_GROUP_COLOR_IDS.includes(id)) {
     const fill = listColor(id);
     return ink ? `color-mix(in srgb, ${fill} var(--short-group-ink-weight, 100%), black)` : fill;
   }
@@ -615,11 +619,7 @@ function todayGroupColor(id, ink = false) {
 }
 
 function todayGroupPickerColors() {
-  const colors = ["red", "orange", "yellow", "lime", "emerald", "blue", "purple", "pink"].map(hue => {
-    const { id, label } = ACCENT_COLORS.find(color => color.tailwind === hue);
-    return [id, label];
-  });
-  return [...colors, [SAND_COLOR_ID, OPEN_PROPS_LIST_COLORS.get(SAND_COLOR_ID).label]];
+  return SHORT_GROUP_COLOR_IDS.map(id => [id, OPEN_PROPS_LIST_COLORS.get(id).label]);
 }
 
 function createColorOption(name, id, label, selected, dot) {
