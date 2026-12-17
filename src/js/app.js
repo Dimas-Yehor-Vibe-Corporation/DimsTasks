@@ -1162,8 +1162,9 @@ async function changeListSections(transform, expectedListId = activeListId) {
     renderCompletedTasks();
     return true;
   } catch (error) { diagnostics.error(diagnosticOp, error);
-    const field = document.querySelector(projectEls.sectionActionDialog.open ? "#project-section-action-error" : "#project-section-picker-error");
-    if (projectEls.sectionActionDialog.open || projectEls.sectionsDialog.open) {
+    const field = projectEls.newSectionDialog.open ? projectEls.newSectionError
+      : document.querySelector(projectEls.sectionActionDialog.open ? "#project-section-action-error" : "#project-section-picker-error");
+    if (projectEls.newSectionDialog.open || projectEls.sectionActionDialog.open || projectEls.sectionsDialog.open) {
       field.textContent = error.message || "Не вдалося змінити секції";
       field.hidden = false;
     } else toast("Не вдалося змінити секції");

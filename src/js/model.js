@@ -1073,13 +1073,17 @@ function orderedListSectionTasks(taskRecords, sectionRecords, listId) {
   return taskRecords.filter(task => task.listId === listId).sort((a, b) => Number(isTaskCompleted(a)) - Number(isTaskCompleted(b))
     || (order.get(a.sectionId) || 0) - (order.get(b.sectionId) || 0) || compareTasks(a, b));
 }
+function newListSection(listId, sectionRecords, title, updatedAt = nowIso()) {
+  const position = Math.max(-1, ...listSectionOrder(sectionRecords, listId).map(section => section.position)) + 1;
+  return createSection({ listId, title: validListSectionTitle(sectionRecords, listId, title), position, createdAt: updatedAt, updatedAt });
+}
 function assignListTasksToSection(list, sectionRecords, taskRecords, selectedIds, sectionId = null, title = "", updatedAt = nowIso()) {
   if (list?.kind !== "regular") throw new Error("Секції доступні лише у звичайному списку");
   const selected = orderedListSectionTasks(taskRecords, sectionRecords, list.id).filter(task => selectedIds.has(task.id));
   if (!selected.length || selected.length !== selectedIds.size) throw new Error("Виберіть завдання лише цього списку");
   let section;
   if (sectionId == null) {
-    section = createSection({ listId: list.id, title: validListSectionTitle(sectionRecords, list.id, title), position: Math.max(-1, ...listSectionOrder(sectionRecords, list.id).map(section => section.position)) + 1, createdAt: updatedAt, updatedAt });
+    section = newListSection(list.id, sectionRecords, title, updatedAt);
     sectionId = section.id;
   } else {
     const current = sectionRecords.find(section => section.id === sectionId && section.listId === list.id);

@@ -171,6 +171,8 @@ const els = {
   completedTaskDetailDescription: document.querySelector("#completed-task-detail-description"),
   completedTaskRestore: document.querySelector("#completed-task-restore"),
   listEditorOpen: document.querySelector("#list-editor-open"),
+  listMainActions: document.querySelector("#list-main-actions"),
+  listMainCreateSection: document.querySelector("#list-main-create-section"),
   listEditor: document.querySelector("#list-editor"),
   listEditorClose: document.querySelector("#list-editor-close"),
   listEditorForm: document.querySelector("#list-editor-form"),
@@ -551,6 +553,7 @@ function setActiveListUI(list) {
   setListGlyph(els.editorListIcon, list, list.kind === "today" ? "sun-icon" : "inbox-icon");
   els.editorListLabel.textContent = title;
   els.listEditorOpen.hidden = list.kind !== "regular";
+  els.listMainActions.hidden = list.kind !== "regular";
 }
 
 function setActivePrimaryNav(name) {
