@@ -537,8 +537,17 @@ function installRichDescription(editor, titleInput) {
   editor.addEventListener("change", event => {
     if (event.target.matches('.rich-checklist input[type="checkbox"]')) editor.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  editor.addEventListener("keydown", event => {
-    if (!editor.isContentEditable || !["Enter", "Backspace"].includes(event.key) || event.key === "Enter" && event.shiftKey) return;
+  function focusNewChecklistItem(content) {
+    const range = document.createRange();
+    range.selectNodeContents(content);
+    range.collapse(true);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    content.parentElement.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+  function editChecklistItem(event) {
+    if (!editor.isContentEditable) return;
     const selection = window.getSelection();
     const anchor = selection?.anchorNode;
     const anchorElement = anchor?.nodeType === Node.ELEMENT_NODE ? anchor : anchor?.parentElement;
@@ -594,10 +603,17 @@ function installRichDescription(editor, titleInput) {
       const content = document.createElement("span"); content.className = "checklist-item-text"; content.append(document.createElement("br"));
       next.append(box, content); item.after(next);
       decorateChecklist();
-      selection.removeAllRanges(); const range = document.createRange();
-      range.selectNodeContents(content); range.collapse(true); selection.addRange(range);
+      focusNewChecklistItem(content);
     }
     editor.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  editor.addEventListener("keydown", event => {
+    if (event.key === "Backspace" || event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+      editChecklistItem(event);
+    }
+  });
+  editor.addEventListener("beforeinput", event => {
+    if (event.inputType === "insertParagraph" && event.cancelable) editChecklistItem(event);
   });
   editor.addEventListener("input", event => {
     const selection = window.getSelection();
@@ -659,12 +675,14 @@ function installRichDescription(editor, titleInput) {
         const content = document.createElement("span"); content.className = "checklist-item-text"; content.append(document.createElement("br"));
         item.append(box, content); list.append(item);
         const selection = window.getSelection();
-        const current = selection?.anchorNode?.parentElement?.closest("p,li");
-        if (current && editor.contains(current)) current.after(list);
-        else editor.append(list);
+        const anchor = selection?.anchorNode;
+        const anchorElement = anchor?.nodeType === Node.ELEMENT_NODE ? anchor : anchor?.parentElement;
+        const current = anchorElement?.closest("p,li");
+        if (!current || !editor.contains(current)) editor.append(list);
+        else if (current.matches(".rich-checklist > li")) current.after(item);
+        else (current.closest("ul,ol") || current).after(list);
         decorateChecklist();
-        const range = document.createRange(); range.selectNodeContents(content); range.collapse(true);
-        selection.removeAllRanges(); selection.addRange(range);
+        focusNewChecklistItem(content);
       } else document.execCommand(button.dataset.richCommand);
       editor.dispatchEvent(new Event("input", { bubbles: true }));
       updateFormatButtons();

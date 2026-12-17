@@ -267,7 +267,7 @@ h1 { font-size:clamp(2.25rem,9vw,3.4rem); line-height:1; letter-spacing:-.05em; 
 .checklist-icon { display:inline-grid; place-items:center; min-width:18px; font-size:1rem; line-height:1; color:var(--muted); }
 .rich-checklist { list-style:none; padding-left:0; }
 .rich-checklist li { display:flex; align-items:center; gap:12px; min-height:32px; touch-action:none; }
-.rich-checklist .checklist-item-text { flex:1 1 auto; min-width:0; }
+.rich-checklist .checklist-item-text { flex:1 1 auto; min-width:0; white-space:normal; overflow-wrap:anywhere; }
 .rich-checklist li + li { margin-top:14px; }
 .rich-checklist input { flex:0 0 26px; width:26px; height:26px; margin:0; accent-color:var(--success); cursor:pointer; }
 .rich-checklist li:has(input:checked) { color:var(--muted); text-decoration:line-through; }
@@ -1026,7 +1026,7 @@ body.task-editor-open { overflow:hidden; }
 .task-description-panel { display:grid; grid-template-rows:1fr; opacity:1; visibility:visible; transition:grid-template-rows var(--motion-expand) var(--ease-swipe),opacity var(--motion-expand) var(--ease-swipe),visibility var(--motion-expand) var(--ease-swipe); }
 .task-description-panel[inert] { grid-template-rows:0fr; opacity:0; visibility:hidden; }
 .task-description-panel > .rich-description-shell { min-height:0; overflow:clip; }
-.description-edit-mode #task-form .task-description-panel { display:contents; }
+.description-edit-mode #task-form .task-description-panel { display:contents; visibility:visible; transition:none; }
 .description-edit-mode #task-form .task-description-panel > .rich-description-shell { overflow:visible; }
 .description-icon { position:relative; border:0; border-radius:6px; padding:0; background:transparent; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; transition:transform var(--motion-press) var(--op-feedback),background-color var(--motion-press) var(--op-feedback),color var(--motion-press) var(--op-feedback); }
 .description-icon:active { transform:scale(.88); background:var(--control-strong); color:var(--accent); }
@@ -1073,7 +1073,7 @@ body.task-editor-open { overflow:hidden; }
 .rich-link-preview img,.rich-link-preview .rich-external-icon { grid-column:1; grid-row:1 / 3; width:22px; height:22px; place-self:center; }
 .rich-link-preview img[hidden],.rich-link-preview .rich-external-icon[hidden] { display:none; }
 .rich-link-preview a::after { content:"↗"; grid-column:3; grid-row:1 / 3; justify-self:center; color:var(--muted); font-size:1rem; }
-.rich-description { min-height:100px; max-height:min(58dvh,620px); overflow:auto; outline:0; padding:7px 0; color:var(--text); font:400 1.04rem/1.5 system-ui,sans-serif; overflow-wrap:anywhere; }
+.rich-description { min-height:100px; max-height:min(58dvh,620px); overflow:hidden auto; scroll-padding-block:6px; outline:0; padding:7px 0; color:var(--text); font:400 1.04rem/1.5 system-ui,sans-serif; overflow-wrap:anywhere; }
 .detail-fields .rich-description { min-height:0; padding:6px 0; }
 .task-editor:not(.description-edit-mode) #task-description { max-height:none; overflow:visible; }
 .rich-description:empty::before { content:attr(data-placeholder); color:var(--muted); pointer-events:none; }
