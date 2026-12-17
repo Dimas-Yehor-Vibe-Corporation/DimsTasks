@@ -104,20 +104,37 @@ const scenarios = [
       await page.waitForFunction(button => document.querySelector(button).getAttribute("aria-current") === "page", button);
     }
     await page.click("#main-menu-open");
+    await page.locator("#main-menu-heading:focus").waitFor();
+    await page.click("#main-menu-open");
+    await page.locator("#main-menu").waitFor({ state: "hidden" });
+    await page.click("#main-menu-open");
+    await page.click("#nav-projects");
+    await page.locator("#main-menu").waitFor({ state: "hidden" });
+    await page.locator("#projects-overview").waitFor();
+    await page.click("#main-menu-open");
     await page.click("#settings-open");
     await page.locator("#backup-export").waitFor();
   }],
 
   ["Відкриття списку після завершення виділення у ГМ", async ({ page }) => {
-    await page.evaluate(() => listDb.putMany([
-      createList({ id: "active-list", title: "Робота" }),
-      createList({ id: "archived-list", title: "Ідеї", isListArchived: true })
-    ]));
+    await page.evaluate(async () => {
+      await listDb.putMany([
+        createList({ id: "active-list", title: "Робота" }),
+        createList({ id: "archived-list", title: "Ідеї", isListArchived: true })
+      ]);
+      await taskDb.putMany([
+        createTask({ listId: "active-list", title: "Перше" }),
+        createTask({ listId: "archived-list", title: "Друге" }),
+        createTask({ listId: "archived-list", title: "Третє" })
+      ]);
+    });
     await reload(page);
 
     const menu = page.locator("#main-menu");
     for (const [id, title] of [["active-list", "Робота"], ["archived-list", "Ідеї"]]) {
       await page.click("#main-menu-open");
+      assert.equal(await menu.locator("#main-menu-active-task-count").textContent(), "1");
+      assert.equal(await menu.locator("#main-menu-archived-task-count").textContent(), "2");
       if (id === "archived-list") await menu.locator(".list-archive-trigger").click();
       const row = menu.locator(`[data-list-id="${id}"]`);
       await row.hover();

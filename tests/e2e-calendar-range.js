@@ -23,7 +23,7 @@ const { openTestApp } = require("./e2e-helper");
       await page.selectOption("#calendar-range-select", mode);
       await page.waitForFunction(expected => calendarRangeMode === expected, mode);
       await page.click("#settings-close");
-      await page.click("#main-menu-close");
+      await page.click('#main-menu-open[aria-expanded="true"]');
       await page.openFullTaskEditor();
       await page.click("#date-picker-open");
       assert.equal(await page.locator("#calendar-grid button[data-date]").count(), count);

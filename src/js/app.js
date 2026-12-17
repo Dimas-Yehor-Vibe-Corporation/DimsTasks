@@ -188,7 +188,7 @@ function renderCurrentTasks() {
     isDayList() && todayLayout?.date === activePlanDate() ? todayLayout : null, selectedTodayGroupIds,
     sections);
   syncListSectionSelection();
-  updateMainMenuTaskCounts(tasks);
+  updateMainMenuTaskCounts(tasks, lists);
   renderProjects();
   els.daySwitch.hidden = !isDayList();
   els.daySwitch.textContent = activeListId === TOMORROW_LIST_ID ? "← Сьогодні" : "Завтра →";
@@ -3000,12 +3000,13 @@ document.querySelector("#clear-data-form").addEventListener("submit", async even
 clearDataDialog.addEventListener("click", event => { if (event.target === clearDataDialog) clearDataDialog.close(); });
  els.navUpcoming.addEventListener("click", openUpcoming);
 els.mainMenuOpen.addEventListener("click", () => {
+  if (els.mainMenu.classList.contains("is-open")) {
+    if (selectedListIds.size) clearListSelection();
+    closeMainMenu();
+    return;
+  }
   if (selectedTaskIds.size) clearTaskSelection();
   openMainMenu();
-});
-els.mainMenuClose.addEventListener("click", () => {
-  if (selectedListIds.size) clearListSelection();
-  closeMainMenu();
 });
 els.mainMenuSelectionClose.addEventListener("click", clearListSelection);
 function openSelectedListsDeleteDialog() {

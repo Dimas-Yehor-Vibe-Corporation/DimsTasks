@@ -431,6 +431,7 @@ async function loadProjects() {
 function openProjects() {
   clearSearchDestination();
   diagnostics.start("navigation.projects");
+  closeMainMenu();
   closeUpcoming();
   activeProjectId = null;
   selectedProjectIds = new Set();

@@ -16,7 +16,7 @@ const { openTestApp } = require("./e2e-helper");
     const closeSettings = async () => {
       await page.click("#settings-close");
       await page.locator("#settings-screen").waitFor({ state: "hidden" });
-      await page.click("#main-menu-close");
+      await page.click('#main-menu-open[aria-expanded="true"]');
     };
 
     await openSettings();
@@ -64,7 +64,7 @@ const { openTestApp } = require("./e2e-helper");
       assert.deepEqual(await readKeys(), ids.only);
       await page.click("#global-search-close");
       await dialog.waitFor({ state: "hidden" });
-      if (mode === "global") await page.click("#main-menu-close");
+      if (mode === "global") await page.click('#main-menu-open[aria-expanded="true"]');
     }
 
     for (const enabled of [true, false, true]) {

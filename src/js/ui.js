@@ -134,11 +134,13 @@ const els = {
   navUpcoming: document.querySelector("#nav-upcoming"),
   navProjects: document.querySelector("#nav-projects"),
   navInbox: document.querySelector("#nav-inbox"),
-  mainMenuClose: document.querySelector("#main-menu-close"),
+  mainMenuHeading: document.querySelector("#main-menu-heading"),
   mainMenuNormalHeader: document.querySelector("#main-menu-normal-header"),
   mainMenuSelectionToolbar: document.querySelector("#main-menu-selection-toolbar"),
   mainMenuSelectionClose: document.querySelector("#main-menu-selection-close"),
   mainMenuSelectionCount: document.querySelector("#main-menu-selection-count"),
+  mainMenuActiveTaskCount: document.querySelector("#main-menu-active-task-count"),
+  mainMenuArchivedTaskCount: document.querySelector("#main-menu-archived-task-count"),
   mainMenuDeleteSelected: document.querySelector("#main-menu-delete-selected"),
   listSelectionDeleteBackdrop: document.querySelector("#list-selection-delete-backdrop"),
   listSelectionDeleteDialog: document.querySelector("#list-selection-delete-dialog"),
@@ -494,6 +496,7 @@ function updateMainMenuListSelection(count) {
 }
 
 function renderMainMenuLists(lists, activeListId, selectedIds = new Set(), tasks = []) {
+  updateMainMenuTaskTotals(tasks, lists);
   const counts = taskCountsByList(tasks);
   updateMainMenuListSelection(selectedIds.size);
   els.mainMenuLists.replaceChildren(...groupedListRows(lists, list => {
@@ -524,7 +527,15 @@ function renderMainMenuLists(lists, activeListId, selectedIds = new Set(), tasks
   }, els.mainMenuLists, mainMenuArchive));
 }
 
-function updateMainMenuTaskCounts(tasks) {
+function updateMainMenuTaskTotals(tasks, lists) {
+  const archivedListIds = new Set(lists.filter(isListArchived).map(list => list.id));
+  const archivedCount = tasks.filter(task => archivedListIds.has(task.listId)).length;
+  els.mainMenuActiveTaskCount.textContent = String(tasks.length - archivedCount);
+  els.mainMenuArchivedTaskCount.textContent = String(archivedCount);
+}
+
+function updateMainMenuTaskCounts(tasks, lists) {
+  updateMainMenuTaskTotals(tasks, lists);
   const counts = taskCountsByList(tasks);
   for (const [selector, listId] of [["#nav-today", TODAY_LIST_ID], ["#nav-inbox", INBOX_LIST_ID]]) {
     const count = document.querySelector(`${selector} .desktop-primary-count`);
@@ -1239,7 +1250,7 @@ function openMainMenu({ fromHistory = false, slide = false } = {}) {
   els.mainMenuOpen.setAttribute("aria-expanded", "true");
   setActivePrimaryNav("overview");
   document.body.classList.add("main-menu-open");
-  els.mainMenuClose.focus({ preventScroll: true });
+  els.mainMenuHeading.focus({ preventScroll: true });
   if (!mobileNavigationEnabled() && !fromHistory) history.pushState({ mainMenu: true }, "");
 }
 
@@ -1250,9 +1261,10 @@ function closeMainMenu({ fromHistory = false } = {}) {
   setActivePrimaryNav(els.mainMenuOpen.dataset.currentPrimaryNav || "inbox");
   document.body.classList.remove("main-menu-open");
   afterScreenExit(els.mainMenu, () => {
+    const returnFocus = els.mainMenu.contains(document.activeElement);
     els.mainMenu.hidden = true;
     hideNewListForm({ returnFocus: false });
-    els.mainMenuOpen.focus();
+    if (returnFocus) els.mainMenuOpen.focus();
   });
   if (!mobileNavigationEnabled() && !fromHistory && history.state?.mainMenu) history.back();
 }

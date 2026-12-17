@@ -18,7 +18,7 @@ const { openTestApp } = require("./e2e-helper");
     await toggle.setChecked(enabled);
     await page.waitForFunction(() => !document.querySelector("#inbox-continuous-add-toggle").disabled);
     await page.click("#settings-close");
-    await page.click("#main-menu-close");
+    await page.click('#main-menu-open[aria-expanded="true"]');
   }
 
   try {
