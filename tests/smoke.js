@@ -11,6 +11,55 @@ const browserNames = ["chromium", "firefox"];
 const scenarioTimeout = 60000;
 
 const scenarios = [
+  ["Видалення пункту чекліста свайпом і збереження змін", async ({ page }) => {
+    const description = "- [ ] First\n- [ ] Second";
+    await page.evaluate(description => taskDb.put(createTask({ title: "Checklist", description })), description);
+    await reload(page);
+    await card(page, "Checklist").locator(".task-open").click();
+    await page.click("#task-description-edit");
+    const row = page.locator("#task-description .checklist-item-text").first();
+    await row.waitFor();
+    const { x, y, width, height } = await row.boundingBox();
+    const startX = x + width / 2;
+    await page.mouse.move(startX, y + height / 2);
+    await page.mouse.down();
+    await page.mouse.move(startX - 40, y + height / 2, { steps: 5 });
+    await page.mouse.up();
+    await page.locator("#task-description .checklist-swiping").waitFor({ state: "hidden" });
+    assert.equal(await row.textContent(), "First");
+
+    await page.mouse.move(startX, y + height / 2);
+    await page.mouse.down();
+    await page.mouse.move(startX - 105, y + height / 2, { steps: 8 });
+    await page.mouse.up();
+    await page.waitForFunction(() => document.querySelector("#task-description").value === "- [ ] Second");
+    await page.locator(".checklist-delete-preview").waitFor({ state: "detached" });
+    await page.click("#description-edit-save");
+    await waitForTask(page, "Checklist", { description: "- [ ] Second" });
+    await reload(page);
+    await card(page, "Checklist").locator(".task-open").click();
+    await page.click("#task-description-edit");
+    assert.equal(await row.textContent(), "Second");
+  }],
+
+  ["Відкриття меню перенесення в ПаВи без фокусу на пошуку", async ({ page }) => {
+    await page.evaluate(() => listDb.putMany([createList({ id: "move-target", title: "Target" })]));
+    await seedTasks(page, ["Move"]);
+    await longPress(page, "Move");
+    const picker = page.locator("#selected-list-options");
+    await page.click("#list-selected");
+    await picker.waitFor();
+    assert.equal(await picker.locator(".list-dropdown-search").evaluate(input => input === document.activeElement), false);
+    await page.click("#list-selected");
+    await picker.waitFor({ state: "hidden" });
+    await page.click("#list-selected");
+    await picker.locator('[data-list-id="move-target"]').click();
+    await waitForTask(page, "Move", { listId: "move-target" });
+    await picker.waitFor({ state: "hidden" });
+    await reload(page);
+    await waitForTask(page, "Move", { listId: "move-target" });
+  }],
+
   ["Запуск і перехід між екранами", async ({ page }) => {
     for (const [button, screen] of [["#nav-today"], ["#nav-upcoming", "#upcoming-screen"],
       ["#nav-projects", "#projects-overview"], ["#nav-inbox"]]) {

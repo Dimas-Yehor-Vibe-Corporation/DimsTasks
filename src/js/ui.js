@@ -906,7 +906,8 @@ function openListPicker(menu, { searchOnDesktop = false } = {}) {
   syncListPickerViewport(menu);
   menu.hidden = false;
   menu.scrollTop = 0;
-  if (matchMedia("(max-width: 759px)").matches || searchOnDesktop) {
+  const mobile = matchMedia("(max-width: 759px)").matches;
+  if (mobile ? !menu.matches(moveDestinationPickerSelector) : searchOnDesktop) {
     menu.querySelector(".list-dropdown-search")?.focus({ preventScroll: true });
   } else focusMenuItem(menu);
 }

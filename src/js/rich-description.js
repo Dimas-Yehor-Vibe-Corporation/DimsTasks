@@ -279,8 +279,34 @@ function installChecklistDrag(editor) {
       const item = finished.item;
       if (!cancel && finished.swipeX <= -72) {
         const list = finished.list;
-        const siblings = [...list.children].filter(sibling => sibling !== item);
-        const positions = new Map(siblings.map(sibling => [sibling, sibling.getBoundingClientRect().top]));
+        const positions = new Map();
+        if (!motionReduced.matches) {
+          const rect = item.getBoundingClientRect();
+          const bounds = editor.getBoundingClientRect();
+          const preview = list.cloneNode(false);
+          preview.classList.add("checklist-delete-preview");
+          preview.inert = true;
+          preview.setAttribute("aria-hidden", "true");
+          Object.assign(preview.style, {
+            top: `${rect.top}px`,
+            left: `${rect.left}px`,
+            width: `${rect.width}px`,
+            clipPath: `inset(${Math.max(0, bounds.top - rect.top)}px 0 ${Math.max(0, rect.bottom - bounds.bottom)}px)`
+          });
+          preview.append(item.cloneNode(true));
+          document.body.append(preview);
+          const animation = preview.animate(
+            [{ opacity: 1, transform: "translateX(0)" }, { opacity: 0, transform: "translateX(-24px)" }],
+            motionOptions("navigation", "ease-reorder")
+          );
+          animation.finished.then(() => preview.remove(), () => preview.remove());
+          for (let sibling = item.nextElementSibling; sibling; sibling = sibling.nextElementSibling) {
+            positions.set(sibling, sibling.getBoundingClientRect().top);
+          }
+          for (let block = list.nextElementSibling; block; block = block.nextElementSibling) {
+            positions.set(block, block.getBoundingClientRect().top);
+          }
+        }
         const nextContent = (item.nextElementSibling || item.previousElementSibling)?.querySelector(".checklist-item-text");
         item.remove();
         if (!list.children.length) list.remove();
@@ -290,9 +316,9 @@ function installChecklistDrag(editor) {
           const selection = window.getSelection();
           selection.removeAllRanges(); selection.addRange(range);
         }
-        if (!motionReduced.matches) for (const sibling of siblings) {
-          const delta = positions.get(sibling) - sibling.getBoundingClientRect().top;
-          if (Math.abs(delta) > 1) sibling.animate([{ transform: `translateY(${delta}px)` }, { transform: "translateY(0)" }], motionOptions("selection", "ease-reorder"));
+        for (const [row, top] of positions) {
+          const delta = top - row.getBoundingClientRect().top;
+          if (Math.abs(delta) > 1) row.animate([{ transform: `translateY(${delta}px)` }, { transform: "translateY(0)" }], motionOptions("navigation", "ease-reorder"));
         }
         editor.dispatchEvent(new Event("input", { bubbles: true }));
       } else {

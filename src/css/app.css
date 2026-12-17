@@ -282,6 +282,7 @@ h1 { font-size:clamp(2.25rem,9vw,3.4rem); line-height:1; letter-spacing:-.05em; 
 .rich-checklist li.checklist-swiping > * { position:relative; z-index:2; transform:translateX(var(--checklist-swipe-x,0px)); }
 .rich-checklist li.checklist-settling > *,.rich-checklist li.checklist-settling::before { transition:transform var(--motion-expand) var(--ease-swipe); }
 .rich-checklist .checklist-drag-source { visibility:hidden; }
+.checklist-delete-preview { position:fixed; z-index:90; margin:0; pointer-events:none; }
 .checklist-drag-preview { position:fixed; z-index:90; display:flex; align-items:center; gap:12px; min-height:44px; padding:0 8px; border-radius:12px; background:var(--surface); box-shadow:var(--shadow-raised),inset 0 0 0 1px var(--line); pointer-events:none; will-change:transform; }
 .checklist-drag-preview input { flex:0 0 26px; width:26px; height:26px; margin:0; accent-color:var(--success); }
 .checklist-drag-preview .checklist-drag-handle { margin-left:auto; }
@@ -1778,6 +1779,9 @@ body.project-editor-open .projects-overview { visibility:hidden; }
     & .project-copy-menu[open] > div {
       transition:none;
       animation:op-fade var(--motion-menu) var(--op-reveal);
+    }
+    & :is(#selected-list-options,#project-list-options,#upcoming-list-options).list-picker-sheet:not([hidden]) {
+      animation:op-fade var(--motion-dialog) var(--op-reveal),op-slide var(--motion-dialog) var(--op-reveal);
     }
     & :is(.project-delete-dialog-backdrop,.project-complete-dialog-backdrop,.project-attach-backdrop,
           .date-picker-backdrop,.time-dialog-backdrop,.description-save-confirm):not([hidden]) {
