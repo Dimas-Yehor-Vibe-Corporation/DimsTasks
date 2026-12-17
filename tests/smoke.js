@@ -11,6 +11,42 @@ const browserNames = ["chromium", "firefox"];
 const scenarioTimeout = 60000;
 
 const scenarios = [
+  ["Перемикання сонечка й терміну через МеДО в «Сьогодні»", async ({ page }) => {
+    const date = await page.evaluate(async () => {
+      const date = localDateValue();
+      await taskDb.putMany([
+        createTask({ title: "Сонечко", addedToTodayDate: date }),
+        createTask({ title: "Термін", dueDate: date, dueTime: "10:00" }),
+        createTask({ title: "Без змін", dueDate: date })
+      ]);
+      return date;
+    });
+    await reload(page);
+    await page.click("#nav-today");
+    await longPress(page, "Сонечко");
+    await card(page, "Термін").locator(".task-open").click();
+    const toggle = page.locator("#toggle-selected-today-mode");
+    const open = () => page.click("#task-selection-more-trigger");
+    await open();
+    await page.keyboard.press("Escape");
+    await toggle.waitFor({ state: "hidden" });
+    await waitForTask(page, "Термін", { dueDate: date, dueTime: "10:00", addedToTodayDate: null });
+    for (const [dueDate, addedToTodayDate] of [[null, date], [date, null], [null, date]]) {
+      await open();
+      await toggle.click();
+      for (const title of ["Сонечко", "Термін"]) {
+        await waitForTask(page, title, { dueDate, addedToTodayDate, dueTime: null });
+        const icon = card(page, title).locator(".task-today-indicator");
+        await icon.waitFor({ state: addedToTodayDate ? "visible" : "hidden" });
+      }
+    }
+    await waitForTask(page, "Без змін", { dueDate: date, addedToTodayDate: null });
+    await reload(page);
+    await page.click("#nav-today");
+    await card(page, "Термін").locator(".task-today-indicator").waitFor();
+    await waitForTask(page, "Термін", { dueDate: null, addedToTodayDate: date });
+  }],
+
   ["Видалення пункту чекліста свайпом і збереження змін", async ({ page }) => {
     const description = "- [ ] First\n- [ ] Second";
     await page.evaluate(description => taskDb.put(createTask({ title: "Checklist", description })), description);

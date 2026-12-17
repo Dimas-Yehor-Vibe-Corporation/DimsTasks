@@ -3367,6 +3367,7 @@ const removeSelectedListSectionDialog = document.querySelector("#remove-selected
 const removeListSectionCancel = removeSelectedListSectionDialog.querySelector(".editor-modal-close");
 const removeListSectionConfirm = removeSelectedListSectionDialog.querySelector(".primary-action");
 const removeListSectionError = removeSelectedListSectionDialog.querySelector(".form-error");
+const toggleSelectedTodayMode = document.querySelector("#toggle-selected-today-mode");
 const duplicateTaskDialog = document.querySelector("#duplicate-task-dialog");
 const duplicateTaskList = document.querySelector("#duplicate-task-list");
 const duplicateTaskSave = document.querySelector("#duplicate-task-save");
@@ -3386,10 +3387,31 @@ taskSelectionMoreTrigger.addEventListener("click", () => {
   els.selectAllTasks.hidden = regular;
   removeSelectedListSection.hidden = !regular || !tasks.some(task =>
     task.listId === activeListId && task.sectionId && selectedTaskIds.has(task.id));
+  toggleSelectedTodayMode.hidden = activeListId !== TODAY_LIST_ID;
   syncFavoriteAction("selected-task", favoriteSelection("tasks", selectedTaskIds));
   openPositionedMenu(taskSelectionMoreMenu, taskSelectionMoreTrigger);
   taskSelectionMoreTrigger.setAttribute("aria-expanded", "true");
   taskSelectionMoreMenu.querySelector("button:not([hidden])").focus({ preventScroll: true });
+});
+toggleSelectedTodayMode.addEventListener("click", async () => {
+  if (activeListId !== TODAY_LIST_ID || !ensureCurrentDay()) return;
+  const selected = selectedTasksForToday(visibleTasks(), selectedTaskIds);
+  if (!selected.length) return;
+  const date = localDateValue();
+  const updated = toggleTodayTaskDates(selected, date, new Date().toISOString());
+  const diagnosticOp = diagnostics.start("task.bulk_today_mode", { count: updated.length });
+  toggleSelectedTodayMode.disabled = true;
+  closeTaskSelectionMore({ returnFocus: true });
+  try {
+    await diagnostics.bind(diagnosticOp, taskDb.editMany)(updated, selected);
+    await refresh({ animateTaskReflow: true });
+    toast(updated[0].addedToTodayDate ? "Додано сонечко" : "Встановлено термін на сьогодні");
+  } catch (error) {
+    diagnostics.error(diagnosticOp, error);
+    toast("Не вдалося перемкнути сонечко й термін");
+  } finally {
+    toggleSelectedTodayMode.disabled = false;
+  }
 });
 removeSelectedListSection.addEventListener("click", () => {
   closeTaskSelectionMore({ returnFocus: true });

@@ -191,6 +191,19 @@ const TODAY_TASK_CREATION_MODES = ["sun", "date", "both"];
 function todayTaskDates(date, mode) {
   return { dueDate: mode === "sun" ? null : date, addedToTodayDate: mode === "date" ? null : date };
 }
+function toggleTodayTaskDates(selected, date, updatedAt) {
+  const toDueDate = selected.every(task => task.addedToTodayDate === date && task.dueDate !== date);
+  return selected.map(task => {
+    const dueDate = toDueDate ? date : task.dueDate === date ? null : task.dueDate;
+    return {
+      ...task,
+      dueDate: dueDate || null,
+      dueTime: dueDate && dueDate === task.dueDate ? task.dueTime || null : null,
+      addedToTodayDate: toDueDate ? null : date,
+      updatedAt
+    };
+  });
+}
 function createTask(values = {}) {
   return { ...baseRecord(values), ...values, listId: values.listId || INBOX_LIST_ID, sectionId: values.sectionId || null, projectId: values.projectId || null, showOutsideProject: Boolean(values.projectId) && values.showOutsideProject === true, projectSectionId: values.projectId ? values.projectSectionId || null : null, title: String(values.title || "").trim(), description: values.description || "", isFavorite: values.isFavorite === true, status: values.status || "active", completedAt: values.completedAt || null, dueDate: values.dueDate || null, dueTime: values.dueDate && values.dueTime ? values.dueTime : null, addedToTodayDate: values.addedToTodayDate || null, position: Number.isFinite(values.position) ? values.position : 0, todayPosition: Number.isSafeInteger(values.todayPosition) && values.todayPosition >= 0 ? values.todayPosition : null, projectPosition: Number.isFinite(values.projectPosition) ? values.projectPosition : null, returnedToInboxAt: values.returnedToInboxAt || null, savedSteps: values.savedSteps ?? [], savedProjectLayout: values.savedProjectLayout ?? null };
 }
