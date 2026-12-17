@@ -415,6 +415,7 @@ h1 { font-size:clamp(2.25rem,9vw,3.4rem); line-height:1; letter-spacing:-.05em; 
 .main-menu-count { grid-column:3; grid-row:1; min-width:2ch; justify-self:end; color:var(--muted); text-align:right; font-size:.84rem; font-weight:650; font-variant-numeric:tabular-nums; }
 .menu-placeholder-icon { width:20px; height:20px; justify-self:center; border:2px solid currentColor; border-radius:5px; }
 .list-color-dot { width:var(--marker-dot-size); height:var(--marker-dot-size); flex:0 0 auto; justify-self:center; border-radius:50%; background:var(--muted); }
+.main-menu-item > .list-color-dot { position:relative; inset-inline-start:-4px; }
 .interface-accent-swatch, .list-color-options .list-color-dot { width:22px; height:22px; border-radius:50%; }
 .list-color-options input[value=""] + .list-color-dot {
   box-sizing:border-box;
