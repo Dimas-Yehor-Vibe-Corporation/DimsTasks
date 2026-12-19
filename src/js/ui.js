@@ -528,6 +528,14 @@ function renderMainMenuLists(lists, activeListId, selectedIds = new Set(), tasks
     button.append(icon, count, label);
     return button;
   }, els.mainMenuLists, allListsFiltered() ? allListsSearchArchive : archive));
+  if (isAllLists()) {
+    const active = document.createElement("div");
+    active.className = "all-lists-active";
+    const archiveGroup = els.mainMenuLists.querySelector(".list-archive-group");
+    active.append(...els.mainMenuLists.querySelectorAll(":scope > [data-list-id]"));
+    els.mainMenuLists.insertBefore(active, archiveGroup);
+    layoutAllListsColumns();
+  }
   if (isAllLists() && !visible.length) {
     const empty = document.createElement("p");
     empty.textContent = query ? "Списків не знайдено" : "Списків поки немає";

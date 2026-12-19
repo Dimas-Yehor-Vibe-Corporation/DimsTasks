@@ -30,7 +30,7 @@ async function scenario(desktop) {
     assert.equal(await row(0).locator(".main-menu-count").innerText(), "1");
     assert.equal(await row(3).locator(".main-menu-count").innerText(), "0");
     assert.equal(await nav.locator(".list-archive-trigger").getAttribute("aria-expanded"), "false");
-    const columns = () => nav.evaluate(el => getComputedStyle(el).gridTemplateColumns.split(" ").length);
+    const columns = () => nav.locator(".all-lists-active").evaluate(el => getComputedStyle(el).gridTemplateColumns.split(" ").length);
     if (desktop) {
       assert.ok(await columns() > 1);
       const handle = await page.locator("#desktop-nav-resize").boundingBox();
@@ -104,12 +104,18 @@ async function scenario(desktop) {
       await control.selectOption("3");
       await page.waitForFunction(async () => await settingsDb.allListsColumns() === 3);
       assert.equal(await columns(), 3);
+      var positions = await rows.evaluateAll(elements => elements.filter(el => el.dataset.listArchived === "false").map(el => ({ x: el.offsetLeft, y: el.offsetTop })));
+      assert.equal(positions[0].x, positions[1].x);
+      assert.ok(positions[0].y < positions[1].y);
       await nav.locator(".list-archive-trigger").click();
       await page.waitForFunction(async () => !(await settingsDb.listArchiveExpansion()).allLists);
       await page.reload();
       await open();
       assert.equal(await control.inputValue(), "3");
       assert.equal(await columns(), 3);
+      var positions = await rows.evaluateAll(elements => elements.filter(el => el.dataset.listArchived === "false").map(el => ({ x: el.offsetLeft, y: el.offsetTop })));
+      assert.equal(positions[0].x, positions[1].x);
+      assert.ok(positions[0].y < positions[1].y);
       assert.equal(await nav.locator(".list-archive-trigger").getAttribute("aria-expanded"), "false");
       await control.selectOption("0");
       await page.waitForFunction(async () => await settingsDb.allListsColumns() === 0);

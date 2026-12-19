@@ -170,16 +170,18 @@ function enableListReordering({ container = els.mainMenuLists, canReorder = () =
     const { archive, archiveHeader, archiveItems, placeholder, selectedIds } = gesture;
     const destinationArchived = clientY >= archiveHeader.getBoundingClientRect().top;
     if (destinationArchived) setArchiveGroupExpanded(archive, true);
-    const destination = destinationArchived ? archiveItems : container;
+    const destination = destinationArchived ? archiveItems : container.querySelector(".all-lists-active") || container;
     const candidates = [...destination.children]
       .filter(item => item.dataset.listKind === "regular" && !selectedIds.has(item.dataset.listId));
     const before = candidates.find(item => {
       const rect = item.getBoundingClientRect();
       const transform = getComputedStyle(item).transform;
-      const offsetY = transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m42;
+      const matrix = transform === "none" ? null : new DOMMatrixReadOnly(transform);
+      const offsetY = matrix?.m42 || 0;
       const top = rect.top - offsetY;
       if (container === els.mainMenuLists && isAllLists() && !matchMedia("(max-width:759px)").matches) {
-        return clientY < top || (clientY <= top + rect.height && gesture.lastX < rect.left + rect.width / 2);
+        const left = rect.left - (matrix?.m41 || 0);
+        return gesture.lastX < left || (gesture.lastX <= left + rect.width && clientY < top + rect.height / 2);
       }
       return clientY < top + rect.height / 2;
     }) || null;
@@ -188,7 +190,9 @@ function enableListReordering({ container = els.mainMenuLists, canReorder = () =
     const previous = capturePositions();
     if (before) before.before(placeholder);
     else if (destinationArchived) archiveItems.append(placeholder);
+    else if (destination !== container) destination.append(placeholder);
     else archive.before(placeholder);
+    if (container === els.mainMenuLists && isAllLists()) layoutAllListsColumns();
     gesture.lastBeforeId = beforeId;
     gesture.destinationArchived = destinationArchived;
     gesture.moved = true;
@@ -239,6 +243,7 @@ function enableListReordering({ container = els.mainMenuLists, canReorder = () =
       currentX: rect.left, currentY: rect.top, targetX: rect.left, targetY: rect.top
     };
     container.classList.add("dragging");
+    if (container === els.mainMenuLists && isAllLists()) layoutAllListsColumns();
     positionPreview(event.clientX, event.clientY);
     updateInsertion(event.clientY);
     gesture.followFrame = requestAnimationFrame(renderPreview);
@@ -330,6 +335,7 @@ function enableListReordering({ container = els.mainMenuLists, canReorder = () =
       finished.selectedItems.forEach(item => item.classList.remove("drag-source"));
       container.classList.remove("dragging");
       setArchiveGroupExpanded(finished.archive, finished.archiveWasExpanded);
+      if (container === els.mainMenuLists && isAllLists()) layoutAllListsColumns();
     }
   }
 

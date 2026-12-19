@@ -3133,9 +3133,22 @@ document.querySelector("#all-lists-back").addEventListener("click", () => {
   recordMobileNavigation();
 });
 const allListsColumns = document.querySelector("#all-lists-columns");
+function layoutAllListsColumns() {
+  const nav = els.mainMenuLists;
+  const width = nav.clientWidth;
+  if (!isAllLists() || !width) return;
+  const count = matchMedia("(min-width:760px)").matches
+    ? Number(allListsColumns.value) || Math.max(1, Math.floor((width + 12) / 272)) : 1;
+  for (const group of nav.querySelectorAll(".all-lists-active,.list-archive-items")) {
+    const rows = [...group.children].filter(row => !row.classList.contains("drag-source")).length;
+    group.style.setProperty("--column-count", count);
+    group.style.setProperty("--row-count", Math.max(1, Math.ceil(rows / count)));
+  }
+}
+new ResizeObserver(layoutAllListsColumns).observe(els.mainMenuLists);
 function applyAllListsColumns(count) {
   allListsColumns.value = String(count);
-  els.mainMenu.style.setProperty("--all-lists-columns", count ? String(count) : "auto-fit");
+  layoutAllListsColumns();
 }
 allListsColumns.addEventListener("change", async () => {
   const count = Number(allListsColumns.value);
