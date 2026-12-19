@@ -24,7 +24,25 @@ test("project visibility survives moving and saving steps and clears on detachme
   assert.equal(reordered.find(task => task.id === extra.id).showOutsideProject, true);
 });
 
-const { moveProjectOverviewBlock } = vm.runInContext("({ moveProjectOverviewBlock })", context);
+const { moveProjectOverviewBlock, groupOverviewProjects } = vm.runInContext("({ moveProjectOverviewBlock, groupOverviewProjects })", context);
+
+test("overview grouping sorts within sections and follows section order, including collapsed sections", () => {
+  const records = ["b", "a2", "a1", "root", "done"].map((id, position) =>
+    createProject({ id, title: id, position, status: id === "done" ? "completed" : "active" }));
+  const sections = [
+    { id: "one", collapsed: true, projectIds: ["a1", "a2", "missing", "done"] },
+    { id: "two", collapsed: false, projectIds: ["b"] }
+  ];
+  const active = records.filter(project => project.status === "active");
+  const order = (projects, layout) => Array.from(groupOverviewProjects(projects, layout).values())
+    .flatMap(group => Array.from(group, project => project.id));
+  assert.deepEqual(order(active, sections), ["root", "a2", "a1", "b"]);
+  assert.deepEqual(order(active, [...sections].reverse()), ["root", "b", "a2", "a1"]);
+  assert.deepEqual(order(active, []), ["b", "a2", "a1", "root"]);
+  const moved = moveProjectOverviewBlock(records, sections, new Set(["a1"]), "two", "b");
+  assert.deepEqual(order(moved.projects.filter(project => project.status === "active"), moved.sections),
+    ["root", "a2", "a1", "b"]);
+});
 
 test("overview drag moves a visible block in screen order and preserves collapsed sections", () => {
   const records = ["first", "second", "root", "target", "done"].map((id, position) =>

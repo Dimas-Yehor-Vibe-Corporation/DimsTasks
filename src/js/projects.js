@@ -117,6 +117,7 @@ const projectEls = {
   newSectionForm: document.querySelector("#project-section-new-form"),
   newSectionName: document.querySelector("#project-section-new-name"),
   newSectionBefore: document.querySelector("#project-section-new-before"),
+  newSectionError: document.querySelector("#project-section-new-error"),
   actionsTrigger: document.querySelector("#project-actions-trigger"),
   actionsMenu: document.querySelector("#project-actions-menu"),
   sectionsOpen: document.querySelector("#project-assign-section"),
@@ -201,9 +202,7 @@ const overviewSelectionMore = document.querySelector("#projects-selection-more")
 const overviewSelectionMenu = document.querySelector("#projects-selection-menu");
 
 function renderOverviewProjectSections(active) {
-  const membership = new Map(projectOverviewSections.flatMap(section => section.projectIds.map(id => [id, section.id])));
-  const groups = new Map([["", []], ...projectOverviewSections.map(section => [section.id, []])]);
-  for (const project of active) groups.get(membership.get(project.id) ?? "").push(project);
+  const groups = groupOverviewProjects(active, projectOverviewSections);
   const container = projectEls.activeList;
   for (const project of groups.get("") || []) renderProjectCard(project, container);
   for (const section of projectOverviewSections) {
@@ -294,6 +293,7 @@ function renderOverviewSectionDialog() {
   document.querySelector("#projects-sections-title").textContent = moving ? "Перемістити в секцію" : "Секції проєктів";
   document.querySelector("#projects-section-label").textContent = edited ? "Перейменування секції" : "Нова секція";
   overviewSectionSubmit.textContent = edited ? "Зберегти назву" : moving ? "Створити й перемістити" : "Створити секцію";
+  overviewSectionSubmit.classList.toggle("section-create-submit", !edited && !moving);
   overviewSectionRenameCancel.hidden = !edited;
   if (moving) overviewSectionOptions.after(overviewSectionForm);
   else overviewSectionOptions.before(overviewSectionForm);
@@ -392,7 +392,7 @@ function overviewSectionControl(id, selector) {
 }
 
 function renderProjects() {
-  const active = projects.filter(project => project.status !== "completed").sort(compareProjects);
+  const active = projects.filter(project => project.status !== "completed");
   const desktopCount = document.querySelector("#nav-projects .desktop-primary-count");
   desktopCount.textContent = String(active.length);
   desktopCount.setAttribute("aria-label", `Проєктів: ${active.length}`);
@@ -430,6 +430,7 @@ async function loadProjects() {
 function openProjects() {
   clearSearchDestination();
   diagnostics.start("navigation.projects");
+  closeMainMenu();
   closeUpcoming();
   activeProjectId = null;
   selectedProjectIds = new Set();
@@ -898,7 +899,7 @@ async function changeProjectSections(transform) {
       field.textContent = error.message || "Не вдалося змінити секцію";
       field.hidden = false;
     } else if (projectEls.newSectionDialog.open) {
-      const field = document.querySelector("#project-section-new-error");
+      const field = projectEls.newSectionError;
       field.textContent = error.message || "Не вдалося створити секцію";
       field.hidden = false;
     } else toast("Не вдалося змінити секції");
@@ -1607,6 +1608,10 @@ projectEls.createForm.addEventListener("submit", event => { event.preventDefault
   openProject(card.dataset.projectId);
 }));
 document.querySelector("#projects-manage-sections").addEventListener("click", () => openOverviewSectionDialog("manage"));
+document.querySelector("#projects-main-create-section").addEventListener("click", () => {
+  openOverviewSectionDialog("manage");
+  overviewSectionName.focus();
+});
 document.querySelector("#projects-move-to-section").addEventListener("click", () => openOverviewSectionDialog("move"));
 overviewSelectionMore.addEventListener("click", () => setOverviewSelectionMenu(overviewSelectionMenu.hidden));
 projectEls.overviewSelectionToolbar.addEventListener("keydown", event => {
@@ -1892,38 +1897,49 @@ projectEls.actionsMenu.addEventListener("keydown", event => {
   if (event.key === "Tab") closeProjectActions({ focus: true });
 });
 projectEls.sectionsOpen.addEventListener("click", openProjectSections);
-projectEls.mainCreateSection.addEventListener("click", () => {
-  const project = projects.find(item => item.id === activeProjectId);
-  if (!project || project.status !== "active") return;
+function openNewSection() {
+  const { kind, id, record } = sectionUiContext();
+  const listMode = kind === "list";
+  if (projectSectionBusy || !record || (listMode ? record.kind !== "regular" : record.status !== "active")) return;
+  sectionDialogScope = { kind, id };
   projectEls.newSectionForm.reset();
-  document.querySelector("#project-section-new-error").hidden = true;
-  const names = new Map((project.projectSections || []).map(section => [section.id, section.title]));
-  names.set(PROJECT_ROOT_SECTION_ID, "Звичайні кроки");
-  projectEls.newSectionBefore.replaceChildren(new Option("У кінці", ""),
-    ...orderedProjectSectionIds(project).map(id => new Option(`Перед «${names.get(id)}»`, id)));
+  projectEls.newSectionError.hidden = true;
+  projectEls.newSectionBefore.closest("label").hidden = listMode;
+  if (!listMode) {
+    const names = new Map((record.projectSections || []).map(section => [section.id, section.title]));
+    names.set(PROJECT_ROOT_SECTION_ID, "Звичайні кроки");
+    projectEls.newSectionBefore.replaceChildren(new Option("У кінці", ""),
+      ...orderedProjectSectionIds(record).map(id => new Option(`Перед «${names.get(id)}»`, id)));
+  }
   syncProjectDialogViewport();
   projectEls.newSectionDialog.showModal();
   projectEls.newSectionName.focus();
   scheduleMobileNavigationRecord();
-});
-function closeNewProjectSection() {
+}
+projectEls.mainCreateSection.addEventListener("click", openNewSection);
+els.listMainCreateSection.addEventListener("click", openNewSection);
+function closeNewSection() {
+  if (projectSectionBusy) return;
   projectEls.newSectionDialog.close();
-  projectEls.mainCreateSection.focus();
+  const trigger = sectionDialogScope.kind === "list" ? els.listMainCreateSection : projectEls.mainCreateSection;
+  trigger.focus();
   scheduleMobileNavigationRecord();
 }
-document.querySelector("#project-section-new-cancel").addEventListener("click", closeNewProjectSection);
-projectEls.newSectionDialog.addEventListener("cancel", event => { event.preventDefault(); closeNewProjectSection(); });
+document.querySelector("#project-section-new-cancel").addEventListener("click", closeNewSection);
 projectEls.newSectionForm.addEventListener("submit", async event => {
   event.preventDefault();
   const title = projectEls.newSectionName.value;
   const beforeId = projectEls.newSectionBefore.value || null;
-  const saved = await changeProjectSections(project => {
-    const id = crypto.randomUUID();
-    const section = { id, title: "", collapsed: false };
-    const updated = renameProjectSection({ ...project, projectSections: [...(project.projectSections || []), section] }, id, title);
-    return { project: beforeId ? reorderProjectSections(updated, new Set([id]), beforeId) : updated };
-  });
-  if (saved) closeNewProjectSection();
+  projectEls.newSectionError.hidden = true;
+  const saved = sectionDialogScope.kind === "list"
+    ? await changeListSections(list => ({ sections: [newListSection(list.id, sections, title)] }), sectionDialogScope.id)
+    : await changeProjectSections(project => {
+      const id = crypto.randomUUID();
+      const section = { id, title: "", collapsed: false };
+      const updated = renameProjectSection({ ...project, projectSections: [...(project.projectSections || []), section] }, id, title);
+      return { project: beforeId ? reorderProjectSections(updated, new Set([id]), beforeId) : updated };
+    });
+  if (saved) closeNewSection();
 });
 document.querySelector("#project-sections-close").addEventListener("click", closeProjectSections);
 projectEls.descriptionOpen.addEventListener("click", openProjectDescription);
@@ -1936,7 +1952,7 @@ function requestCloseProjectDescription() {
 }
 document.querySelector("#project-description-cancel").addEventListener("click", requestCloseProjectDescription);
 document.querySelector("#project-description-done").addEventListener("click", () => closeProjectDescription(true));
-for (const [dialog, close] of [[projectEls.sectionsDialog, closeProjectSections], [projectEls.descriptionDialog, requestCloseProjectDescription], [projectEls.newSectionDialog, closeNewProjectSection]]) {
+for (const [dialog, close] of [[projectEls.sectionsDialog, closeProjectSections], [projectEls.descriptionDialog, requestCloseProjectDescription], [projectEls.newSectionDialog, closeNewSection]]) {
   dialog.addEventListener("cancel", event => { event.preventDefault(); close(); });
   dialog.addEventListener("click", event => {
     const rect = dialog.getBoundingClientRect();

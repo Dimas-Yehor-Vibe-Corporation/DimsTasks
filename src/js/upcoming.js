@@ -90,7 +90,9 @@ function renderUpcomingWeek(previousDate = null) {
   const oldScroll = upcoming.week.scrollTop;
   const dueDates = new Set(upcomingTasks().map(task => task.dueDate));
   const today = localDateValue();
-  upcoming.month.textContent = upcomingMonthFormatter.format(dateFromValue(upcomingDate));
+  const monthParts = upcomingMonthFormatter.formatToParts(dateFromValue(upcomingDate));
+  upcoming.month.textContent = monthParts.filter(part => part.type === "month" || part.type === "year")
+    .map(part => part.value).join(" ");
   upcoming.week.replaceChildren(...Array.from({ length: upcomingExpanded ? UPCOMING_EXPANDED_DAYS : 7 }, (_, index) => {
     const date = new Date(first);
     date.setDate(date.getDate() + index);

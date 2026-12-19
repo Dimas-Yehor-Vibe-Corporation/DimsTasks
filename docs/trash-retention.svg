@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 376 408" width="376" height="408" role="img">
+<title>Строк зберігання</title>
+<g font-family="system-ui, Segoe UI, sans-serif">
+<rect x="0" y="0" width="376" height="408" rx="20" fill="#f6f5f3"/>
+<text x="21" y="56" font-size="32" fill="#3d5268" font-weight="400">‹</text>
+<text x="59" y="54" font-size="23" fill="#171717" font-weight="700">Строк зберігання</text>
+<text x="344" y="52" font-size="23" fill="#3d5268" font-weight="400">
+</text>
+<rect x="0" y="76" width="376" height="1" rx="0" fill="#e5e5e7"/>
+<rect x="15" y="96" width="346" height="193" rx="16" fill="#fff"/>
+<text x="31" y="127" font-size="16" fill="#171717" font-weight="400">2 дні</text>
+<text x="322" y="127" font-size="19" fill="#3d5268" font-weight="400">○</text>
+<rect x="30" y="144" width="316" height="1" rx="0" fill="#e5e5e7"/>
+<text x="31" y="175" font-size="16" fill="#171717" font-weight="650">7 днів</text>
+<text x="322" y="175" font-size="19" fill="#3d5268" font-weight="400">◉</text>
+<rect x="30" y="192" width="316" height="1" rx="0" fill="#e5e5e7"/>
+<text x="31" y="223" font-size="16" fill="#171717" font-weight="400">14 днів</text>
+<text x="322" y="223" font-size="19" fill="#3d5268" font-weight="400">○</text>
+<rect x="30" y="240" width="316" height="1" rx="0" fill="#e5e5e7"/>
+<text x="31" y="271" font-size="16" fill="#171717" font-weight="400">30 днів</text>
+<text x="322" y="271" font-size="19" fill="#3d5268" font-weight="400">○</text>
+<text x="21" y="322" font-size="14" fill="#6f6f72" font-weight="400">Зміна застосовується до всього кошика.</text>
+<rect x="15" y="345" width="346" height="44" rx="12" fill="#3d5268"/>
+<text x="188" y="373" text-anchor="middle" font-size="14" font-weight="650" fill="#fff">Зберегти</text>
+</g>
+</svg>
