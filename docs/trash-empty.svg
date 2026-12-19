@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 376 278" width="376" height="278" role="img">
+<title>Порожній кошик</title>
+<g font-family="system-ui, Segoe UI, sans-serif">
+<rect x="0" y="0" width="376" height="278" rx="20" fill="#f6f5f3"/>
+<text x="21" y="56" font-size="32" fill="#3d5268" font-weight="400">‹</text>
+<text x="59" y="54" font-size="23" fill="#171717" font-weight="700">Кошик</text>
+<text x="344" y="52" font-size="23" fill="#3d5268" font-weight="400">
+</text>
+<rect x="0" y="76" width="376" height="1" rx="0" fill="#e5e5e7"/>
+<rect x="15" y="94" width="346" height="52" rx="16" fill="#fff"/>
+<text x="30" y="126" font-size="15" fill="#171717" font-weight="650">Строк зберігання</text>
+<text x="263" y="126" font-size="15" fill="#3d5268" font-weight="400">7 днів  ›</text>
+<text x="22" y="197" font-size="20" fill="#171717" font-weight="700">Кошик порожній</text>
+<text x="22" y="226" font-size="15" fill="#6f6f72" font-weight="400">Тут з’являться видалені завдання</text>
+<text x="22" y="248" font-size="15" fill="#6f6f72" font-weight="400">та проєкти.</text>
+</g>
+</svg>

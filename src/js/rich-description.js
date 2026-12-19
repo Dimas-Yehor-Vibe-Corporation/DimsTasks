@@ -279,8 +279,34 @@ function installChecklistDrag(editor) {
       const item = finished.item;
       if (!cancel && finished.swipeX <= -72) {
         const list = finished.list;
-        const siblings = [...list.children].filter(sibling => sibling !== item);
-        const positions = new Map(siblings.map(sibling => [sibling, sibling.getBoundingClientRect().top]));
+        const positions = new Map();
+        if (!motionReduced.matches) {
+          const rect = item.getBoundingClientRect();
+          const bounds = editor.getBoundingClientRect();
+          const preview = list.cloneNode(false);
+          preview.classList.add("checklist-delete-preview");
+          preview.inert = true;
+          preview.setAttribute("aria-hidden", "true");
+          Object.assign(preview.style, {
+            top: `${rect.top}px`,
+            left: `${rect.left}px`,
+            width: `${rect.width}px`,
+            clipPath: `inset(${Math.max(0, bounds.top - rect.top)}px 0 ${Math.max(0, rect.bottom - bounds.bottom)}px)`
+          });
+          preview.append(item.cloneNode(true));
+          document.body.append(preview);
+          const animation = preview.animate(
+            [{ opacity: 1, transform: "translateX(0)" }, { opacity: 0, transform: "translateX(-24px)" }],
+            motionOptions("navigation", "ease-reorder")
+          );
+          animation.finished.then(() => preview.remove(), () => preview.remove());
+          for (let sibling = item.nextElementSibling; sibling; sibling = sibling.nextElementSibling) {
+            positions.set(sibling, sibling.getBoundingClientRect().top);
+          }
+          for (let block = list.nextElementSibling; block; block = block.nextElementSibling) {
+            positions.set(block, block.getBoundingClientRect().top);
+          }
+        }
         const nextContent = (item.nextElementSibling || item.previousElementSibling)?.querySelector(".checklist-item-text");
         item.remove();
         if (!list.children.length) list.remove();
@@ -290,9 +316,9 @@ function installChecklistDrag(editor) {
           const selection = window.getSelection();
           selection.removeAllRanges(); selection.addRange(range);
         }
-        if (!motionReduced.matches) for (const sibling of siblings) {
-          const delta = positions.get(sibling) - sibling.getBoundingClientRect().top;
-          if (Math.abs(delta) > 1) sibling.animate([{ transform: `translateY(${delta}px)` }, { transform: "translateY(0)" }], motionOptions("selection", "ease-reorder"));
+        for (const [row, top] of positions) {
+          const delta = top - row.getBoundingClientRect().top;
+          if (Math.abs(delta) > 1) row.animate([{ transform: `translateY(${delta}px)` }, { transform: "translateY(0)" }], motionOptions("navigation", "ease-reorder"));
         }
         editor.dispatchEvent(new Event("input", { bubbles: true }));
       } else {
@@ -537,8 +563,17 @@ function installRichDescription(editor, titleInput) {
   editor.addEventListener("change", event => {
     if (event.target.matches('.rich-checklist input[type="checkbox"]')) editor.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  editor.addEventListener("keydown", event => {
-    if (!editor.isContentEditable || !["Enter", "Backspace"].includes(event.key) || event.key === "Enter" && event.shiftKey) return;
+  function focusNewChecklistItem(content) {
+    const range = document.createRange();
+    range.selectNodeContents(content);
+    range.collapse(true);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    content.parentElement.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+  function editChecklistItem(event) {
+    if (!editor.isContentEditable) return;
     const selection = window.getSelection();
     const anchor = selection?.anchorNode;
     const anchorElement = anchor?.nodeType === Node.ELEMENT_NODE ? anchor : anchor?.parentElement;
@@ -594,10 +629,17 @@ function installRichDescription(editor, titleInput) {
       const content = document.createElement("span"); content.className = "checklist-item-text"; content.append(document.createElement("br"));
       next.append(box, content); item.after(next);
       decorateChecklist();
-      selection.removeAllRanges(); const range = document.createRange();
-      range.selectNodeContents(content); range.collapse(true); selection.addRange(range);
+      focusNewChecklistItem(content);
     }
     editor.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  editor.addEventListener("keydown", event => {
+    if (event.key === "Backspace" || event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+      editChecklistItem(event);
+    }
+  });
+  editor.addEventListener("beforeinput", event => {
+    if (event.inputType === "insertParagraph" && event.cancelable) editChecklistItem(event);
   });
   editor.addEventListener("input", event => {
     const selection = window.getSelection();
@@ -659,12 +701,14 @@ function installRichDescription(editor, titleInput) {
         const content = document.createElement("span"); content.className = "checklist-item-text"; content.append(document.createElement("br"));
         item.append(box, content); list.append(item);
         const selection = window.getSelection();
-        const current = selection?.anchorNode?.parentElement?.closest("p,li");
-        if (current && editor.contains(current)) current.after(list);
-        else editor.append(list);
+        const anchor = selection?.anchorNode;
+        const anchorElement = anchor?.nodeType === Node.ELEMENT_NODE ? anchor : anchor?.parentElement;
+        const current = anchorElement?.closest("p,li");
+        if (!current || !editor.contains(current)) editor.append(list);
+        else if (current.matches(".rich-checklist > li")) current.after(item);
+        else (current.closest("ul,ol") || current).after(list);
         decorateChecklist();
-        const range = document.createRange(); range.selectNodeContents(content); range.collapse(true);
-        selection.removeAllRanges(); selection.addRange(range);
+        focusNewChecklistItem(content);
       } else document.execCommand(button.dataset.richCommand);
       editor.dispatchEvent(new Event("input", { bubbles: true }));
       updateFormatButtons();

@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="690" viewBox="0 0 760 690" role="img" aria-labelledby="title">
+<title id="title">Десять SVG-іконок для дії «Стерти опис» у DimsTasks</title>
+<rect width="760" height="690" rx="20" fill="#19191b"/>
+<g font-family="system-ui, sans-serif">
+<text x="28" y="48" fill="#fafafa" font-size="26" font-weight="700">Стерти опис · 10 варіантів</text>
+<rect x="28" y="68" width="704" height="50" rx="12" fill="#262628" stroke="#3c3c40"/>
+<svg x="44" y="82" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ff6666" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>
+<text x="80" y="100" fill="#ff6666" font-size="16" font-weight="650">Видалити завдання</text>
+<g transform="translate(28 138)">
+<rect width="343" height="92" rx="12" fill="#262628" stroke="#3c3c40"/>
+<text x="16" y="26" fill="#c0c0c5" font-size="14">01 · Гумка</text>
+<symbol id="option-1" viewBox="0 0 24 24"><path d="m4 14 9-10a2 2 0 0 1 3 0l5 5a2 2 0 0 1 0 3l-8 8H9l-5-4a1.5 1.5 0 0 1 0-2Z"/><path d="m9 9 8 8M12 20h9"/></symbol>
+<g fill="none" stroke="#ff6666" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+<use href="#option-1" x="16" y="43" width="22" height="22"/>
+<use href="#option-1" x="280" y="37" width="44" height="44"/>
+</g>
+<text x="52" y="60" fill="#ff6666" font-size="16" font-weight="650">Стерти опис</text>
+</g>
+<g transform="translate(389 138)">
+<rect width="343" height="92" rx="12" fill="#262628" stroke="#3c3c40"/>
+<text x="16" y="26" fill="#c0c0c5" font-size="14">02 · Текст і гумка</text>
+<symbol id="option-2" viewBox="0 0 24 24"><path d="M3 5h17M3 9h13M3 13h8M3 17h5m4-1 5-5a1 1 0 0 1 1.5 0l3 3a1 1 0 0 1 0 1.5l-5 5h-3l-2-2a1 1 0 0 1 0-1.5ZM15 13l5 5"/></symbol>
+<g fill="none" stroke="#ff6666" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+<use href="#option-2" x="16" y="43" width="22" height="22"/>
+<use href="#option-2" x="280" y="37" width="44" height="44"/>
+</g>
+<text x="52" y="60" fill="#ff6666" font-size="16" font-weight="650">Стерти опис</text>
+</g>
+<g transform="translate(28 244)">
+<rect width="343" height="92" rx="12" fill="#262628" stroke="#3c3c40"/>
+<text x="16" y="26" fill="#c0c0c5" font-size="14">03 · Аркуш із ×</text>
+<symbol id="option-3" viewBox="0 0 24 24"><path d="M14 3H5v18h14V8Zm0 0v5h5M9 12l6 6m0-6-6 6"/></symbol>
+<g fill="none" stroke="#ff6666" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+<use href="#option-3" x="16" y="43" width="22" height="22"/>
+<use href="#option-3" x="280" y="37" width="44" height="44"/>
+</g>
+<text x="52" y="60" fill="#ff6666" font-size="16" font-weight="650">Стерти опис</text>
+</g>
+<g transform="translate(389 244)">
+<rect width="343" height="92" rx="12" fill="#262628" stroke="#3c3c40"/>
+<text x="16" y="26" fill="#c0c0c5" font-size="14">04 · Рядки з ×</text>
+<symbol id="option-4" viewBox="0 0 24 24"><path d="M3 5h17M3 10h10M3 15h8M3 20h8m4-8 6 6m0-6-6 6"/></symbol>
+<g fill="none" stroke="#ff6666" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+<use href="#option-4" x="16" y="43" width="22" height="22"/>
+<use href="#option-4" x="280" y="37" width="44" height="44"/>
+</g>
+<text x="52" y="60" fill="#ff6666" font-size="16" font-weight="650">Стерти опис</text>
+</g>
+<g transform="translate(28 350)">
+<rect width="343" height="92" rx="12" fill="#262628" stroke="#3c3c40"/>
+<text x="16" y="26" fill="#c0c0c5" font-size="14">05 · Аркуш із мінусом</text>
+<symbol id="option-5" viewBox="0 0 24 24"><path d="M14 3H5v18h14V8Zm0 0v5h5M8 14h8"/></symbol>
+<g fill="none" stroke="#ff6666" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+<use href="#option-5" x="16" y="43" width="22" height="22"/>
+<use href="#option-5" x="280" y="37" width="44" height="44"/>
+</g>
+<text x="52" y="60" fill="#ff6666" font-size="16" font-weight="650">Стерти опис</text>
+</g>
+<g transform="translate(389 350)">
+<rect width="343" height="92" rx="12" fill="#262628" stroke="#3c3c40"/>
+<text x="16" y="26" fill="#c0c0c5" font-size="14">06 · Закреслений текст</text>
+<symbol id="option-6" viewBox="0 0 24 24"><path d="M4 5h16M4 10h11M4 15h16M4 20h16M3 21 21 3"/></symbol>
+<g fill="none" stroke="#ff6666" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+<use href="#option-6" x="16" y="43" width="22" height="22"/>
+<use href="#option-6" x="280" y="37" width="44" height="44"/>
+</g>
+<text x="52" y="60" fill="#ff6666" font-size="16" font-weight="650">Стерти опис</text>
+</g>
+<g transform="translate(28 456)">
+<rect width="343" height="92" rx="12" fill="#262628" stroke="#3c3c40"/>
+<text x="16" y="26" fill="#c0c0c5" font-size="14">07 · Текст із мінусом</text>
+<symbol id="option-7" viewBox="0 0 24 24"><path d="M3 5h18M3 10h10M3 15h8M3 20h8m4-3h7"/></symbol>
+<g fill="none" stroke="#ff6666" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+<use href="#option-7" x="16" y="43" width="22" height="22"/>
+<use href="#option-7" x="280" y="37" width="44" height="44"/>
+</g>
+<text x="52" y="60" fill="#ff6666" font-size="16" font-weight="650">Стерти опис</text>
+</g>
+<g transform="translate(389 456)">
+<rect width="343" height="92" rx="12" fill="#262628" stroke="#3c3c40"/>
+<text x="16" y="26" fill="#c0c0c5" font-size="14">08 · Зворотне стирання</text>
+<symbol id="option-8" viewBox="0 0 24 24"><path d="M9 5h12v14H9l-7-7Zm3 4 6 6m0-6-6 6"/></symbol>
+<g fill="none" stroke="#ff6666" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+<use href="#option-8" x="16" y="43" width="22" height="22"/>
+<use href="#option-8" x="280" y="37" width="44" height="44"/>
+</g>
+<text x="52" y="60" fill="#ff6666" font-size="16" font-weight="650">Стерти опис</text>
+</g>
+<g transform="translate(28 562)">
+<rect width="343" height="92" rx="12" fill="#262628" stroke="#3c3c40"/>
+<text x="16" y="26" fill="#c0c0c5" font-size="14">09 · Поле опису з ×</text>
+<symbol id="option-9" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h5m-5 5h3m4-3 4 5m0-5-4 5"/></symbol>
+<g fill="none" stroke="#ff6666" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+<use href="#option-9" x="16" y="43" width="22" height="22"/>
+<use href="#option-9" x="280" y="37" width="44" height="44"/>
+</g>
+<text x="52" y="60" fill="#ff6666" font-size="16" font-weight="650">Стерти опис</text>
+</g>
+<g transform="translate(389 562)">
+<rect width="343" height="92" rx="12" fill="#262628" stroke="#3c3c40"/>
+<text x="16" y="26" fill="#c0c0c5" font-size="14">10 · Літера з ×</text>
+<symbol id="option-10" viewBox="0 0 24 24"><path d="M3 5h13M9.5 5v14M6 19h7m3-7 5 6m0-6-5 6"/></symbol>
+<g fill="none" stroke="#ff6666" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+<use href="#option-10" x="16" y="43" width="22" height="22"/>
+<use href="#option-10" x="280" y="37" width="44" height="44"/>
+</g>
+<text x="52" y="60" fill="#ff6666" font-size="16" font-weight="650">Стерти опис</text>
+</g>
+</g>
+</svg>

@@ -130,6 +130,14 @@ function compareProjects(a, b) {
     || String(a.createdAt || "").localeCompare(String(b.createdAt || ""))
     || String(a.id).localeCompare(String(b.id));
 }
+function groupOverviewProjects(records, sections) {
+  const membership = new Map(sections.flatMap(section => section.projectIds.map(id => [id, section.id])));
+  const groups = new Map([["", []], ...sections.map(section => [section.id, []])]);
+  for (const project of [...records].sort(compareProjects)) {
+    groups.get(membership.get(project.id) ?? "").push(project);
+  }
+  return groups;
+}
 function nextProjectPosition(records) {
   const positions = records
     .filter(project => project.status !== "completed" && Number.isFinite(project.position))
@@ -190,6 +198,19 @@ function projectCountdown(dueDate, today, dueTime, now = new Date()) {
 const TODAY_TASK_CREATION_MODES = ["sun", "date", "both"];
 function todayTaskDates(date, mode) {
   return { dueDate: mode === "sun" ? null : date, addedToTodayDate: mode === "date" ? null : date };
+}
+function toggleTodayTaskDates(selected, date, updatedAt) {
+  const toDueDate = selected.every(task => task.addedToTodayDate === date && task.dueDate !== date);
+  return selected.map(task => {
+    const dueDate = toDueDate ? date : task.dueDate === date ? null : task.dueDate;
+    return {
+      ...task,
+      dueDate: dueDate || null,
+      dueTime: dueDate && dueDate === task.dueDate ? task.dueTime || null : null,
+      addedToTodayDate: toDueDate ? null : date,
+      updatedAt
+    };
+  });
 }
 function createTask(values = {}) {
   return { ...baseRecord(values), ...values, listId: values.listId || INBOX_LIST_ID, sectionId: values.sectionId || null, projectId: values.projectId || null, showOutsideProject: Boolean(values.projectId) && values.showOutsideProject === true, projectSectionId: values.projectId ? values.projectSectionId || null : null, title: String(values.title || "").trim(), description: values.description || "", isFavorite: values.isFavorite === true, status: values.status || "active", completedAt: values.completedAt || null, dueDate: values.dueDate || null, dueTime: values.dueDate && values.dueTime ? values.dueTime : null, addedToTodayDate: values.addedToTodayDate || null, position: Number.isFinite(values.position) ? values.position : 0, todayPosition: Number.isSafeInteger(values.todayPosition) && values.todayPosition >= 0 ? values.todayPosition : null, projectPosition: Number.isFinite(values.projectPosition) ? values.projectPosition : null, returnedToInboxAt: values.returnedToInboxAt || null, savedSteps: values.savedSteps ?? [], savedProjectLayout: values.savedProjectLayout ?? null };
@@ -346,6 +367,17 @@ function projectToTaskChanges(project, records, choice, updatedAt) {
   return { task, updates: updates.filter(task => !records.includes(task)), deletedIds };
 }
 function isTaskCompleted(task) { return task.status === "completed" || task.done === true; }
+
+function earliestGroupTime(taskIds, tasksById) {
+  let earliest = null;
+  for (const id of taskIds) {
+    const task = tasksById.get(id);
+    if (task?.dueTime && !isTaskCompleted(task) && (!earliest || task.dueTime < earliest)) {
+      earliest = task.dueTime;
+    }
+  }
+  return earliest;
+}
 function completedTasksInRange(records, start, end) {
   return records.filter(task => task.status === "completed" && task.completedAt
     && !Number.isNaN(Date.parse(task.completedAt))
@@ -1049,13 +1081,17 @@ function orderedListSectionTasks(taskRecords, sectionRecords, listId) {
   return taskRecords.filter(task => task.listId === listId).sort((a, b) => Number(isTaskCompleted(a)) - Number(isTaskCompleted(b))
     || (order.get(a.sectionId) || 0) - (order.get(b.sectionId) || 0) || compareTasks(a, b));
 }
+function newListSection(listId, sectionRecords, title, updatedAt = nowIso()) {
+  const position = Math.max(-1, ...listSectionOrder(sectionRecords, listId).map(section => section.position)) + 1;
+  return createSection({ listId, title: validListSectionTitle(sectionRecords, listId, title), position, createdAt: updatedAt, updatedAt });
+}
 function assignListTasksToSection(list, sectionRecords, taskRecords, selectedIds, sectionId = null, title = "", updatedAt = nowIso()) {
   if (list?.kind !== "regular") throw new Error("Секції доступні лише у звичайному списку");
   const selected = orderedListSectionTasks(taskRecords, sectionRecords, list.id).filter(task => selectedIds.has(task.id));
   if (!selected.length || selected.length !== selectedIds.size) throw new Error("Виберіть завдання лише цього списку");
   let section;
   if (sectionId == null) {
-    section = createSection({ listId: list.id, title: validListSectionTitle(sectionRecords, list.id, title), position: Math.max(-1, ...listSectionOrder(sectionRecords, list.id).map(section => section.position)) + 1, createdAt: updatedAt, updatedAt });
+    section = newListSection(list.id, sectionRecords, title, updatedAt);
     sectionId = section.id;
   } else {
     const current = sectionRecords.find(section => section.id === sectionId && section.listId === list.id);

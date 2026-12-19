@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 376 272" width="376" height="272" role="img">
+<title>Кошик у налаштуваннях</title>
+<g font-family="system-ui, Segoe UI, sans-serif">
+<rect x="0" y="0" width="376" height="272" rx="20" fill="#f6f5f3"/>
+<text x="21" y="56" font-size="32" fill="#3d5268" font-weight="400">‹</text>
+<text x="59" y="54" font-size="23" fill="#171717" font-weight="700">Налаштування</text>
+<text x="344" y="52" font-size="23" fill="#3d5268" font-weight="400">
+</text>
+<rect x="0" y="76" width="376" height="1" rx="0" fill="#e5e5e7"/>
+<rect x="15" y="103" width="346" height="143" rx="16" fill="#fff"/>
+<text x="31" y="135" font-size="16" fill="#171717" font-weight="650">Завершені завдання</text>
+<text x="31" y="157" font-size="13" fill="#6f6f72" font-weight="400">Історія виконання за тижнями</text>
+<text x="337" y="142" font-size="24" fill="#3d5268" font-weight="400">›</text>
+<rect x="30" y="173" width="316" height="1" rx="0" fill="#e5e5e7"/>
+<text x="31" y="205" font-size="16" fill="#171717" font-weight="650">Кошик</text>
+<text x="31" y="227" font-size="13" fill="#6f6f72" font-weight="400">Видалені завдання й проєкти</text>
+<text x="337" y="212" font-size="24" fill="#3d5268" font-weight="400">›</text>
+</g>
+</svg>

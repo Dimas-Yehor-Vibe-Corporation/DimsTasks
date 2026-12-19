@@ -37,7 +37,7 @@ const { openTestApp } = require("./e2e-helper");
     await toggle.click();
     assert.equal(await page.evaluate(() => selectedListIds.size), 0);
     await toggle.click();
-    await page.click("#main-menu-close");
+    await page.click('#main-menu-open[aria-expanded="true"]');
     await menu.waitFor({ state: "hidden" });
     await page.click("#main-menu-open");
     assert.equal(await toggle.getAttribute("aria-expanded"), "true");

@@ -43,7 +43,7 @@ const { openTestApp } = require("./e2e-helper");
         createList({ id: "a", title: "Альфа", position: 1 }),
         createList({ id: "b", title: "Бета", position: 2 })
       ]);
-      await refresh();
+      await loadLists();
     });
     await page.click("#main-menu-open");
     assert.equal(await header.isVisible(), false);

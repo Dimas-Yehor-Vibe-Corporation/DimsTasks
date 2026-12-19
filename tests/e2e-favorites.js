@@ -10,7 +10,7 @@ const { openTestApp } = require("./e2e-helper");
     await page.getByText("Торкніться зірочки", { exact: false }).waitFor();
     await page.keyboard.press("Escape");
     await page.locator("#favorites").waitFor({ state: "hidden" });
-    await page.locator("#main-menu-close").click();
+    await page.locator('#main-menu-open[aria-expanded="true"]').click();
     const ids = await page.evaluate(async () => {
       const task = createTask({ title: "Замовити квитки" });
       const project = createProject({ title: "Поїздка до Львова" });

@@ -48,7 +48,7 @@ const palette = [
   const marker = async id => {
     await page.click("#main-menu-open");
     const color = await menuItem(id).locator(".list-color-dot").evaluate(dot => getComputedStyle(dot).backgroundColor);
-    await page.click("#main-menu-close");
+    await page.click('#main-menu-open[aria-expanded="true"]');
     return color;
   };
   try {

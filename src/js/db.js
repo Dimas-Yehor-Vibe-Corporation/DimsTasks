@@ -914,6 +914,11 @@ const settingsDb = {
     return settings?.searchActiveListsFirst !== false;
   },
   setSearchActiveListsFirst: enabled => updateWorkflowSettings({ searchActiveListsFirst: enabled }),
+  showEarliestGroupTime: async () => {
+    const settings = await appDb.get("settings", WORKFLOW_SETTINGS_ID);
+    return settings?.showEarliestGroupTime !== false;
+  },
+  setShowEarliestGroupTime: enabled => updateWorkflowSettings({ showEarliestGroupTime: enabled }),
   taskDescriptionExpanded: async () => {
     const settings = await appDb.get("settings", WORKFLOW_SETTINGS_ID);
     return settings?.taskDescriptionExpanded !== false;
@@ -943,9 +948,20 @@ const settingsDb = {
     const settings = await appDb.get("settings", WORKFLOW_SETTINGS_ID);
     return {
       mainMenu: settings?.mainMenuArchiveExpanded === true,
+      allLists: settings?.allListsArchiveExpanded === true,
       listPicker: settings?.listPickerArchiveExpanded === true
     };
   },
+  allListsColumns: async () => {
+    const settings = await appDb.get("settings", WORKFLOW_SETTINGS_ID);
+    return [1, 2, 3, 4, 5].includes(settings?.allListsColumns) ? settings.allListsColumns : 0;
+  },
+  setAllListsColumns: count => updateWorkflowSettings({ allListsColumns: count }),
+  allListsView: async () => {
+    const settings = await appDb.get("settings", WORKFLOW_SETTINGS_ID);
+    return settings?.allListsView === "active-left" ? "active-left" : "stacked";
+  },
+  setAllListsView: view => updateWorkflowSettings({ allListsView: view }),
   setListArchiveExpansion: (field, expanded) => updateWorkflowSettings({ [field]: expanded }),
   setReturnOverdueToInbox: enabled => updateWorkflowSettings({ returnOverdueToInbox: enabled === true }),
   startScreen: async () => {

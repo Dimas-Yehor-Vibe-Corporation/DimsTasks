@@ -152,7 +152,7 @@ async function touchEnd(session) {
     await page.click("#main-menu-delete-selected");
     await page.click("#list-selection-delete-confirm");
     await page.waitForFunction(() => document.querySelectorAll('.main-menu-item[data-list-kind="regular"]').length === 0);
-    await page.click("#main-menu-close");
+    await page.click('#main-menu-open[aria-expanded="true"]');
     await page.waitForSelector("#main-menu", { state: "hidden" });
     await page.waitForFunction(() => document.querySelector("#current-list-heading").textContent === "Нові");
     assert.equal(await page.locator("#task-list").textContent().then(text => text.includes("Задача зі списку")), true, "deleted list tasks must move to Inbox");

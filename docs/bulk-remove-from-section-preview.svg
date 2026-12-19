@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="435" viewBox="0 0 760 435" role="img" aria-labelledby="title desc">
+  <title id="title">Масове прибирання завдань із секцій</title>
+  <desc id="desc">У списку Покупки виділено два завдання. Ліворуч показано пункт Без секції у виборі секції, праворуч — пункт Прибрати із секції в меню з трьома крапками.</desc>
+  <style>
+    text { font: 16px system-ui, 'Segoe UI', sans-serif; fill: #f1f3f7; }
+    .heading { font-weight: 700; }
+    .secondary { fill: #bfc5d2; font-size: 14px; }
+    .action { fill: #c9dffe; font-weight: 650; }
+    .line { fill: none; stroke: #c9dffe; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+  <defs>
+    <g id="selection">
+      <rect width="340" height="349" rx="18" fill="#202126"/>
+      <text x="18" y="30" class="secondary">Покупки</text>
+      <path class="line" d="m25 55-7 7 7 7m-7-7h14"/>
+      <text x="44" y="68" class="heading">Вибрано 2</text>
+      <g fill="#c9dffe"><circle cx="157" cy="62" r="2"/><circle cx="164" cy="62" r="2"/><circle cx="171" cy="62" r="2"/></g>
+      <path class="line" d="M281 58h18v13h-18zM284 54h7l3 4"/>
+    </g>
+  </defs>
+  <rect width="760" height="435" rx="20" fill="#15161a"/>
+
+  <text x="24" y="35" class="heading">Через кнопку секції</text>
+  <g transform="translate(24 54)">
+    <use href="#selection"/>
+    <rect x="270" y="43" width="40" height="37" rx="9" fill="none" stroke="#9bbceb"/>
+    <rect x="12" y="94" width="316" height="238" rx="14" fill="#2a2c33" stroke="#454a57"/>
+    <text x="27" y="123" class="heading">Додати до секції</text>
+    <text x="311" y="123" text-anchor="end" class="secondary">Скасувати</text>
+    <rect x="23" y="138" width="294" height="40" rx="8" fill="#354359" stroke="#7392bc"/>
+    <text x="36" y="164" class="action">Без секції</text>
+    <text x="36" y="206">Продукти</text>
+    <text x="36" y="246">Для дому</text>
+    <path d="M24 263h292" stroke="#454a57"/>
+    <text x="36" y="297" class="secondary">Нова секція</text>
+  </g>
+
+  <text x="396" y="35" class="heading">Через меню з трьома крапками</text>
+  <g transform="translate(396 54)">
+    <use href="#selection"/>
+    <rect x="145" y="43" width="38" height="37" rx="9" fill="none" stroke="#9bbceb"/>
+    <rect x="52" y="86" width="264" height="184" rx="14" fill="#2a2c33" stroke="#454a57"/>
+    <text x="70" y="119">Виділити все</text>
+    <text x="70" y="159">Копіювати як текст</text>
+    <text x="70" y="199">Додати до улюбленого</text>
+    <rect x="62" y="215" width="244" height="42" rx="8" fill="#354359" stroke="#7392bc"/>
+    <text x="74" y="242" class="action">Прибрати із секції</text>
+  </g>
+</svg>

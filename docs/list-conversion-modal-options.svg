@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1272" height="660" viewBox="0 0 1272 660" role="img" aria-label="Три варіанти вибору списку для конвертації">
+<style>text{font-family:system-ui,sans-serif;fill:#22201e}.muted{fill:#55534f}.strong{font-weight:700}.light{fill:white}</style>
+<rect width="1272" height="660" fill="#f4f2ef"/>
+<text x="20" y="39" font-size="19" class="strong">А. Вибір одним тапом</text>
+<rect x="20" y="74" width="392" height="512" rx="16" fill="#c5c3bf" stroke="none"/>
+<text x="40" y="108" font-size="16" class="strong muted">Головне меню</text>
+<text x="40" y="143" font-size="14" class="muted">Зелененький список</text>
+<text x="40" y="181" font-size="14" class="muted">Червоний список</text>
+<text x="40" y="219" font-size="14" class="muted">Жовтий список</text>
+<text x="40" y="257" font-size="14" class="muted">Синій список</text>
+<rect x="20" y="74" width="392" height="512" rx="16" fill="#242321" stroke="none" opacity=".26"/>
+<rect x="20" y="237" width="392" height="349" rx="19" fill="#faf9f7" stroke="none"/>
+<text x="48" y="270" font-size="17" class="strong">Перетворити на секцію</text>
+<text x="306" y="270" font-size="13" class="strong muted">Скасувати</text>
+<rect x="48" y="292" width="336" height="44" rx="10" fill="#fff" stroke="#b8b9b8"/>
+<text x="61" y="319" font-size="14" class="muted">Пошук списку</text>
+<circle cx="63" cy="363" r="6" fill="#32ad57"/>
+<text x="79" y="368" font-size="15" class="">Зелененький список</text>
+<text x="359" y="368" font-size="16" class="muted">›</text>
+<circle cx="63" cy="407" r="6" fill="#d84455"/>
+<text x="79" y="412" font-size="15" class="">Червоний список</text>
+<text x="359" y="412" font-size="16" class="muted">›</text>
+<circle cx="63" cy="451" r="6" fill="#dea827"/>
+<text x="79" y="456" font-size="15" class="">Жовтий список</text>
+<text x="359" y="456" font-size="16" class="muted">›</text>
+<circle cx="63" cy="495" r="6" fill="#387ac7"/>
+<text x="79" y="500" font-size="15" class="">Синій список</text>
+<text x="359" y="500" font-size="16" class="muted">›</text>
+<path d="M48 525h336" stroke="#ddd9d4"/>
+<text x="48" y="551" font-size="14" class="strong muted">Архівовані списки</text>
+<text x="360" y="551" font-size="17" class="muted">⌄</text>
+<text x="20" y="617" font-size="14" class="">Натискання на рядок відкриває підтвердження.</text>
+<text x="440" y="39" font-size="19" class="strong">Б. Вибір із кнопкою «Далі»</text>
+<rect x="440" y="74" width="392" height="512" rx="16" fill="#c5c3bf" stroke="none"/>
+<text x="460" y="108" font-size="16" class="strong muted">Головне меню</text>
+<text x="460" y="143" font-size="14" class="muted">Зелененький список</text>
+<text x="460" y="181" font-size="14" class="muted">Червоний список</text>
+<text x="460" y="219" font-size="14" class="muted">Жовтий список</text>
+<text x="460" y="257" font-size="14" class="muted">Синій список</text>
+<rect x="440" y="74" width="392" height="512" rx="16" fill="#242321" stroke="none" opacity=".26"/>
+<rect x="452" y="142" width="368" height="411" rx="18" fill="#faf9f7" stroke="none"/>
+<text x="468" y="175" font-size="17" class="strong">Перетворити на секцію</text>
+<text x="726" y="175" font-size="13" class="strong muted">Скасувати</text>
+<rect x="468" y="199" width="336" height="44" rx="10" fill="#fff" stroke="#b8b9b8"/>
+<text x="481" y="226" font-size="14" class="muted">Пошук списку</text>
+<rect x="468" y="249" width="336" height="42" rx="9" fill="#e1e7ec" stroke="none"/>
+<circle cx="483" cy="270" r="6" fill="#32ad57"/>
+<text x="499" y="275" font-size="15" class="">Зелененький список</text>
+<text x="779" y="275" font-size="16" class="muted">✓</text>
+<circle cx="483" cy="314" r="6" fill="#d84455"/>
+<text x="499" y="319" font-size="15" class="">Червоний список</text>
+<text x="779" y="319" font-size="16" class="muted">›</text>
+<circle cx="483" cy="358" r="6" fill="#dea827"/>
+<text x="499" y="363" font-size="15" class="">Жовтий список</text>
+<text x="779" y="363" font-size="16" class="muted">›</text>
+<circle cx="483" cy="402" r="6" fill="#387ac7"/>
+<text x="499" y="407" font-size="15" class="">Синій список</text>
+<text x="779" y="407" font-size="16" class="muted">›</text>
+<path d="M468 432h336" stroke="#ddd9d4"/>
+<text x="468" y="458" font-size="14" class="strong muted">Архівовані списки</text>
+<text x="780" y="458" font-size="17" class="muted">⌄</text>
+<path d="M468 477h336" stroke="#ddd9d4"/>
+<rect x="732" y="491" width="72" height="43" rx="11" fill="#394f63" stroke="none"/>
+<text x="747" y="518" font-size="14" class="strong light">Далі</text>
+<text x="440" y="617" font-size="14" class="">Рядок виділяється. «Далі» відкриває підтвердження.</text>
+<text x="860" y="39" font-size="19" class="strong">В. Покрокова модалка</text>
+<rect x="860" y="74" width="392" height="512" rx="16" fill="#c5c3bf" stroke="none"/>
+<text x="880" y="108" font-size="16" class="strong muted">Головне меню</text>
+<text x="880" y="143" font-size="14" class="muted">Зелененький список</text>
+<text x="880" y="181" font-size="14" class="muted">Червоний список</text>
+<text x="880" y="219" font-size="14" class="muted">Жовтий список</text>
+<text x="880" y="257" font-size="14" class="muted">Синій список</text>
+<rect x="860" y="74" width="392" height="512" rx="16" fill="#242321" stroke="none" opacity=".26"/>
+<rect x="872" y="142" width="368" height="368" rx="18" fill="#faf9f7" stroke="none"/>
+<text x="888" y="175" font-size="17" class="strong">Перетворити на секцію</text>
+<text x="1146" y="175" font-size="13" class="strong muted">Скасувати</text>
+<text x="888" y="201" font-size="14" class="muted">Виберіть список-призначення</text>
+<rect x="888" y="217" width="336" height="44" rx="10" fill="#fff" stroke="#b8b9b8"/>
+<text x="901" y="244" font-size="14" class="muted">Пошук списку</text>
+<circle cx="903" cy="288" r="6" fill="#32ad57"/>
+<text x="919" y="293" font-size="15" class="">Зелененький список</text>
+<text x="1199" y="293" font-size="16" class="muted">›</text>
+<circle cx="903" cy="332" r="6" fill="#d84455"/>
+<text x="919" y="337" font-size="15" class="">Червоний список</text>
+<text x="1199" y="337" font-size="16" class="muted">›</text>
+<circle cx="903" cy="376" r="6" fill="#dea827"/>
+<text x="919" y="381" font-size="15" class="">Жовтий список</text>
+<text x="1199" y="381" font-size="16" class="muted">›</text>
+<circle cx="903" cy="420" r="6" fill="#387ac7"/>
+<text x="919" y="425" font-size="15" class="">Синій список</text>
+<text x="1199" y="425" font-size="16" class="muted">›</text>
+<path d="M888 450h336" stroke="#ddd9d4"/>
+<text x="888" y="476" font-size="14" class="strong muted">Архівовані списки</text>
+<text x="1200" y="476" font-size="17" class="muted">⌄</text>
+<text x="860" y="617" font-size="14" class="">Після вибору ця сама модалка показує</text>
+<text x="860" y="639" font-size="14" class="">підтвердження та кнопку «Перетворити».</text>
+</svg>

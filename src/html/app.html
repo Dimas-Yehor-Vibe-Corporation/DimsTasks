@@ -26,6 +26,7 @@
         <div id="task-selection-more-menu" class="task-actions-menu" hidden>
           <button id="remove-selected-list-section" type="button" aria-haspopup="dialog" hidden><svg class="selection-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#selection-icon-group"/></svg><span>Прибрати із секції</span></button>
           <button id="select-all-tasks" class="project-attribute" type="button" aria-pressed="false"><svg class="selection-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#selection-icon-all"/><path class="selection-all-check" d="m7.5 12 3 3 6-6"/></svg><span>Виділити все</span></button>
+          <button id="toggle-selected-today-mode" class="project-attribute" type="button" hidden><span class="sun-icon" aria-hidden="true"></span><span>Перемкнути сонечко й термін</span></button>
           <button id="copy-selected-tasks" class="project-attribute" type="button"><svg class="selection-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#selection-icon-copy"/></svg><span>Копіювати як текст</span></button>
           <button id="selected-task-favorite-action" class="project-attribute" type="button"><svg class="selection-glyph favorite-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#selection-icon-favorite"/></svg><span>Додати до улюбленого</span></button>
           <button id="duplicate-selected-task" class="project-attribute" type="button" aria-haspopup="dialog"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M8 16H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v3"/><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M11 14h6m-3-3v6"/></svg><span>Дублювати завдання</span></button>
@@ -55,6 +56,7 @@
   <main><section class="task-section" aria-labelledby="current-list-heading">
     <ul id="task-list" aria-live="polite"></ul>
     <div id="empty-state" class="empty"><span class="empty-icon" aria-hidden="true">✓</span><p>У цьому списку поки немає завдань</p><small>Натисніть кнопку внизу, щоб додати перше.</small></div>
+    <div id="list-main-actions" hidden><button id="list-main-create-section" class="create-section-action" type="button" aria-haspopup="dialog">Створити секцію</button></div>
   </section><div id="list-swipe-zone" class="list-swipe-zone" aria-hidden="true"></div></main>
   <section id="upcoming-screen" class="upcoming-screen" aria-labelledby="upcoming-title" hidden>
     <header class="upcoming-header"><h1 id="upcoming-title">Скоро</h1><div class="upcoming-heading"><button id="upcoming-month" type="button" aria-haspopup="dialog" aria-controls="upcoming-calendar-backdrop"></button><div class="upcoming-heading-actions"><button id="upcoming-today" type="button">Сьогодні</button><button id="upcoming-more" type="button" aria-label="Додаткові дії в Скоро" aria-haspopup="menu" aria-expanded="false" aria-controls="upcoming-selection">⋯</button><div id="upcoming-selection" class="upcoming-selection" role="menu" aria-label="Дії в Скоро" hidden><strong id="upcoming-selection-count"></strong><button id="selected-upcoming-favorite-action" type="button" role="menuitem"><svg class="selection-glyph favorite-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#selection-icon-favorite"/></svg><span>Додати до улюбленого</span></button><button id="upcoming-selection-all" type="button" role="menuitemcheckbox" aria-checked="false"><svg class="selection-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#selection-icon-all"/><path class="upcoming-selection-check" d="m7.5 12 3 3 6-6"/></svg><span>Виділити все</span></button><button id="upcoming-selection-date" type="button" role="menuitem" aria-haspopup="dialog"><svg class="selection-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#selection-icon-calendar"/></svg><span>Змінити дату вибраних</span></button><button id="upcoming-selection-move" type="button" role="menuitem" aria-haspopup="listbox" aria-controls="upcoming-list-options" aria-expanded="false" hidden><svg class="selection-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#selection-icon-move"/></svg><span>Перемістити в інший список</span></button><button id="upcoming-selection-copy" type="button" role="menuitem" hidden><svg class="selection-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#selection-icon-copy"/></svg><span>Копіювати як текст</span></button><button id="upcoming-selection-delete" type="button" role="menuitem"><svg class="selection-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#selection-icon-delete"/></svg><span>Видалити вибрані</span></button></div><span id="upcoming-list-options" class="list-dropdown-options bulk-list-options" role="listbox" aria-label="Призначити список" hidden></span></div></div><div class="calendar-weekdays upcoming-weekdays" aria-hidden="true"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Нд</span></div><div class="upcoming-week-viewport"><div id="upcoming-week" class="upcoming-week" aria-label="Дні тижня"></div></div><button id="upcoming-expand" class="upcoming-expand" type="button" aria-controls="upcoming-week" aria-expanded="false" aria-label="Розгорнути дати на чотири тижні"></button></header>
@@ -82,6 +84,7 @@
     <div id="projects-empty" class="empty"><span class="projects-icon" aria-hidden="true"></span><p>Проєктів поки немає</p><small>Створіть проєкт і додайте послідовні кроки.</small></div>
     <div id="active-projects" class="project-grid" data-root-drop-label="Без секції"></div>
     <details id="completed-projects" class="completed-projects" hidden><summary>Завершені <span id="completed-projects-count">0</span></summary><div id="completed-project-list" class="project-grid"></div></details>
+    <div id="projects-main-actions"><button id="projects-main-create-section" class="create-section-action" type="button" aria-haspopup="dialog">Створити секцію</button></div>
     <div id="projects-swipe-zone" class="projects-swipe-zone" aria-hidden="true"></div>
   </section>
   <div id="fab-create-menu" class="fab-create-menu" role="menu" aria-label="Створити" hidden>
@@ -98,7 +101,7 @@
     <button id="nav-inbox" class="nav-item active" type="button" data-nav="inbox" aria-current="page"><span class="nav-icon-field" aria-hidden="true"><span class="inbox-icon"></span></span><span>Нові</span><span class="desktop-primary-count" aria-label="Завдань: 0">0</span></button>
     <button id="main-menu-open" class="nav-item" type="button" data-nav="overview" aria-label="Відкрити огляд" aria-controls="main-menu" aria-expanded="false"><span class="nav-icon-field" aria-hidden="true"><span class="overview-icon"></span></span><span>Огляд</span></button>
     <div class="desktop-nav-list-header desktop-nav-only">
-      <div class="desktop-nav-divider" role="separator"></div>
+      <strong>Мої списки</strong><button class="toolbar-action" type="button" data-all-lists-open aria-label="Усі списки" title="Усі списки"><svg class="selection-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg></button>
       <div id="desktop-list-selection" class="desktop-list-selection" hidden>
         <button id="desktop-list-selection-close" type="button" aria-label="Завершити виділення">×</button>
         <span id="desktop-list-selection-count"></span>
@@ -117,7 +120,7 @@
       <button type="submit" aria-label="Створити список">✓</button>
       <button id="desktop-new-list-cancel" type="button" aria-label="Скасувати створення списку">×</button>
     </form>
-  </div></nav>
+  </div><div id="desktop-nav-resize" class="desktop-nav-resize" aria-hidden="true"></div></nav>
 </div>
 <dialog id="keyboard-shortcuts-dialog" class="keyboard-shortcuts-dialog" aria-labelledby="keyboard-shortcuts-title">
   <header><h2 id="keyboard-shortcuts-title">Клавіатурні скорочення</h2><button id="keyboard-shortcuts-close" type="button" aria-label="Закрити">×</button></header>
@@ -243,9 +246,9 @@
   <div class="main-menu-panel">
     <header class="main-menu-header">
       <div id="main-menu-normal-header" class="main-menu-header-content">
-        <button id="main-menu-close" class="main-menu-close" type="button" aria-label="Повернутися до списку"><span aria-hidden="true"></span></button>
-        <h2>Головне меню</h2>
-        <div class="main-menu-header-actions"><button class="toolbar-action" type="button" data-open-search aria-label="Пошук" aria-haspopup="dialog"><span class="project-attach-search-icon" aria-hidden="true"></span></button><button id="favorites-open" class="toolbar-action" type="button" aria-label="Улюблене" aria-haspopup="dialog"><svg class="selection-glyph favorite-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#selection-icon-favorite"/></svg></button></div>
+        <h2 id="main-menu-heading" tabindex="-1">Головне меню</h2>
+        <div class="main-menu-header-actions"><button class="toolbar-action" type="button" data-open-search aria-label="Пошук" aria-haspopup="dialog"><span class="project-attach-search-icon" aria-hidden="true"></span></button><button class="toolbar-action" type="button" data-all-lists-open aria-label="Усі списки" title="Усі списки">▦</button><button id="favorites-open" class="toolbar-action" type="button" aria-label="Улюблене" aria-haspopup="dialog"><svg class="selection-glyph favorite-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#selection-icon-favorite"/></svg></button></div>
+        <p class="main-menu-task-totals"><span>Активні:&nbsp;<span id="main-menu-active-task-count">0</span></span> · <span>Архівовані:&nbsp;<span id="main-menu-archived-task-count">0</span></span></p>
       </div>
       <div id="main-menu-selection-toolbar" class="main-menu-selection-toolbar" hidden>
         <button id="main-menu-selection-close" class="toolbar-action" type="button" aria-label="Завершити виділення"><span class="back-icon" aria-hidden="true"></span></button>
@@ -253,6 +256,25 @@
         <button id="list-conversion-more" class="toolbar-action selection-more-placeholder" type="button" aria-label="Додаткові дії з вибраними списками" aria-haspopup="menu" aria-expanded="false" aria-controls="list-conversion-menu" data-conversion-more><span class="selection-more-dots" aria-hidden="true"></span></button><div id="list-conversion-menu" class="task-actions-menu conversion-menu" role="menu" hidden><button id="list-bulk-color-open" type="button" role="menuitem" aria-haspopup="dialog"><svg class="selection-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0 0 18h1.1a1.6 1.6 0 0 0 1.1-2.7 1.6 1.6 0 0 1 1.1-2.7H17a5 5 0 0 0 5-5A9 9 0 0 0 12 3Z"/><circle cx="8" cy="11" r="1"/><circle cx="12" cy="7" r="1"/><circle cx="17" cy="10" r="1"/></svg><span>Змінити колір</span></button><button type="button" role="menuitem" data-convert-placement="list"><svg class="selection-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#selection-icon-move"/></svg><span>Перетворити на секцію</span></button><button id="main-menu-delete-selected" class="task-delete-action" type="button" role="menuitem" aria-haspopup="dialog"><svg class="selection-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#selection-icon-delete"/></svg><span>Видалити вибрані списки</span></button></div>
       </div>
     </header>
+    <div id="all-lists-tools" hidden>
+      <button id="all-lists-back" class="toolbar-action" type="button" aria-label="До головного меню"><span class="back-icon" aria-hidden="true"></span></button>
+      <input id="all-lists-search" type="search" aria-label="Пошук за назвою списку" placeholder="Пошук за назвою списку">
+      <button id="all-lists-sections-toggle" class="menu-sections-toggle toolbar-action" type="button" aria-controls="main-menu-lists" aria-expanded="false"></button>
+      <label class="all-lists-columns-control">Колонки
+        <select id="all-lists-columns">
+          <option value="0">Авто</option>
+          <option value="1">1</option>
+          <option value="2">2</option>
+          <option value="3">3</option>
+          <option value="4">4</option>
+          <option value="5">5</option>
+        </select>
+      </label>
+      <select id="all-lists-view" aria-label="Режим перегляду списків">
+        <option value="stacked">Активні зверху</option>
+        <option value="active-left">Активні зліва</option>
+      </select>
+    </div>
     <nav id="main-menu-lists" class="main-menu-list" aria-label="Списки завдань"></nav>
     <form id="new-list-form" class="new-list-form" hidden>
       <span class="list-menu-icon" aria-hidden="true"></span>
@@ -348,6 +370,10 @@
               <option value="date">Лише дата</option>
               <option value="both">Дата й сонечко</option>
             </select>
+          </label>
+          <label class="settings-row" for="show-earliest-group-time-toggle">
+            <span class="settings-copy"><strong>Показувати найраніший час у групах</strong></span>
+            <span class="theme-switch"><input id="show-earliest-group-time-toggle" type="checkbox" role="switch" checked><span aria-hidden="true"></span></span>
           </label>
           <label class="settings-row" for="return-overdue-toggle" data-settings-keywords="пропущені терміни дедлайн">
             <span class="calendar-icon" aria-hidden="true"></span>
@@ -446,7 +472,7 @@
         </div>
       </details>
     </div>
-    <p class="settings-version"><span>Версія 0.45 · 16 грудня 2026</span><button id="check-app-update" type="button" data-settings-keywords="нова версія">Перевірити оновлення</button></p>
+    <p class="settings-version"><span>Версія 0.46 · 19 грудня 2026</span><button id="check-app-update" type="button" data-settings-keywords="нова версія">Перевірити оновлення</button></p>
   </div>
 </section>
 <dialog id="clear-data-dialog" class="clear-data-dialog" aria-labelledby="clear-data-title">
@@ -586,7 +612,7 @@
       <ul id="project-task-list"></ul>
       <p id="project-tasks-empty" class="project-tasks-empty" hidden>Додайте перше завдання, щоб почати рух проєктом.</p>
     </section>
-    <div class="project-main-actions"><button id="project-main-create-section" class="secondary-action" type="button" aria-haspopup="dialog">Створити секцію</button><button id="project-main-complete" class="secondary-action" type="button">Завершити проєкт</button></div>
+    <div class="project-main-actions"><button id="project-main-create-section" class="create-section-action" type="button" aria-haspopup="dialog">Створити секцію</button><button id="project-main-complete" class="secondary-action" type="button">Завершити проєкт</button></div>
   </div>
   <section id="project-editor" class="project-editor" aria-labelledby="project-editor-title" hidden>
     <div class="project-editor-panel">
@@ -614,9 +640,9 @@
     </div>
   </section>
 </section>
-<dialog id="rich-link-dialog" class="rich-link-dialog" aria-labelledby="rich-link-title"><form id="rich-link-form" novalidate><h2 id="rich-link-title">Додати посилання</h2><label for="rich-link-text">Текст посилання</label><input id="rich-link-text" type="text" autocomplete="off" placeholder="Назва посилання"><label for="rich-link-url">Адреса посилання</label><input id="rich-link-url" type="url" inputmode="url" autocomplete="url" placeholder="https://…" required><p id="rich-link-error" role="alert" hidden>Введіть повну адресу з https:// або http://</p><div class="rich-link-actions"><button id="rich-link-cancel" type="button">Скасувати</button><button class="primary-action" type="submit">Додати</button></div></form></dialog><div id="rich-link-preview" class="rich-link-preview" popover="manual" role="dialog" aria-label="Відкрити посилання"><a id="rich-link-preview-open" target="_blank" rel="noopener noreferrer"><span id="rich-link-preview-label"></span><small id="rich-link-preview-host"></small><img id="rich-link-preview-favicon" alt="" referrerpolicy="no-referrer" hidden><span class="rich-external-icon" aria-hidden="true"></span></a></div><dialog id="project-sections-dialog" class="project-settings-dialog section-dialog" aria-labelledby="project-sections-heading"><header><h3 id="project-sections-heading">Додати до секції</h3><button id="project-sections-close" type="button" aria-label="Закрити секції">Скасувати</button></header><div class="project-section-settings"><div id="project-section-options" class="project-section-options" aria-label="Наявні секції"></div><form id="project-section-create"><label for="project-section-name">Нова секція</label><input id="project-section-name" maxlength="80" autocomplete="off" required aria-describedby="project-section-picker-error"><p id="project-section-picker-error" class="form-error" role="alert" hidden></p><button class="primary-action" type="submit">Створити секцію</button></form></div></dialog>
+<dialog id="rich-link-dialog" class="rich-link-dialog" aria-labelledby="rich-link-title"><form id="rich-link-form" novalidate><h2 id="rich-link-title">Додати посилання</h2><label for="rich-link-text">Текст посилання</label><input id="rich-link-text" type="text" autocomplete="off" placeholder="Назва посилання"><label for="rich-link-url">Адреса посилання</label><input id="rich-link-url" type="url" inputmode="url" autocomplete="url" placeholder="https://…" required><p id="rich-link-error" role="alert" hidden>Введіть повну адресу з https:// або http://</p><div class="rich-link-actions"><button id="rich-link-cancel" type="button">Скасувати</button><button class="primary-action" type="submit">Додати</button></div></form></dialog><div id="rich-link-preview" class="rich-link-preview" popover="manual" role="dialog" aria-label="Відкрити посилання"><a id="rich-link-preview-open" target="_blank" rel="noopener noreferrer"><span id="rich-link-preview-label"></span><small id="rich-link-preview-host"></small><img id="rich-link-preview-favicon" alt="" referrerpolicy="no-referrer" hidden><span class="rich-external-icon" aria-hidden="true"></span></a></div><dialog id="project-sections-dialog" class="project-settings-dialog section-dialog" aria-labelledby="project-sections-heading"><header><h3 id="project-sections-heading">Додати до секції</h3><button id="project-sections-close" type="button" aria-label="Закрити секції">Скасувати</button></header><div class="project-section-settings"><div id="project-section-options" class="project-section-options" aria-label="Наявні секції"></div><form id="project-section-create"><label for="project-section-name">Нова секція</label><input id="project-section-name" maxlength="80" autocomplete="off" required aria-describedby="project-section-picker-error"><p id="project-section-picker-error" class="form-error" role="alert" hidden></p><button class="primary-action section-create-submit" type="submit">Створити секцію</button></form></div></dialog>
       <dialog id="project-section-action-dialog" class="project-settings-dialog section-dialog" aria-labelledby="project-section-action-title"><form id="project-section-action-form"><header><h3 id="project-section-action-title"></h3><button id="project-section-action-cancel" type="button">Скасувати</button></header><label id="project-section-rename-label">Назва секції<input id="project-section-rename-input" maxlength="80" autocomplete="off" aria-describedby="project-section-action-error"></label><p id="project-section-action-description"></p><p id="project-section-action-error" class="form-error" role="alert" hidden></p><button id="project-section-action-confirm" class="primary-action" type="submit">Зберегти</button></form></dialog>
-      <dialog id="project-section-new-dialog" class="project-settings-dialog section-dialog" aria-labelledby="project-section-new-title"><form id="project-section-new-form"><header><h3 id="project-section-new-title">Створити секцію</h3><button id="project-section-new-cancel" type="button">Скасувати</button></header><label>Назва секції<input id="project-section-new-name" maxlength="80" autocomplete="off" required aria-describedby="project-section-new-error"></label><label>Розміщення<select id="project-section-new-before"></select></label><p id="project-section-new-error" class="form-error" role="alert" hidden></p><button class="primary-action" type="submit">Створити секцію</button></form></dialog>
+      <dialog id="project-section-new-dialog" class="project-settings-dialog section-dialog" aria-labelledby="project-section-new-title"><form id="project-section-new-form"><header><h3 id="project-section-new-title">Створити секцію</h3><button id="project-section-new-cancel" type="button">Скасувати</button></header><label>Назва секції<input id="project-section-new-name" maxlength="80" autocomplete="off" required aria-describedby="project-section-new-error"></label><label>Розміщення<select id="project-section-new-before"></select></label><p id="project-section-new-error" class="form-error" role="alert" hidden></p><button class="primary-action section-create-submit" type="submit">Створити секцію</button></form></dialog>
 <div id="project-attach-backdrop" class="project-attach-backdrop" hidden>
   <section id="project-attach-dialog" class="project-attach-dialog" role="dialog" aria-modal="true" aria-labelledby="project-attach-title" tabindex="-1">
     <div class="project-attach-heading"><h2 id="project-attach-title">Прикріпити існуюче завдання</h2><button id="project-attach-close" type="button" aria-label="Закрити">×</button></div>
@@ -810,7 +836,7 @@
     <p id="projects-section-error" class="form-error" role="alert" hidden></p>
     <div class="projects-section-form-actions">
       <button id="projects-section-rename-cancel" type="button" hidden>Скасувати</button>
-      <button id="projects-section-submit" class="primary-action" type="submit">Створити секцію</button>
+      <button id="projects-section-submit" class="primary-action section-create-submit" type="submit">Створити секцію</button>
     </div>
   </form>
 </dialog>
