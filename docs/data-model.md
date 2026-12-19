@@ -132,12 +132,12 @@
 Поведінка прострочених задач зберігається окремим записом:
 
 ```js
-{ id: "workflow", entityVersion, returnOverdueToInbox, projectPreview, showCompletedProjects, todayTaskCreationMode, inboxContinuousAdd, showEarliestGroupTime, mainMenuArchiveExpanded, listPickerArchiveExpanded, allListsArchiveExpanded, allListsColumns, createdAt, updatedAt }
+{ id: "workflow", entityVersion, returnOverdueToInbox, projectPreview, showCompletedProjects, todayTaskCreationMode, inboxContinuousAdd, showEarliestGroupTime, mainMenuArchiveExpanded, listPickerArchiveExpanded, allListsArchiveExpanded, allListsColumns, allListsView, createdAt, updatedAt }
 ```
 
 `showEarliestGroupTime` типово ввімкнено, зокрема для записів без цього поля. Заголовок КоГр у «Сьогодні» й «Завтра» обчислює найраніший `dueTime` серед видимих незавершених завдань групи.
 
-`mainMenuArchiveExpanded` і `listPickerArchiveExpanded` незалежно зберігають стан групи «Архівовані списки» в ГМ і в селекторах списку для завдань. Якщо поле відсутнє, група згорнута. `allListsArchiveExpanded` незалежно зберігає стан архіву у ВС; пошук не змінює його. `allListsColumns`: 0 (автоматично, типове значення) або 1–5 колонок на ПК; на телефоні завжди одна.
+`mainMenuArchiveExpanded` і `listPickerArchiveExpanded` незалежно зберігають стан групи «Архівовані списки» в ГМ і в селекторах списку для завдань. Якщо поле відсутнє, група згорнута. `allListsArchiveExpanded` незалежно зберігає стан архіву у ВС; пошук не змінює його. `allListsColumns`: 0 (автоматично, типове значення) або 1–5 колонок на ПК; на телефоні завжди одна. `allListsView` зберігає режим ВС: `stacked` (типово, активні зверху) або `active-left` (активні зліва за наявності двох чи більше колонок).
 
 `returnOverdueToInbox` за замовчуванням `false`. Коли значення `true`, активні прострочені задачі з інших списків без `returnedToInboxAt` один раз переносяться до кореня «Нові» стабільним порядком перед його наявними задачами. Вимкнення не скасовує виконаних перенесень.
 `todayTaskCreationMode` визначає початкові поля завдань, створених на «Сьогодні», зокрема швидким додаванням до кольорової групи. `sun` (типово, зокрема для старих записів) задає лише `addedToTodayDate`, `date` — лише `dueDate`, `both` — обидва поля. Явно вибрана дата в редакторі має пріоритет над типовим терміном. «Завтра» далі встановлює термін завтра. Попереднє поле `groupTasksWithoutDueDate` приймається під час імпорту старих копій.

@@ -1858,13 +1858,22 @@ body.project-editor-open .projects-overview { visibility:hidden; }
 .all-lists .main-menu-header h2 { font-weight:650; }
 .all-lists .list-archive-group { grid-column:1/-1; }
 .all-lists-columns-control { display:none; }
-.all-lists-active { display:grid; gap:4px; }
+.all-lists-active { display:grid; gap:4px; min-width:0; }
+#all-lists-tools:not([hidden]) { flex-wrap:wrap; }
+#all-lists-columns,#all-lists-view { min-height:40px; max-width:100%; padding:6px 8px; border:1px solid var(--line); border-radius:10px; color:var(--text); background:var(--surface); font:inherit; }
+@media (max-width:759px) {
+  #all-lists-view { flex:0 0 100%; }
+}
 @media (min-width:760px) {
   .desktop-nav-list-header.desktop-nav-only { flex:0 0 44px; align-items:center; justify-content:space-between; padding-inline:10px; }
   .all-lists .main-menu-header { padding-inline-start:50px; padding-bottom:6px; }
   .all-lists .main-menu-header-content,.all-lists .main-menu-selection-toolbar { min-height:44px; }
   .all-lists-columns-control { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:.875rem; white-space:nowrap; }
-  #all-lists-columns { min-height:40px; padding:6px 8px; border:1px solid var(--line); border-radius:10px; color:var(--text); background:var(--surface); font:inherit; }
   .all-lists .all-lists-active,.all-lists .list-archive-items { display:grid; grid-auto-flow:column; grid-template-columns:repeat(var(--column-count,1),minmax(0,1fr)); grid-template-rows:repeat(var(--row-count,1),auto); align-items:start; gap:4px 12px; }
+  .all-lists #main-menu-lists.all-lists-split { grid-template-columns:repeat(var(--total-columns),minmax(0,1fr)); align-items:start; column-gap:12px; }
+  .all-lists-split > .all-lists-active { grid-column:1; position:relative; padding-top:54px; }
+  .all-lists-split > .all-lists-active::before { content:"Активні"; position:absolute; inset:0 4px auto; min-height:44px; display:flex; align-items:center; color:var(--muted); font-size:.875rem; font-weight:550; }
+  .all-lists #main-menu-lists.all-lists-split > .list-archive-group { grid-column:2 / -1; margin-top:0; }
+  .all-lists-split > p { grid-column:1 / -1; }
   body:has(.all-lists.is-open) .desktop-list-selection { display:none; }
 }

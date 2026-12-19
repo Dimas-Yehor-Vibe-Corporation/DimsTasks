@@ -476,6 +476,8 @@ async function initializeApp({ openStartScreen = false } = {}) {
   mainMenuArchive.expanded = archiveExpansion.mainMenu;
   allListsArchive.expanded = archiveExpansion.allLists;
   applyAllListsColumns(await settingsDb.allListsColumns());
+  allListsView.value = await settingsDb.allListsView();
+  layoutAllListsColumns();
   listPickerArchive.expanded = archiveExpansion.listPicker;
   const backupNaming = await settingsDb.backupNaming();
   els.backupPrefix.value = backupNaming.prefix;
@@ -3133,16 +3135,21 @@ document.querySelector("#all-lists-back").addEventListener("click", () => {
   recordMobileNavigation();
 });
 const allListsColumns = document.querySelector("#all-lists-columns");
+const allListsView = document.querySelector("#all-lists-view");
 function layoutAllListsColumns() {
   const nav = els.mainMenuLists;
   const width = nav.clientWidth;
   if (!isAllLists() || !width) return;
   const count = matchMedia("(min-width:760px)").matches
     ? Number(allListsColumns.value) || Math.max(1, Math.floor((width + 12) / 272)) : 1;
+  const split = allListsView.value === "active-left" && count > 1;
+  nav.classList.toggle("all-lists-split", split);
+  nav.style.setProperty("--total-columns", count);
   for (const group of nav.querySelectorAll(".all-lists-active,.list-archive-items")) {
+    const groupCount = split ? (group.classList.contains("all-lists-active") ? 1 : count - 1) : count;
     const rows = [...group.children].filter(row => !row.classList.contains("drag-source")).length;
-    group.style.setProperty("--column-count", count);
-    group.style.setProperty("--row-count", Math.max(1, Math.ceil(rows / count)));
+    group.style.setProperty("--column-count", groupCount);
+    group.style.setProperty("--row-count", Math.max(1, Math.ceil(rows / groupCount)));
   }
 }
 new ResizeObserver(layoutAllListsColumns).observe(els.mainMenuLists);
@@ -3158,6 +3165,21 @@ allListsColumns.addEventListener("change", async () => {
   } catch {
     applyAllListsColumns(await settingsDb.allListsColumns());
     toast("Не вдалося зберегти кількість колонок");
+  }
+});
+allListsView.addEventListener("change", async () => {
+  const view = allListsView.value;
+  if (view === "active-left" && !allListsArchive.expanded) {
+    rememberArchiveExpansion(allListsArchive, true);
+    renderListMenu();
+  }
+  layoutAllListsColumns();
+  try {
+    await settingsDb.setAllListsView(view);
+  } catch {
+    allListsView.value = await settingsDb.allListsView();
+    layoutAllListsColumns();
+    toast("Не вдалося зберегти режим перегляду");
   }
 });
 allListsSearch.addEventListener("input", () => {

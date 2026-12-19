@@ -168,7 +168,11 @@ function enableListReordering({ container = els.mainMenuLists, canReorder = () =
 
   function updateInsertion(clientY) {
     const { archive, archiveHeader, archiveItems, placeholder, selectedIds } = gesture;
-    const destinationArchived = clientY >= archiveHeader.getBoundingClientRect().top;
+    const multiColumn = container === els.mainMenuLists && isAllLists() && !matchMedia("(max-width:759px)").matches;
+    const split = multiColumn && container.classList.contains("all-lists-split");
+    const destinationArchived = split
+      ? gesture.lastX >= archive.getBoundingClientRect().left
+      : clientY >= archiveHeader.getBoundingClientRect().top;
     if (destinationArchived) setArchiveGroupExpanded(archive, true);
     const destination = destinationArchived ? archiveItems : container.querySelector(".all-lists-active") || container;
     const candidates = [...destination.children]
@@ -179,7 +183,7 @@ function enableListReordering({ container = els.mainMenuLists, canReorder = () =
       const matrix = transform === "none" ? null : new DOMMatrixReadOnly(transform);
       const offsetY = matrix?.m42 || 0;
       const top = rect.top - offsetY;
-      if (container === els.mainMenuLists && isAllLists() && !matchMedia("(max-width:759px)").matches) {
+      if (multiColumn && (!split || destinationArchived)) {
         const left = rect.left - (matrix?.m41 || 0);
         return gesture.lastX < left || (gesture.lastX <= left + rect.width && clientY < top + rect.height / 2);
       }
