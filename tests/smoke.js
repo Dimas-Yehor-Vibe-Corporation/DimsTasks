@@ -154,6 +154,66 @@ const scenarios = [
     }
   }],
 
+  ["Секції списків у ГМ і ВС", async ({ page }) => {
+    await page.evaluate(async () => {
+      await listDb.putMany([
+        createList({ id: "section-list", title: "Робота" }),
+        createList({ id: "plain-list", title: "Дім" }),
+        createList({ id: "archived-section-list", title: "Архів", isListArchived: true })
+      ]);
+      await sectionDb.applyChanges({ sections: [
+        createSection({ id: "second-section", listId: "section-list", title: "Друга", position: 1 }),
+        createSection({ id: "first-section", listId: "section-list", title: "Перша", position: 0 }),
+        createSection({ id: "archive-section", listId: "archived-section-list", title: "Минуле", position: 0 })
+      ] });
+    });
+    await reload(page);
+    const menu = page.locator("#main-menu");
+    const links = menu.locator("[data-menu-section-id]");
+    const gm = menu.locator(".menu-lists-heading .menu-sections-toggle");
+    const vs = menu.locator("#all-lists-sections-toggle");
+    await page.click("#main-menu-open");
+    assert.equal(await gm.getAttribute("aria-expanded"), "false");
+    await gm.click();
+    assert.deepEqual(await links.allTextContents(), ["Перша", "Друга", "Минуле"]);
+    assert.equal(await menu.locator('[data-list-id="plain-list"] [data-menu-section-id]').count(), 0);
+    await menu.locator(".list-archive-trigger").click();
+    await menu.locator('[data-menu-section-id="archive-section"]').waitFor();
+    await menu.locator('[data-menu-section-id="second-section"]').click();
+    await menu.waitFor({ state: "hidden" });
+    assert.equal(await page.locator("#current-list-heading").textContent(), "Робота");
+    await page.locator('#task-list [data-section-id="second-section"]').waitFor();
+    await page.click("#main-menu-open");
+    await menu.locator("[data-all-lists-open]").click();
+    assert.equal(await vs.getAttribute("aria-expanded"), "false");
+    await vs.click();
+    await page.setViewportSize({ width: 1200, height: 900 });
+    for (const view of ["stacked", "active-left"]) {
+      await page.selectOption("#all-lists-view", view);
+      for (const columns of ["0", "1", "2", "3", "4", "5"]) {
+        await page.selectOption("#all-lists-columns", columns);
+        await page.waitForFunction(() => document.querySelector(".all-lists-active").style.getPropertyValue("--column-count"));
+        assert.deepEqual(await links.allTextContents(), ["Перша", "Друга", "Минуле"]);
+      }
+    }
+    await page.fill("#all-lists-search", "Робота");
+    assert.deepEqual(await links.allTextContents(), ["Перша", "Друга"]);
+    await page.fill("#all-lists-search", "");
+    await vs.click();
+    assert.equal(await links.count(), 0);
+    await page.click("#all-lists-back");
+    assert.equal(await gm.getAttribute("aria-expanded"), "true");
+    await reload(page);
+    await page.evaluate(() => openMainMenu());
+    assert.equal(await gm.getAttribute("aria-expanded"), "true");
+    await menu.locator("[data-all-lists-open]").click();
+    assert.equal(await vs.getAttribute("aria-expanded"), "false");
+    await vs.click();
+    await menu.locator('[data-menu-section-id="archive-section"]').click();
+    await menu.waitFor({ state: "hidden" });
+    assert.equal(await page.locator("#current-list-heading").textContent(), "Архів");
+  }],
+
   ["Створення, редагування й виконання завдання", async ({ page }) => {
     await page.openFullTaskEditor();
     await page.fill("#task-title", "Купити хліб");

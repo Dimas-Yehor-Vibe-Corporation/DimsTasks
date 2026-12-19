@@ -495,6 +495,14 @@ function updateMainMenuListSelection(count) {
   els.mainMenuSelectionCount.textContent = `Вибрано: ${count}`;
 }
 
+function syncMenuSectionsToggle(button, expanded) {
+  const label = expanded ? "Згорнути секції списків" : "Розгорнути секції списків";
+  button.setAttribute("aria-expanded", String(expanded));
+  button.setAttribute("aria-label", label);
+  button.title = label;
+  button.innerHTML = '<svg class="selection-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h11M6 12h8M6 19h8"/><path class="menu-sections-chevron" d="m16 10 3 3 3-3"/></svg>';
+}
+
 function renderMainMenuLists(lists, activeListId, selectedIds = new Set(), tasks = []) {
   updateMainMenuTaskTotals(tasks, lists);
   const counts = taskCountsByList(tasks);
@@ -526,8 +534,48 @@ function renderMainMenuLists(lists, activeListId, selectedIds = new Set(), tasks
     label.className = "main-menu-label";
     label.textContent = displayListTitle(list);
     button.append(icon, count, label);
-    return button;
+    const available = list.kind === "regular" && menuSectionsExpanded() && !selectedIds.size
+      ? listSectionOrder(sections, list.id) : [];
+    if (!available.length) return button;
+    const row = document.createElement("div");
+    row.className = "menu-list-with-sections";
+    for (const key of ["listId", "listKind", "listArchived"]) {
+      row.dataset[key] = button.dataset[key];
+      delete button.dataset[key];
+    }
+    row.append(button);
+    for (const section of available) {
+      const link = document.createElement("button");
+      link.type = "button";
+      link.className = "menu-list-section-link";
+      link.dataset.menuSectionId = section.id;
+      const glyph = document.createElement("span");
+      glyph.className = "list-menu-icon";
+      glyph.setAttribute("aria-hidden", "true");
+      const title = document.createElement("span");
+      title.textContent = section.title;
+      link.append(glyph, title);
+      row.append(link);
+    }
+    return row;
   }, els.mainMenuLists, allListsFiltered() ? allListsSearchArchive : archive));
+  const expanded = menuSectionsExpanded();
+  syncMenuSectionsToggle(document.querySelector("#all-lists-sections-toggle"), expanded);
+  if (!isAllLists() && !selectedIds.size) {
+    const heading = document.createElement("div");
+    heading.className = "menu-lists-heading";
+    const title = document.createElement("h2");
+    title.textContent = "Списки";
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "menu-sections-toggle toolbar-action";
+    toggle.setAttribute("aria-controls", "main-menu-lists");
+    syncMenuSectionsToggle(toggle, expanded);
+    toggle.addEventListener("click", toggleMenuSections);
+    heading.append(title, toggle);
+    const first = els.mainMenuLists.querySelector(':scope > [data-list-kind="regular"], :scope > .list-archive-group');
+    els.mainMenuLists.insertBefore(heading, first);
+  }
   if (isAllLists()) {
     const active = document.createElement("div");
     active.className = "all-lists-active";

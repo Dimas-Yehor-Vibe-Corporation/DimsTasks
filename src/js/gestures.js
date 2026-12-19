@@ -254,6 +254,7 @@ function enableListReordering({ container = els.mainMenuLists, canReorder = () =
   }
 
   container.addEventListener("pointerdown", event => {
+    if (event.target.closest("[data-menu-section-id]")) return;
     const item = event.target.closest('[data-list-kind="regular"]');
     if (saving || !item || !event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
     if (container !== els.mainMenuLists) delete container.dataset.suppressListClick;

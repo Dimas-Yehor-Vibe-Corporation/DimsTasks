@@ -20,6 +20,19 @@ let selectedTaskIds = new Set();
 let selectedTodayGroupIds = new Set();
 let selectedListIds = new Set();
 const allListsSearch = document.querySelector("#all-lists-search");
+const listSectionVisibility = { mainMenu: false, allLists: false };
+for (const key of Object.keys(listSectionVisibility)) {
+  try { listSectionVisibility[key] = localStorage.getItem(`dimsTasks.listSections.${key}`) === "true"; } catch {}
+}
+function menuSectionsExpanded() {
+  return listSectionVisibility[isAllLists() ? "allLists" : "mainMenu"];
+}
+function toggleMenuSections() {
+  const key = isAllLists() ? "allLists" : "mainMenu";
+  listSectionVisibility[key] = !listSectionVisibility[key];
+  try { localStorage.setItem(`dimsTasks.listSections.${key}`, String(listSectionVisibility[key])); } catch {}
+  renderListMenu();
+}
 const allListsArchive = { expanded: false, preference: "allListsArchiveExpanded", onToggle: updateArchiveListSelection };
 const allListsSearchArchive = { expanded: true, onToggle: updateArchiveListSelection };
 let allListsScroll = 0;
@@ -3182,6 +3195,7 @@ allListsView.addEventListener("change", async () => {
     toast("Не вдалося зберегти режим перегляду");
   }
 });
+document.querySelector("#all-lists-sections-toggle").addEventListener("click", toggleMenuSections);
 allListsSearch.addEventListener("input", () => {
   allListsSearchArchive.expanded = true;
   renderListMenu();
@@ -3203,6 +3217,7 @@ els.listSelectionDeleteCancel.addEventListener("click", closeSelectedListsDelete
 els.listSelectionDeleteConfirm.addEventListener("click", deleteSelectedLists);
 els.listSelectionDeleteBackdrop.addEventListener("click", event => { if (event.target === els.listSelectionDeleteBackdrop) closeSelectedListsDeleteDialog(); });
 els.mainMenuLists.addEventListener("click", event => {
+  const section = event.target.closest("[data-menu-section-id]");
   const button = event.target.closest("[data-list-id]");
   if (els.mainMenuLists.dataset.suppressListClick === button?.dataset.listId) {
     delete els.mainMenuLists.dataset.suppressListClick;
@@ -3219,6 +3234,10 @@ els.mainMenuLists.addEventListener("click", event => {
     if (!mobileNavigationEnabled()) history.pushState({ overviewList: button.dataset.listId }, "");
   }
   openList(button.dataset.listId);
+  if (section) {
+    const target = els.list.querySelector(`[data-section-id="${CSS.escape(section.dataset.menuSectionId)}"]`);
+    target?.scrollIntoView({ block: "start" });
+  }
   recordMobileNavigation(true);
 });
 els.newListOpen.addEventListener("click", showNewListForm);
