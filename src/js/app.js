@@ -19,6 +19,12 @@ const systemThemeQuery = matchMedia("(prefers-color-scheme: dark)");
 let selectedTaskIds = new Set();
 let selectedTodayGroupIds = new Set();
 let selectedListIds = new Set();
+const allListsSearch = document.querySelector("#all-lists-search");
+const allListsArchive = { expanded: false, preference: "allListsArchiveExpanded", onToggle: updateArchiveListSelection };
+const allListsSearchArchive = { expanded: true, onToggle: updateArchiveListSelection };
+let allListsScroll = 0;
+function isAllLists() { return els.mainMenu.classList.contains("all-lists"); }
+function allListsFiltered() { return isAllLists() && Boolean(allListsSearch.value.trim()); }
 const mainMenuArchive = { expanded: false, preference: "mainMenuArchiveExpanded", onToggle: updateArchiveListSelection };
 const desktopArchive = { expanded: false, onToggle: updateArchiveListSelection };
 const listPickerArchive = { expanded: false, preference: "listPickerArchiveExpanded" };
@@ -468,6 +474,8 @@ async function initializeApp({ openStartScreen = false } = {}) {
   calendarRangeMode = await settingsDb.calendarRange();
   const archiveExpansion = await settingsDb.listArchiveExpansion();
   mainMenuArchive.expanded = archiveExpansion.mainMenu;
+  allListsArchive.expanded = archiveExpansion.allLists;
+  applyAllListsColumns(await settingsDb.allListsColumns());
   listPickerArchive.expanded = archiveExpansion.listPicker;
   const backupNaming = await settingsDb.backupNaming();
   els.backupPrefix.value = backupNaming.prefix;
@@ -3114,6 +3122,36 @@ els.mainMenuOpen.addEventListener("click", () => {
   if (selectedTaskIds.size) clearTaskSelection();
   openMainMenu();
 });
+for (const button of document.querySelectorAll("[data-all-lists-open]")) {
+  button.addEventListener("click", () => {
+    openMainMenu({ allLists: true });
+    recordMobileNavigation();
+  });
+}
+document.querySelector("#all-lists-back").addEventListener("click", () => {
+  openMainMenu();
+  recordMobileNavigation();
+});
+const allListsColumns = document.querySelector("#all-lists-columns");
+function applyAllListsColumns(count) {
+  allListsColumns.value = String(count);
+  els.mainMenu.style.setProperty("--all-lists-columns", count ? String(count) : "auto-fit");
+}
+allListsColumns.addEventListener("change", async () => {
+  const count = Number(allListsColumns.value);
+  applyAllListsColumns(count);
+  try {
+    await settingsDb.setAllListsColumns(count);
+  } catch {
+    applyAllListsColumns(await settingsDb.allListsColumns());
+    toast("Не вдалося зберегти кількість колонок");
+  }
+});
+allListsSearch.addEventListener("input", () => {
+  allListsSearchArchive.expanded = true;
+  renderListMenu();
+  els.mainMenuLists.scrollTop = 0;
+});
 els.mainMenuSelectionClose.addEventListener("click", clearListSelection);
 function openSelectedListsDeleteDialog() {
   els.listSelectionDeleteTitle.textContent = selectedListIds.size === 1 ? "Видалити список?" : `Видалити списки (${selectedListIds.size})?`;
@@ -3141,7 +3179,12 @@ els.mainMenuLists.addEventListener("click", event => {
     toggleListSelection(button.dataset.listId);
     return;
   }
+  if (isAllLists()) {
+    allListsScroll = els.mainMenuLists.scrollTop;
+    if (!mobileNavigationEnabled()) history.pushState({ overviewList: button.dataset.listId }, "");
+  }
   openList(button.dataset.listId);
+  recordMobileNavigation(true);
 });
 els.newListOpen.addEventListener("click", showNewListForm);
 els.newListCancel.addEventListener("click", () => hideNewListForm());
@@ -3258,6 +3301,9 @@ els.listDeleteCancel.addEventListener("click", () => {
 els.listDeleteConfirmButton.addEventListener("click", deleteActiveList);
 window.addEventListener("popstate", event => {
   if (mobileNavigationEnabled()) return;
+  if (event.state?.allLists) { openMainMenu({ fromHistory: true, allLists: true }); return; }
+  if (event.state?.overviewList) { openList(event.state.overviewList); return; }
+  if (event.state?.mainMenu && isAllLists()) { openMainMenu({ fromHistory: true }); return; }
   if (restoreDesktopSearchDialog(event.state)) return;
   if (event.state?.trash) { openTrash({ fromHistory: true, detailId: event.state.trashDetailId }); return; }
   if (!trashScreen.hidden) { closeTrash({ fromHistory: true }); return; }
@@ -3302,7 +3348,8 @@ enableHorizontalSwipe(els.mainMenu.querySelector(".main-menu-panel"), {
   onSwipe: closeMainMenu
 });
 enableListReordering({
-  onReorder: placement => reorderTaskLists({ ...placement, archiveState: mainMenuArchive }),
+  onReorder: placement => reorderTaskLists({ ...placement, archiveState: isAllLists() ? allListsArchive : mainMenuArchive }),
+  canReorder: () => !allListsFiltered(),
   isSelectionMode: () => selectedListIds.size > 0,
   isSelected: id => selectedListIds.has(id),
   onLongPress: selectList,
@@ -4821,6 +4868,7 @@ function mobileNavigationState() {
     listId: activeListId,
     projectId: !projectEls.screen.hidden ? activeProjectId : null,
     menu: menuOpen,
+    allLists: menuOpen && isAllLists(),
     search: openSearchDialogMode(),
     settings: settingsOpen,
     trash: !trashScreen.hidden,
@@ -4896,7 +4944,7 @@ async function restoreMobileNavigation(view) {
   try {
     const current = mobileNavigationState();
     if (current.search && !view.search) hideGlobalSearch();
-    const sameParent = ["screen", "listId", "projectId", "menu", "settings", "completed",
+    const sameParent = ["screen", "listId", "projectId", "menu", "allLists", "settings", "completed",
       "listEditor", "projectEditor", "taskEditor"].every(key => current[key] === view[key]);
     if (sameParent) {
       if (current.trash && !view.trash) closeTrash({ fromHistory: true });
@@ -4990,7 +5038,7 @@ async function restoreMobileNavigation(view) {
       openList(lists.some(list => list.id === view.listId) || isDayList(view.listId)
         ? view.listId : INBOX_LIST_ID);
     }
-    if (view.menu) openMainMenu();
+    if (view.menu) openMainMenu({ allLists: view.allLists });
     if (view.settings) openSettings();
     if (view.trash) openTrash({ fromHistory: true, detailId: view.trashDetail });
     if (view.completed) {

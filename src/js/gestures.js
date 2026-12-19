@@ -71,7 +71,7 @@ function enableKeyboardReorder({ container, items, idOf, selectedIds, reorder })
   });
 }
 
-function enableListReordering({ container = els.mainMenuLists, onReorder, isSelectionMode, isSelected, onLongPress, onSelectOnly, getSelectedIds }) {
+function enableListReordering({ container = els.mainMenuLists, canReorder = () => true, onReorder, isSelectionMode, isSelected, onLongPress, onSelectOnly, getSelectedIds }) {
   let gesture = null;
   let saving = false;
   let momentumFrame = null;
@@ -177,7 +177,11 @@ function enableListReordering({ container = els.mainMenuLists, onReorder, isSele
       const rect = item.getBoundingClientRect();
       const transform = getComputedStyle(item).transform;
       const offsetY = transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m42;
-      return clientY < rect.top - offsetY + rect.height / 2;
+      const top = rect.top - offsetY;
+      if (container === els.mainMenuLists && isAllLists() && !matchMedia("(max-width:759px)").matches) {
+        return clientY < top || (clientY <= top + rect.height && gesture.lastX < rect.left + rect.width / 2);
+      }
+      return clientY < top + rect.height / 2;
     }) || null;
     const beforeId = before?.dataset.listId || null;
     if (beforeId === gesture.lastBeforeId && destinationArchived === gesture.destinationArchived) return;
@@ -268,13 +272,13 @@ function enableListReordering({ container = els.mainMenuLists, onReorder, isSele
       updateInsertion(event.clientY);
       return;
     }
-    if (gesture.ready && distance > 6) {
+    if (canReorder() && gesture.ready && distance > 6) {
       event.preventDefault();
       container.dataset.suppressListClick = gesture.id;
       startDrag(event);
       return;
     }
-    if (isSelectionMode() && isSelected(gesture.id) && distance > 8) {
+    if (canReorder() && isSelectionMode() && isSelected(gesture.id) && distance > 8) {
       event.preventDefault();
       container.dataset.suppressListClick = gesture.id;
       startDrag(event);
@@ -339,6 +343,7 @@ function enableListReordering({ container = els.mainMenuLists, onReorder, isSele
   }, true);
   enableKeyboardReorder({ container,
     items: () => {
+      if (!canReorder()) return [];
       const rows = [...container.querySelectorAll('[data-list-kind="regular"]')];
       const groups = new Set(rows.filter(row => isSelected(row.dataset.listId)).map(row => row.dataset.listArchived));
       if (groups.size !== 1) return [];

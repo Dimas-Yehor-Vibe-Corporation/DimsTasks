@@ -1843,3 +1843,27 @@ body.project-editor-open .projects-overview { visibility:hidden; }
   }
   .description-icon:active,.swipe-row.lifted .task-card { transform:none; }
 }
+
+/* Усі списки */
+#all-lists-tools:not([hidden]) { display:flex; align-items:center; gap:8px; margin-bottom:10px; }
+#all-lists-search { flex:1; min-width:0; padding:10px 12px; border:1px solid var(--line); border-radius:12px; background:var(--surface); color:var(--text); font:inherit; }
+.all-lists .main-menu-header-actions,.all-lists .main-menu-task-totals,.all-lists #settings-open,
+.all-lists:has(.selection-mode) .main-menu-footer { display:none; }
+.all-lists:has(.selection-mode) #all-lists-tools { visibility:hidden; }
+.all-lists .main-menu-panel { width:100%; }
+.all-lists .main-menu-item { min-height:44px; min-width:0; padding:4px 8px; }
+.all-lists .main-menu-label { overflow-wrap:anywhere; font-weight:400; }
+.all-lists .main-menu-count,.all-lists .list-section-count { font-weight:400; }
+.all-lists .list-section-toggle,.all-lists .menu-action-label { font-weight:550; }
+.all-lists .main-menu-header h2 { font-weight:650; }
+.all-lists .list-archive-group { grid-column:1/-1; }
+.all-lists-columns-control { display:none; }
+@media (min-width:760px) {
+  .desktop-nav-list-header.desktop-nav-only { flex:0 0 44px; align-items:center; justify-content:space-between; padding-inline:10px; }
+  .all-lists .main-menu-header { padding-inline-start:50px; }
+  .all-lists-columns-control { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:.875rem; white-space:nowrap; }
+  #all-lists-columns { min-height:40px; padding:6px 8px; border:1px solid var(--line); border-radius:10px; color:var(--text); background:var(--surface); font:inherit; }
+  .all-lists:has(#all-lists-columns option:not([value="0"]):checked) :is(.main-menu-list,.list-archive-items) { grid-template-columns:repeat(var(--all-lists-columns),minmax(0,1fr)); }
+  .all-lists .main-menu-list,.all-lists .list-archive-items { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); align-items:start; gap:4px 12px; }
+  body:has(.all-lists.is-open) .desktop-list-selection { display:none; }
+}

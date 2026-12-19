@@ -499,7 +499,10 @@ function renderMainMenuLists(lists, activeListId, selectedIds = new Set(), tasks
   updateMainMenuTaskTotals(tasks, lists);
   const counts = taskCountsByList(tasks);
   updateMainMenuListSelection(selectedIds.size);
-  els.mainMenuLists.replaceChildren(...groupedListRows(lists, list => {
+  const query = allListsSearch.value.trim().toLocaleLowerCase("uk");
+  const visible = isAllLists() ? lists.filter(list => list.kind === "regular" && displayListTitle(list).toLocaleLowerCase("uk").includes(query)) : lists;
+  const archive = isAllLists() ? allListsArchive : mainMenuArchive;
+  els.mainMenuLists.replaceChildren(...groupedListRows(visible, list => {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "main-menu-item";
@@ -524,7 +527,12 @@ function renderMainMenuLists(lists, activeListId, selectedIds = new Set(), tasks
     label.textContent = displayListTitle(list);
     button.append(icon, count, label);
     return button;
-  }, els.mainMenuLists, mainMenuArchive));
+  }, els.mainMenuLists, allListsFiltered() ? allListsSearchArchive : archive));
+  if (isAllLists() && !visible.length) {
+    const empty = document.createElement("p");
+    empty.textContent = query ? "Списків не знайдено" : "Списків поки немає";
+    els.mainMenuLists.prepend(empty);
+  }
 }
 
 function updateMainMenuTaskTotals(tasks, lists) {
@@ -1237,9 +1245,15 @@ function hideNewListForm({ returnFocus = true } = {}) {
   if (returnFocus) els.newListOpen.focus({ preventScroll: true });
 }
 
-function openMainMenu({ fromHistory = false, slide = false } = {}) {
+function openMainMenu({ fromHistory = false, slide = false, allLists = false } = {}) {
+  const changed = isAllLists() !== allLists;
+  if (changed && isAllLists() && !els.mainMenu.hidden) allListsScroll = els.mainMenuLists.scrollTop;
+  els.mainMenu.classList.toggle("all-lists", allLists);
+  document.querySelector("#all-lists-tools").hidden = !allLists;
+  els.mainMenuHeading.textContent = allLists ? "Усі списки" : "Головне меню";
+  els.mainMenu.setAttribute("aria-label", els.mainMenuHeading.textContent);
   clearSearchDestination();
-  if (!els.mainMenu.classList.contains("is-open")) {
+  if (changed || !els.mainMenu.classList.contains("is-open")) {
     clearArchivedListSelection();
     renderListMenu();
   }
@@ -1252,7 +1266,8 @@ function openMainMenu({ fromHistory = false, slide = false } = {}) {
   setActivePrimaryNav("overview");
   document.body.classList.add("main-menu-open");
   els.mainMenuHeading.focus({ preventScroll: true });
-  if (!mobileNavigationEnabled() && !fromHistory) history.pushState({ mainMenu: true }, "");
+  if (allLists) els.mainMenuLists.scrollTop = allListsScroll;
+  if (!mobileNavigationEnabled() && !fromHistory) history.pushState({ mainMenu: true, allLists }, "");
 }
 
 function closeMainMenu({ fromHistory = false } = {}) {
