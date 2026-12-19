@@ -166,16 +166,30 @@ const scenarios = [
         createSection({ id: "first-section", listId: "section-list", title: "Перша", position: 0 }),
         createSection({ id: "archive-section", listId: "archived-section-list", title: "Минуле", position: 0 })
       ] });
+      await taskDb.insertBlock(() => ({ tasks: [
+        createTask({ title: "Завдання секції", listId: "section-list", sectionId: "first-section" }),
+        createTask({ title: "Інше завдання секції", listId: "section-list", sectionId: "first-section" }),
+        createTask({ title: "Завершене завдання", status: "completed", listId: "section-list", sectionId: "second-section" }),
+        createTask({ title: "Архівне завдання", listId: "archived-section-list", sectionId: "archive-section" })
+      ] }));
     });
     await reload(page);
     const menu = page.locator("#main-menu");
-    const links = menu.locator("[data-menu-section-id]");
+    const links = menu.locator("[data-menu-section-id] .menu-list-section-title");
+    const activeToggle = menu.locator(".active-lists-trigger");
     const gm = menu.locator(".menu-lists-heading .menu-sections-toggle");
     const vs = menu.locator("#all-lists-sections-toggle");
     await page.click("#main-menu-open");
     assert.equal(await gm.getAttribute("aria-expanded"), "false");
     await gm.click();
     assert.deepEqual(await links.allTextContents(), ["Перша", "Друга", "Минуле"]);
+    assert.deepEqual(await menu.locator(".menu-list-section-count").allTextContents(), ["2", "0", "1"]);
+    await activeToggle.click();
+    assert.equal(await activeToggle.getAttribute("aria-expanded"), "false");
+    await menu.locator('[data-list-id="section-list"]').waitFor({ state: "hidden" });
+    await activeToggle.click();
+    await menu.locator('[data-list-id="section-list"]').waitFor();
+    assert.equal(await activeToggle.getAttribute("aria-expanded"), "true");
     assert.equal(await menu.locator('[data-list-id="plain-list"] [data-menu-section-id]').count(), 0);
     await menu.locator(".list-archive-trigger").click();
     await menu.locator('[data-menu-section-id="archive-section"]').waitFor();
@@ -187,6 +201,10 @@ const scenarios = [
     await menu.locator("[data-all-lists-open]").click();
     assert.equal(await vs.getAttribute("aria-expanded"), "false");
     await vs.click();
+    await activeToggle.click();
+    await menu.locator('[data-list-id="section-list"]').waitFor({ state: "hidden" });
+    await activeToggle.click();
+    await menu.locator('[data-list-id="section-list"]').waitFor();
     await page.setViewportSize({ width: 1200, height: 900 });
     for (const view of ["stacked", "active-left"]) {
       await page.selectOption("#all-lists-view", view);

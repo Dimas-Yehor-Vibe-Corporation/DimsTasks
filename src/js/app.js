@@ -33,6 +33,18 @@ function toggleMenuSections() {
   try { localStorage.setItem(`dimsTasks.listSections.${key}`, String(listSectionVisibility[key])); } catch {}
   renderListMenu();
 }
+const activeListVisibility = { mainMenu: true, allLists: true };
+for (const key of Object.keys(activeListVisibility)) {
+  try { activeListVisibility[key] = localStorage.getItem(`dimsTasks.activeLists.${key}`) !== "false"; } catch {}
+}
+function activeMenuListsExpanded() {
+  return allListsFiltered() || activeListVisibility[isAllLists() ? "allLists" : "mainMenu"];
+}
+function rememberActiveMenuLists(expanded) {
+  const key = isAllLists() ? "allLists" : "mainMenu";
+  activeListVisibility[key] = expanded;
+  try { localStorage.setItem(`dimsTasks.activeLists.${key}`, String(expanded)); } catch {}
+}
 const allListsArchive = { expanded: false, preference: "allListsArchiveExpanded", onToggle: updateArchiveListSelection };
 const allListsSearchArchive = { expanded: true, onToggle: updateArchiveListSelection };
 let allListsScroll = 0;
@@ -1456,6 +1468,7 @@ async function reorderTaskLists({ selectedIds, beforeId, method, sourceArchived,
     if (changed.length) {
       diagnostics.order(diagnosticOp, "list", originals, changed, selectedIds);
       if (destinationArchived) rememberArchiveExpansion(archiveState, true);
+      else if (archiveState !== desktopArchive) rememberActiveMenuLists(true);
     }
     diagnostics.observe(diagnosticOp, renderListMenu);
     return changed.length > 0;
@@ -3398,7 +3411,7 @@ enableHorizontalSwipe(projectEls.overview, {
 });
 enableHorizontalSwipe(els.mainMenu.querySelector(".main-menu-panel"), {
   direction: "left",
-  canStart: event => selectedListIds.size === 0 && !event.target.closest(".main-menu-footer, [data-open-search], .list-archive-trigger"),
+  canStart: event => selectedListIds.size === 0 && !event.target.closest(".main-menu-footer, [data-open-search], .list-archive-trigger, .active-lists-trigger"),
   canComplete: () => selectedListIds.size === 0,
   onSwipe: closeMainMenu
 });

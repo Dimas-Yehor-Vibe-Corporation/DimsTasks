@@ -416,6 +416,15 @@ function taskCountsByList(tasks) {
   return counts;
 }
 
+function sectionTaskCounts(records) {
+  const counts = new Map();
+  for (const task of visibleProjectTasks(records, projects)) {
+    if (!task.sectionId || isTaskCompleted(task)) continue;
+    counts.set(task.sectionId, (counts.get(task.sectionId) || 0) + 1);
+  }
+  return counts;
+}
+
 function taskTodayActionLabel(manuallyToday, dueToday) {
   if (!manuallyToday) return "Додати до «Сьогодні»";
   return dueToday ? "Зняти ручне додавання" : "Прибрати зі «Сьогодні»";
@@ -506,6 +515,7 @@ function syncMenuSectionsToggle(button, expanded) {
 function renderMainMenuLists(lists, activeListId, selectedIds = new Set(), tasks = []) {
   updateMainMenuTaskTotals(tasks, lists);
   const counts = taskCountsByList(tasks);
+  const sectionCounts = sectionTaskCounts(tasks);
   updateMainMenuListSelection(selectedIds.size);
   const query = allListsSearch.value.trim().toLocaleLowerCase("uk");
   const visible = isAllLists() ? lists.filter(list => list.kind === "regular" && displayListTitle(list).toLocaleLowerCase("uk").includes(query)) : lists;
@@ -554,36 +564,60 @@ function renderMainMenuLists(lists, activeListId, selectedIds = new Set(), tasks
       glyph.setAttribute("aria-hidden", "true");
       const title = document.createElement("span");
       title.textContent = section.title;
-      link.append(glyph, title);
+      title.className = "menu-list-section-title";
+      const sectionCount = document.createElement("span");
+      sectionCount.className = "menu-list-section-count";
+      sectionCount.textContent = String(sectionCounts.get(section.id) || 0);
+      sectionCount.setAttribute("aria-label", `Завдань: ${sectionCount.textContent}`);
+      link.append(glyph, title, sectionCount);
       row.append(link);
     }
     return row;
   }, els.mainMenuLists, allListsFiltered() ? allListsSearchArchive : archive));
   const expanded = menuSectionsExpanded();
   syncMenuSectionsToggle(document.querySelector("#all-lists-sections-toggle"), expanded);
+  const activeGroup = document.createElement("div");
+  activeGroup.className = "menu-active-group";
+  const heading = document.createElement("div");
+  heading.className = "menu-lists-heading";
+  const active = document.createElement("div");
+  active.id = "menu-active-lists";
+  active.className = "all-lists-active";
+  const archiveGroup = els.mainMenuLists.querySelector(".list-archive-group");
+  active.append(...els.mainMenuLists.querySelectorAll(':scope > [data-list-kind="regular"]'));
+  const activeTrigger = document.createElement("button");
+  activeTrigger.type = "button";
+  activeTrigger.className = "active-lists-trigger list-section-toggle";
+  activeTrigger.setAttribute("aria-controls", active.id);
+  const activeLabel = document.createElement("span");
+  activeLabel.className = "list-section-label";
+  activeLabel.textContent = "Активні списки";
+  const activeCount = document.createElement("span");
+  activeCount.className = "list-section-count";
+  activeCount.textContent = String(active.children.length);
+  activeCount.setAttribute("aria-label", `Списків: ${active.children.length}`);
+  activeTrigger.append(activeLabel, activeCount);
+  heading.append(activeTrigger);
+  const activeExpanded = activeMenuListsExpanded();
+  activeTrigger.setAttribute("aria-expanded", String(activeExpanded));
+  active.hidden = !activeExpanded;
+  activeTrigger.disabled = Boolean(selectedIds.size) || allListsFiltered();
+  activeTrigger.addEventListener("click", () => {
+    rememberActiveMenuLists(!activeMenuListsExpanded());
+    renderListMenu();
+  });
   if (!isAllLists() && !selectedIds.size) {
-    const heading = document.createElement("div");
-    heading.className = "menu-lists-heading";
-    const title = document.createElement("h2");
-    title.textContent = "Списки";
     const toggle = document.createElement("button");
     toggle.type = "button";
     toggle.className = "menu-sections-toggle toolbar-action";
     toggle.setAttribute("aria-controls", "main-menu-lists");
     syncMenuSectionsToggle(toggle, expanded);
     toggle.addEventListener("click", toggleMenuSections);
-    heading.append(title, toggle);
-    const first = els.mainMenuLists.querySelector(':scope > [data-list-kind="regular"], :scope > .list-archive-group');
-    els.mainMenuLists.insertBefore(heading, first);
+    heading.append(toggle);
   }
-  if (isAllLists()) {
-    const active = document.createElement("div");
-    active.className = "all-lists-active";
-    const archiveGroup = els.mainMenuLists.querySelector(".list-archive-group");
-    active.append(...els.mainMenuLists.querySelectorAll(":scope > [data-list-id]"));
-    els.mainMenuLists.insertBefore(active, archiveGroup);
-    layoutAllListsColumns();
-  }
+  activeGroup.append(heading, active);
+  els.mainMenuLists.insertBefore(activeGroup, archiveGroup);
+  if (isAllLists()) layoutAllListsColumns();
   if (isAllLists() && !visible.length) {
     const empty = document.createElement("p");
     empty.textContent = query ? "Списків не знайдено" : "Списків поки немає";
@@ -611,6 +645,12 @@ function updateMainMenuTaskCounts(tasks, lists) {
     const count = item.querySelector(".main-menu-count");
     if (!count) continue;
     count.textContent = String(counts.get(item.dataset.listId) || 0);
+    count.setAttribute("aria-label", `Завдань: ${count.textContent}`);
+  }
+  const sectionCounts = sectionTaskCounts(tasks);
+  for (const link of els.mainMenuLists.querySelectorAll("[data-menu-section-id]")) {
+    const count = link.querySelector(".menu-list-section-count");
+    count.textContent = String(sectionCounts.get(link.dataset.menuSectionId) || 0);
     count.setAttribute("aria-label", `Завдань: ${count.textContent}`);
   }
   for (const item of document.querySelectorAll("#desktop-nav-lists [data-list-id]")) {

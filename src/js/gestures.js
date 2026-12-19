@@ -175,6 +175,10 @@ function enableListReordering({ container = els.mainMenuLists, canReorder = () =
       : clientY >= archiveHeader.getBoundingClientRect().top;
     if (destinationArchived) setArchiveGroupExpanded(archive, true);
     const destination = destinationArchived ? archiveItems : container.querySelector(".all-lists-active") || container;
+    if (!destinationArchived && destination !== container) {
+      destination.hidden = false;
+      destination.previousElementSibling?.querySelector(".active-lists-trigger")?.setAttribute("aria-expanded", "true");
+    }
     const candidates = [...destination.children]
       .filter(item => item.dataset.listKind === "regular" && !selectedIds.has(item.dataset.listId));
     const before = candidates.find(item => {
@@ -243,6 +247,8 @@ function enableListReordering({ container = els.mainMenuLists, canReorder = () =
       lastBeforeId: beforeId, sourceArchived, destinationArchived: sourceArchived,
       archive, archiveHeader, archiveItems: archive.querySelector(".list-archive-items"),
       archiveWasExpanded: archiveHeader.getAttribute("aria-expanded") === "true",
+      activePanel: container.querySelector(".all-lists-active"),
+      activeWasExpanded: !container.querySelector(".all-lists-active")?.hidden,
       offsetX: event.clientX - rect.left, offsetY: event.clientY - rect.top,
       currentX: rect.left, currentY: rect.top, targetX: rect.left, targetY: rect.top
     };
@@ -340,6 +346,10 @@ function enableListReordering({ container = els.mainMenuLists, canReorder = () =
       finished.selectedItems.forEach(item => item.classList.remove("drag-source"));
       container.classList.remove("dragging");
       setArchiveGroupExpanded(finished.archive, finished.archiveWasExpanded);
+      if (finished.activePanel) {
+        finished.activePanel.hidden = !finished.activeWasExpanded;
+        finished.activePanel.previousElementSibling?.querySelector(".active-lists-trigger")?.setAttribute("aria-expanded", String(finished.activeWasExpanded));
+      }
       if (container === els.mainMenuLists && isAllLists()) layoutAllListsColumns();
     }
   }
