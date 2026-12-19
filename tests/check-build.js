@@ -25,6 +25,19 @@ const sourcesValid = sources
   .map(name => compile(readFileSync(path.join(root, "src/js", name), "utf8"), `src/js/${name}`))
   .every(Boolean);
 
+// All files share one scope, so a second top-level function with the same name silently
+// replaces the first one instead of failing. Duplicate let/const fail in compile() below.
+const functionFiles = new Map();
+for (const name of sources) {
+  const code = readFileSync(path.join(root, "src/js", name), "utf8");
+  for (const match of code.matchAll(/^(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)/gm)) {
+    functionFiles.set(match[1], [...(functionFiles.get(match[1]) || []), `src/js/${name}`]);
+  }
+}
+for (const [name, files] of functionFiles) {
+  if (files.length > 1) failures.push(`Duplicate top-level function ${name}: ${files.join(", ")}`);
+}
+
 const html = readFileSync(path.join(root, "dist/index.html"), "utf8");
 const open = html.lastIndexOf("\n<script>\n");
 const close = html.lastIndexOf("\n</script>");
