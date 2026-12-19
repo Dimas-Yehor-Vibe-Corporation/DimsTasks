@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 376 438" width="376" height="438" role="img">
+<title>Підтвердження очищення</title>
+<g font-family="system-ui, Segoe UI, sans-serif">
+<rect x="0" y="0" width="376" height="438" rx="20" fill="#f6f5f3"/>
+<text x="21" y="56" font-size="32" fill="#3d5268" font-weight="400">‹</text>
+<text x="59" y="54" font-size="23" fill="#171717" font-weight="700">Кошик</text>
+<text x="344" y="52" font-size="23" fill="#3d5268" font-weight="400">⋯</text>
+<rect x="0" y="76" width="376" height="1" rx="0" fill="#e5e5e7"/>
+<rect x="15" y="94" width="346" height="52" rx="16" fill="#fff"/>
+<text x="30" y="126" font-size="15" fill="#171717" font-weight="650">Строк зберігання</text>
+<text x="263" y="126" font-size="15" fill="#3d5268" font-weight="400">7 днів  ›</text>
+<rect x="15" y="165" width="346" height="224" rx="16" fill="#fff"/>
+<text x="31" y="195" font-size="16" fill="#171717" font-weight="650">Оновити портфоліо</text>
+<text x="31" y="217" font-size="13" fill="#6f6f72" font-weight="400">Проєкт · 4 кроки</text>
+<text x="337" y="202" font-size="24" fill="#3d5268" font-weight="400">›</text>
+<text x="31" y="238" font-size="12" fill="#6f6f72" font-weight="400">Видалиться 17 грудня о 14:30</text>
+<rect x="30" y="251" width="316" height="1" rx="0" fill="#e5e5e7"/>
+<text x="31" y="276" font-size="16" fill="#171717" font-weight="650">Перевірити ціни</text>
+<text x="31" y="298" font-size="13" fill="#6f6f72" font-weight="400">Крок · Ремонт</text>
+<text x="337" y="283" font-size="24" fill="#3d5268" font-weight="400">›</text>
+<text x="31" y="317" font-size="12" fill="#6f6f72" font-weight="400">Видалиться 16 грудня о 18:10</text>
+<rect x="30" y="329" width="316" height="1" rx="0" fill="#e5e5e7"/>
+<text x="31" y="351" font-size="16" fill="#171717" font-weight="650">Замовити фільтри</text>
+<text x="31" y="373" font-size="13" fill="#6f6f72" font-weight="400">Завдання · Дім</text>
+<text x="337" y="358" font-size="24" fill="#3d5268" font-weight="400">›</text>
+<text x="31" y="383" font-size="12" fill="#6f6f72" font-weight="400">Видалиться 13 грудня о 09:15</text>
+<rect x="0" y="0" width="376" height="438" rx="20" fill="#171717" opacity=".45"/>
+<rect x="15" y="214" width="346" height="198" rx="16" fill="#fff"/>
+<text x="31" y="250" font-size="21" fill="#171717" font-weight="700">Очистити кошик?</text>
+<text x="31" y="280" font-size="14" fill="#6f6f72" font-weight="400">Буде видалено 3 записи разом із</text>
+<text x="31" y="301" font-size="14" fill="#6f6f72" font-weight="400">кроками видаленого проєкту.</text>
+<text x="31" y="322" font-size="14" fill="#6f6f72" font-weight="400">Відновити їх буде неможливо.</text>
+<rect x="31" y="347" width="122" height="44" rx="12" fill="#edf2f7"/>
+<text x="92" y="375" text-anchor="middle" font-size="14" font-weight="650" fill="#3d5268">Скасувати</text>
+<rect x="161" y="347" width="184" height="44" rx="12" fill="#a8261e"/>
+<text x="253" y="375" text-anchor="middle" font-size="14" font-weight="650" fill="#fff">Видалити назавжди</text>
+</g>
+</svg>

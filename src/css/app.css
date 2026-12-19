@@ -848,6 +848,12 @@ body.project-screen-open,body.project-editor-open,body.project-tasks-open { over
 .project-steps { padding:18px 0 24px; }
 .collapse-title-row { display:flex; align-items:center; gap:8px; min-width:0; }
 .collapse-title-row > :is(h1,h2) { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.page-title-row:has(> .list-editor-open:not([hidden])) #current-list-heading { overflow:visible; white-space:normal; overflow-wrap:anywhere; }
+@media (min-width:760px) {
+  .page-title-row:has(> .list-editor-open:not([hidden])) #current-list-heading { cursor:pointer; }
+  #current-list-heading:has(input) { flex:1; }
+  #current-list-heading input { width:100%; min-width:0; padding:0; border:0; border-radius:4px; outline:2px solid var(--accent); background:var(--surface); color:var(--text); font:inherit; letter-spacing:inherit; cursor:text; }
+}
 .collapse-all { display:grid; place-items:center; flex:none; width:44px; height:36px; padding:0; border:0; border-radius:12px; background:var(--control); color:var(--text); cursor:pointer; }
 .collapse-all[hidden] { display:none; }
 .collapse-all[aria-expanded="false"] .collapse-in,.collapse-all[aria-expanded="true"] .collapse-out { display:none; }

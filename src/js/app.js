@@ -1237,6 +1237,68 @@ function closeListEditor({ fromHistory = false } = {}) {
   if (!mobileNavigationEnabled() && !fromHistory && history.state?.listEditor) history.back();
 }
 
+async function persistListEdit(list, updated, diagnosticOp) {
+  await diagnostics.bind(diagnosticOp, listDb.editMany)([updated], [list]);
+  lists = lists.map(item => item.id === updated.id ? updated : item).sort(compareLists);
+  renderListNavigation();
+  renderCurrentTasks();
+}
+
+function editListHeading() {
+  const list = activeList();
+  const heading = els.currentListHeading;
+  if (!desktopNavMedia.matches || list?.kind !== "regular" || heading.querySelector("input")) return;
+
+  const input = document.createElement("input");
+  input.type = "text";
+  input.maxLength = 80;
+  input.value = displayListTitle(list);
+  input.setAttribute("aria-label", "Назва списку");
+  heading.replaceChildren(input);
+  input.focus();
+  input.select();
+
+  function cancel() {
+    input.disabled = true;
+    if (input.isConnected) heading.textContent = displayListTitle(activeList());
+  }
+
+  async function save() {
+    if (!input.isConnected || input.disabled) return;
+    const title = input.value.trim();
+    const error = !title ? "Введіть назву списку" :
+      listTitleTaken(lists, title, list.id) ? "Список із такою назвою вже існує" : "";
+    if (error) {
+      cancel();
+      toast(error);
+      return;
+    }
+    if (title === displayListTitle(list)) {
+      cancel();
+      return;
+    }
+    input.disabled = true;
+    const diagnosticOp = diagnostics.start("list.rename");
+    try {
+      await persistListEdit(list, { ...list, title, updatedAt: nowIso() }, diagnosticOp);
+      toast("Назву списку збережено");
+    } catch (error) {
+      diagnostics.error(diagnosticOp, error);
+      cancel();
+      toast("Не вдалося зберегти список. Спробуйте ще раз.");
+    }
+  }
+
+  input.addEventListener("keydown", event => {
+    if (event.isComposing) return;
+    if (event.key !== "Enter" && event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.key === "Escape") cancel();
+    else save();
+  });
+  input.addEventListener("blur", save);
+}
 async function saveActiveListName(event, { fromHistory = false } = {}) {
   const diagnosticOp = diagnostics.start("list.rename");
   event?.preventDefault();
@@ -1260,10 +1322,7 @@ async function saveActiveListName(event, { fromHistory = false } = {}) {
   else if (color === "") delete customFields.accentColor;
   const updated = { ...list, title, customFields, isListArchived: isArchived, updatedAt: new Date().toISOString() };
   try {
-    await diagnostics.bind(diagnosticOp, listDb.editMany)([updated], [list]);
-    lists = lists.map(item => item.id === updated.id ? updated : item).sort(compareLists);
-    renderListNavigation();
-    renderCurrentTasks();
+    await persistListEdit(list, updated, diagnosticOp);
     closeListEditor({ fromHistory });
     toast("Налаштування списку збережено");
   } catch (_error) { diagnostics.error(diagnosticOp, _error);
@@ -3135,6 +3194,7 @@ els.backupMerge.addEventListener("click", () => applyBackup("merge"));
 els.backupReplace.addEventListener("click", () => applyBackup("replace"));
 els.backupCancel.addEventListener("click", () => { diagnostics.capture("operation.cancelled", diagnostics.start("backup.import")); clearBackupSelection(); els.backupStatus.textContent = "Імпорт скасовано"; });
 els.listEditorOpen.addEventListener("click", openListEditor);
+els.currentListHeading.addEventListener("click", editListHeading);
 els.listEditorClose.addEventListener("click", saveActiveListName);
 els.listEditorForm.addEventListener("submit", saveActiveListName);
 els.listEditorName.addEventListener("input", () => showListEditorError());

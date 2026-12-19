@@ -13,7 +13,7 @@ Local-first PWA task manager. All user-facing text is in Ukrainian. Mobile-first
 
 - `<python> scripts/build.py` → `dist/`. The script runs from any directory. Run it after every completed change.
 - Edit only `src/`, `static/`, `tests/`, and `docs/`. `dist/` is generated: never edit or commit it.
-- JS order is set in `scripts/build.py` (source of truth): db → model → import-export → ui → projects → app. Add new JS files to that list. CSS order: tokens → base → app.
+- The authoritative JS order is `JS_FILES` in `scripts/build.py`. Add new JS files to that list. See [docs/code-map.md](docs/code-map.md) for responsibilities. CSS order: tokens → base → app.
 - `dist/` has only `index.html` (CSS and JS inlined), `service-worker.js`, `manifest.webmanifest`, `icons/`. There is no `app.js`, so never run `node --check` on `dist/`.
 - CI builds with `python scripts/build.py` on Linux. Leave it unchanged.
 
@@ -70,6 +70,8 @@ For every Level 3 check, automatically run the browser smoke suite on the branch
 
 **Report:** the level that ran, what was checked, the result, and what was skipped with the exact reason.
 
+**Manual checklists:** Use a concise two-level numbered list in Ukrainian. Group checks by flow. For each check, give the shortest click path and the expected result. Mention setup once and only if needed. Combine repeated checks across screens and link the build when applicable.
+
 Never use Browser Use or Computer Use for verification. They load large instructions and cannot reach localhost in this setup.
 
 ## File format
@@ -88,7 +90,13 @@ Files in `src/` use CRLF. Do not convert or investigate line endings. For `git d
 
 Push to `main` triggers `.github/workflows/pages.yml`, which builds `dist/` and publishes to Pages. Push, repository changes, and Pages settings only with the user's direct permission.
 
-## Screen abbreviations (Cyrillic, used in my prompts)
+Write prompts in English inside code blocks and ask for replies in Ukrainian. Keep project abbreviations in Ukrainian and programming and web design terms in English.
+
+## Abbreviations (Cyrillic, used in my prompts)
+
+- ЖА: журнал агентів, the [DimsTasks agent log in Google Docs](https://docs.google.com/document/d/1sN5kuQKRuEUP7LLrSEseK_q6hS9HL-PuLHZ79fl2mwQ/edit).
+- Пропо: таблиця проблем та побажань, the [DimsTasks spreadsheet in Google Sheets](https://docs.google.com/spreadsheets/d/16bF9biC-FwvAj3D7nUulHnLAyH4GITtZsu-YZ3-Uzzg/edit?gid=0#gid=0).
+  - Коли додаєш новий запис у Пропо, присвой йому наступний послідовний номер у колонці «№». Зберігай номери наявних записів і не використовуй повторно номери видалених записів.
 
 - ВП: all projects. Screen opened from the bottom navigation bar, lists projects.
 - КП: a specific project. Opened by tapping a project on ВП.
@@ -102,6 +110,8 @@ Push to `main` triggers `.github/workflows/pages.yml`, which builds `dist/` and 
 - КоГр: colored task groups in the «Сьогодні» and «Завтра» lists.
 - ПаВи: selection panel, the row of visible action icons shown when an item is selected.
 - МеДО: menu of additional options, opened with the three-dot button at the top while an item (for example, a task card) is selected. Separate from the contextual action icons shown for the selection.
+- ГПо: global search screen opened from ГМ. Its search functionality largely overlaps with МоПо.
+- МоПо: quick task search modal, opened from «Сьогодні».
 - ПалС: Палітра скорочена.
 
 The prefix «На» always means settings.
