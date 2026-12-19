@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="485" viewBox="0 0 1040 485" role="img" aria-labelledby="title">
+<title id="title">Три варіанти кнопок пагінації для вкладки «Скоро»</title>
+<style>
+text{font-family:system-ui,"Segoe UI",sans-serif;fill:#111} .muted{fill:#6f6f72} .action{fill:#3d5268;font-size:14px;font-weight:600}
+</style>
+<defs>
+<path id="up" d="m0 3 4-4 4 4" fill="none" stroke="#3d5268" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="down" d="m0 -1 4 4 4-4" fill="none" stroke="#3d5268" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+<g id="feed">
+ <text x="17" y="41" font-size="22" font-weight="700">Скоро</text>
+ <text x="17" y="70" font-size="14" font-weight="650">грудень 2026 р.</text>
+ <text x="287" y="70" text-anchor="end" font-size="13" font-weight="650">Сьогодні</text>
+ <path d="M132 89h40" stroke="#6f6f72" stroke-width="5" stroke-linecap="round"/>
+ <rect x="16" y="161" width="168" height="30" rx="10" fill="#edf2f7"/>
+ <text x="26" y="181" style="fill:#3d5268" font-size="13" font-weight="600">Сьогодні · 14 грудня</text>
+ <rect x="16" y="199" width="272" height="53" rx="22" fill="#fff" stroke="#e5e5e7"/>
+ <circle cx="38" cy="226" r="8" fill="none" stroke="#aaa" stroke-width="1.5"/>
+ <text x="55" y="231" font-size="14">Розібрати нотатки</text>
+ <g fill="#aaa"><circle cx="145" cy="275" r="1.5"/><circle cx="152" cy="275" r="1.5"/><circle cx="159" cy="275" r="1.5"/></g>
+ <text x="18" y="309" font-size="13" font-weight="600">14 січня, четвер</text>
+</g>
+</defs>
+<rect width="1040" height="485" fill="#fff"/>
+<text x="32" y="44" font-size="25" font-weight="700">Кнопки пагінації в «Скоро»</text>
+<g transform="translate(32 0)"><text y="87" font-size="16" font-weight="650">Рядок на межі дат</text><g transform="translate(0 105)"><rect width="304" height="367" rx="22" fill="#f6f5f3" stroke="#e5e5e7"/><use href="#feed"/><path d="M16 129h42m188 0h42" stroke="#d6d6da"/><use href="#up" x="72" y="128"/><text class="action" x="89" y="134">Попередній тиждень</text><path d="M16 338h42m188 0h42" stroke="#d6d6da"/><use href="#down" x="72" y="337"/><text class="action" x="89" y="343">Наступний місяць</text></g></g><g transform="translate(368 0)"><text y="87" font-size="16" font-weight="650">Компактна кнопка</text><g transform="translate(0 105)"><rect width="304" height="367" rx="22" fill="#f6f5f3" stroke="#e5e5e7"/><use href="#feed"/><rect x="56" y="107" width="192" height="44" rx="22" fill="#fff" stroke="#e5e5e7"/><use href="#up" x="74" y="128"/><text class="action" x="91" y="134">Попередній тиждень</text><rect x="56" y="316" width="192" height="44" rx="22" fill="#fff" stroke="#e5e5e7"/><use href="#down" x="74" y="337"/><text class="action" x="91" y="343">Наступний місяць</text></g></g><g transform="translate(704 0)"><text y="87" font-size="16" font-weight="650">Кнопка на ширину стрічки</text><g transform="translate(0 105)"><rect width="304" height="367" rx="22" fill="#f6f5f3" stroke="#e5e5e7"/><use href="#feed"/><rect x="16" y="107" width="272" height="44" rx="12" fill="#edf2f7"/><text class="action" x="30" y="134">Попередній тиждень</text><use href="#up" x="264" y="128"/><rect x="16" y="316" width="272" height="44" rx="12" fill="#edf2f7"/><text class="action" x="30" y="343">Наступний місяць</text><use href="#down" x="264" y="337"/></g></g></svg>

@@ -25,7 +25,7 @@ const { openTestApp } = require("./e2e-helper");
       await select.selectOption(mode);
       await page.waitForFunction(mode => todayTaskCreationMode === mode, mode);
       await page.click("#settings-close");
-      await page.click("#main-menu-close");
+      await page.click('#main-menu-open[aria-expanded="true"]');
       await page.click("#nav-today");
     }
     await page.click("#nav-today");

@@ -494,6 +494,20 @@ test("Today creation modes apply the selected default date and sun fields", () =
   }
 });
 
+test("Today selection switches between a sun and today's due date", () => {
+  const date = "2026-01-01";
+  const otherDate = "2026-01-02";
+  const toggle = vm.runInContext("toggleTodayTaskDates", context);
+  const sun = { addedToTodayDate: date, dueDate: null, dueTime: null };
+  const other = { ...sun, dueDate: otherDate, dueTime: "12:00" };
+  const due = { addedToTodayDate: null, dueDate: date, dueTime: null };
+  const fields = tasks => Array.from(tasks, ({ updatedAt, ...task }) => task);
+  assert.deepEqual(fields(toggle([sun, other], date, "now")), [due, due]);
+  assert.deepEqual(fields(toggle([due, { ...due, dueTime: "09:00" }], date, "now")), [sun, sun]);
+  assert.deepEqual(fields(toggle([sun, due, other, { ...due, addedToTodayDate: date }], date, "now")),
+    [sun, sun, other, sun]);
+});
+
 test("backup preserves the Today creation mode and accepts previous workflow settings", async () => {
   const workflow = { ...base("workflow"), returnOverdueToInbox: false };
   const payload = { format: "local-first-pwa-backup", appId: "dims-tasks", formatVersion: BACKUP_FORMAT_VERSION, data };
@@ -515,7 +529,7 @@ test("backup 31 round-trips valid project list sections and safely reads older p
   context.appDb.exportAll = async () => current;
   t.after(() => { delete context.appDb.exportAll; });
   const payload = JSON.parse(await (await prepareBackup()).blob.text());
-  assert.equal(payload.formatVersion, 34);
+  assert.equal(payload.formatVersion, 35);
   assert.equal(payload.data.projects[0].defaultListSectionId, "prep");
   const imported = await parseBackup(file(payload));
   assert.equal(imported.projects[0].defaultListSectionId, "prep");

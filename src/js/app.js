@@ -10,6 +10,7 @@ let showCompletedProjects = false;
 let inboxContinuousAdd = false;
 let taskDescriptionExpanded = true;
 let searchActiveListsFirst = true;
+let showEarliestGroupTime = true;
 let todayTaskCreationMode = "sun";
 let startScreen = "inbox";
 let manualTheme = "light";
@@ -18,6 +19,37 @@ const systemThemeQuery = matchMedia("(prefers-color-scheme: dark)");
 let selectedTaskIds = new Set();
 let selectedTodayGroupIds = new Set();
 let selectedListIds = new Set();
+const allListsSearch = document.querySelector("#all-lists-search");
+const listSectionVisibility = { mainMenu: false, allLists: false };
+for (const key of Object.keys(listSectionVisibility)) {
+  try { listSectionVisibility[key] = localStorage.getItem(`dimsTasks.listSections.${key}`) === "true"; } catch {}
+}
+function menuSectionsExpanded() {
+  return listSectionVisibility[isAllLists() ? "allLists" : "mainMenu"];
+}
+function toggleMenuSections() {
+  const key = isAllLists() ? "allLists" : "mainMenu";
+  listSectionVisibility[key] = !listSectionVisibility[key];
+  try { localStorage.setItem(`dimsTasks.listSections.${key}`, String(listSectionVisibility[key])); } catch {}
+  renderListMenu();
+}
+const activeListVisibility = { mainMenu: true, allLists: true };
+for (const key of Object.keys(activeListVisibility)) {
+  try { activeListVisibility[key] = localStorage.getItem(`dimsTasks.activeLists.${key}`) !== "false"; } catch {}
+}
+function activeMenuListsExpanded() {
+  return allListsFiltered() || activeListVisibility[isAllLists() ? "allLists" : "mainMenu"];
+}
+function rememberActiveMenuLists(expanded) {
+  const key = isAllLists() ? "allLists" : "mainMenu";
+  activeListVisibility[key] = expanded;
+  try { localStorage.setItem(`dimsTasks.activeLists.${key}`, String(expanded)); } catch {}
+}
+const allListsArchive = { expanded: false, preference: "allListsArchiveExpanded", onToggle: updateArchiveListSelection };
+const allListsSearchArchive = { expanded: true, onToggle: updateArchiveListSelection };
+let allListsScroll = 0;
+function isAllLists() { return els.mainMenu.classList.contains("all-lists"); }
+function allListsFiltered() { return isAllLists() && Boolean(allListsSearch.value.trim()); }
 const mainMenuArchive = { expanded: false, preference: "mainMenuArchiveExpanded", onToggle: updateArchiveListSelection };
 const desktopArchive = { expanded: false, onToggle: updateArchiveListSelection };
 const listPickerArchive = { expanded: false, preference: "listPickerArchiveExpanded" };
@@ -187,7 +219,7 @@ function renderCurrentTasks() {
     isDayList() && todayLayout?.date === activePlanDate() ? todayLayout : null, selectedTodayGroupIds,
     sections);
   syncListSectionSelection();
-  updateMainMenuTaskCounts(tasks);
+  updateMainMenuTaskCounts(tasks, lists);
   renderProjects();
   els.daySwitch.hidden = !isDayList();
   els.daySwitch.textContent = activeListId === TOMORROW_LIST_ID ? "← Сьогодні" : "Завтра →";
@@ -461,11 +493,16 @@ async function initializeApp({ openStartScreen = false } = {}) {
   inboxContinuousAdd = await settingsDb.inboxContinuousAdd();
   taskDescriptionExpanded = await settingsDb.taskDescriptionExpanded();
   searchActiveListsFirst = await settingsDb.searchActiveListsFirst();
+  showEarliestGroupTime = await settingsDb.showEarliestGroupTime();
   todayTaskCreationMode = await settingsDb.todayTaskCreationMode();
   startScreen = await settingsDb.startScreen();
   calendarRangeMode = await settingsDb.calendarRange();
   const archiveExpansion = await settingsDb.listArchiveExpansion();
   mainMenuArchive.expanded = archiveExpansion.mainMenu;
+  allListsArchive.expanded = archiveExpansion.allLists;
+  applyAllListsColumns(await settingsDb.allListsColumns());
+  allListsView.value = await settingsDb.allListsView();
+  layoutAllListsColumns();
   listPickerArchive.expanded = archiveExpansion.listPicker;
   const backupNaming = await settingsDb.backupNaming();
   els.backupPrefix.value = backupNaming.prefix;
@@ -477,6 +514,7 @@ async function initializeApp({ openStartScreen = false } = {}) {
   els.inboxContinuousAddToggle.checked = inboxContinuousAdd;
   els.taskDescriptionExpandedToggle.checked = taskDescriptionExpanded;
   els.searchActiveListsFirstToggle.checked = searchActiveListsFirst;
+  els.showEarliestGroupTimeToggle.checked = showEarliestGroupTime;
   els.todayTaskCreationSelect.value = todayTaskCreationMode;
   els.startScreenSelect.value = startScreen;
   els.calendarRangeSelect.value = calendarRangeMode;
@@ -1159,8 +1197,9 @@ async function changeListSections(transform, expectedListId = activeListId) {
     renderCompletedTasks();
     return true;
   } catch (error) { diagnostics.error(diagnosticOp, error);
-    const field = document.querySelector(projectEls.sectionActionDialog.open ? "#project-section-action-error" : "#project-section-picker-error");
-    if (projectEls.sectionActionDialog.open || projectEls.sectionsDialog.open) {
+    const field = projectEls.newSectionDialog.open ? projectEls.newSectionError
+      : document.querySelector(projectEls.sectionActionDialog.open ? "#project-section-action-error" : "#project-section-picker-error");
+    if (projectEls.newSectionDialog.open || projectEls.sectionActionDialog.open || projectEls.sectionsDialog.open) {
       field.textContent = error.message || "Не вдалося змінити секції";
       field.hidden = false;
     } else toast("Не вдалося змінити секції");
@@ -1207,6 +1246,7 @@ function openListEditor() {
   els.listDeleteConfirm.hidden = true;
   showListEditorError();
   els.listEditor.hidden = false;
+  renderRecordTimestamps(document.getElementById("list-timestamps"), list, false);
   els.listEditor.classList.remove("is-open");
   els.listEditorOpen.setAttribute("aria-expanded", "true");
   document.body.classList.add("list-editor-open");
@@ -1233,6 +1273,68 @@ function closeListEditor({ fromHistory = false } = {}) {
   if (!mobileNavigationEnabled() && !fromHistory && history.state?.listEditor) history.back();
 }
 
+async function persistListEdit(list, updated, diagnosticOp) {
+  await diagnostics.bind(diagnosticOp, listDb.editMany)([updated], [list]);
+  lists = lists.map(item => item.id === updated.id ? stampMeaningfulEdit(list, updated) : item).sort(compareLists);
+  renderListNavigation();
+  renderCurrentTasks();
+}
+
+function editListHeading() {
+  const list = activeList();
+  const heading = els.currentListHeading;
+  if (!desktopNavMedia.matches || list?.kind !== "regular" || heading.querySelector("input")) return;
+
+  const input = document.createElement("input");
+  input.type = "text";
+  input.maxLength = 80;
+  input.value = displayListTitle(list);
+  input.setAttribute("aria-label", "Назва списку");
+  heading.replaceChildren(input);
+  input.focus();
+  input.select();
+
+  function cancel() {
+    input.disabled = true;
+    if (input.isConnected) heading.textContent = displayListTitle(activeList());
+  }
+
+  async function save() {
+    if (!input.isConnected || input.disabled) return;
+    const title = input.value.trim();
+    const error = !title ? "Введіть назву списку" :
+      listTitleTaken(lists, title, list.id) ? "Список із такою назвою вже існує" : "";
+    if (error) {
+      cancel();
+      toast(error);
+      return;
+    }
+    if (title === displayListTitle(list)) {
+      cancel();
+      return;
+    }
+    input.disabled = true;
+    const diagnosticOp = diagnostics.start("list.rename");
+    try {
+      await persistListEdit(list, { ...list, title, updatedAt: nowIso() }, diagnosticOp);
+      toast("Назву списку збережено");
+    } catch (error) {
+      diagnostics.error(diagnosticOp, error);
+      cancel();
+      toast("Не вдалося зберегти список. Спробуйте ще раз.");
+    }
+  }
+
+  input.addEventListener("keydown", event => {
+    if (event.isComposing) return;
+    if (event.key !== "Enter" && event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.key === "Escape") cancel();
+    else save();
+  });
+  input.addEventListener("blur", save);
+}
 async function saveActiveListName(event, { fromHistory = false } = {}) {
   const diagnosticOp = diagnostics.start("list.rename");
   event?.preventDefault();
@@ -1256,10 +1358,7 @@ async function saveActiveListName(event, { fromHistory = false } = {}) {
   else if (color === "") delete customFields.accentColor;
   const updated = { ...list, title, customFields, isListArchived: isArchived, updatedAt: new Date().toISOString() };
   try {
-    await diagnostics.bind(diagnosticOp, listDb.editMany)([updated], [list]);
-    lists = lists.map(item => item.id === updated.id ? updated : item).sort(compareLists);
-    renderListNavigation();
-    renderCurrentTasks();
+    await persistListEdit(list, updated, diagnosticOp);
     closeListEditor({ fromHistory });
     toast("Налаштування списку збережено");
   } catch (_error) { diagnostics.error(diagnosticOp, _error);
@@ -1369,6 +1468,7 @@ async function reorderTaskLists({ selectedIds, beforeId, method, sourceArchived,
     if (changed.length) {
       diagnostics.order(diagnosticOp, "list", originals, changed, selectedIds);
       if (destinationArchived) rememberArchiveExpansion(archiveState, true);
+      else if (archiveState !== desktopArchive) rememberActiveMenuLists(true);
     }
     diagnostics.observe(diagnosticOp, renderListMenu);
     return changed.length > 0;
@@ -2808,11 +2908,58 @@ desktopNewListForm.addEventListener("submit", async event => {
 const desktopNavToggle = document.querySelector("#desktop-nav-toggle");
 const desktopNav = document.querySelector("#primary-nav");
 const desktopNavMedia = matchMedia("(min-width: 760px)");
+const desktopNavResize = document.querySelector("#desktop-nav-resize");
+const desktopNavWidthKey = "dimstasks-desktop-nav-width";
+const desktopNavStyle = document.documentElement.style;
+let desktopNavDrag = null;
+try {
+  const width = Number(localStorage.getItem(desktopNavWidthKey));
+  if (Number.isFinite(width) && width > 0) desktopNavStyle.setProperty("--desktop-nav-preferred-width", `${width}px`);
+} catch {}
+function finishDesktopNavResize(save) {
+  if (!desktopNavDrag) return;
+  const { pointerId, previousWidth } = desktopNavDrag;
+  desktopNavDrag = null;
+  if (save) {
+    try { localStorage.setItem(desktopNavWidthKey, String(desktopNav.offsetWidth)); } catch {}
+  } else {
+    desktopNavStyle.setProperty("--desktop-nav-preferred-width", previousWidth);
+  }
+  document.body.classList.remove("desktop-nav-resizing");
+  if (desktopNavResize.hasPointerCapture(pointerId)) desktopNavResize.releasePointerCapture(pointerId);
+}
+desktopNavResize.addEventListener("pointerdown", event => {
+  if (!desktopNavMedia.matches || desktopNav.inert || event.button !== 0 || desktopNavDrag) return;
+  event.preventDefault();
+  event.stopPropagation();
+  desktopNavDrag = {
+    pointerId: event.pointerId,
+    startX: event.clientX,
+    startWidth: desktopNav.offsetWidth,
+    previousWidth: desktopNavStyle.getPropertyValue("--desktop-nav-preferred-width")
+  };
+  desktopNavResize.setPointerCapture(event.pointerId);
+  document.body.classList.add("desktop-nav-resizing");
+});
+desktopNavResize.addEventListener("pointermove", event => {
+  if (desktopNavDrag?.pointerId !== event.pointerId) return;
+  const width = Math.max(280, Math.min(520, innerWidth * 0.45, desktopNavDrag.startWidth + event.clientX - desktopNavDrag.startX));
+  desktopNavStyle.setProperty("--desktop-nav-preferred-width", `${width}px`);
+});
+desktopNavResize.addEventListener("pointerup", event => {
+  if (desktopNavDrag?.pointerId === event.pointerId) finishDesktopNavResize(true);
+});
+for (const type of ["pointercancel", "lostpointercapture"]) {
+  desktopNavResize.addEventListener(type, event => {
+    if (desktopNavDrag?.pointerId === event.pointerId) finishDesktopNavResize(false);
+  });
+}
 function syncDesktopNav() {
   const collapsed = document.body.classList.contains("desktop-nav-collapsed");
   desktopNavToggle.setAttribute("aria-expanded", String(!collapsed));
   desktopNavToggle.setAttribute("aria-label", collapsed ? "Розгорнути бічну навігацію" : "Згорнути бічну навігацію");
   desktopNav.inert = desktopNavMedia.matches && collapsed;
+  if (collapsed || !desktopNavMedia.matches) finishDesktopNavResize(false);
 }
 desktopNavToggle.addEventListener("click", () => {
   document.body.classList.toggle("desktop-nav-collapsed");
@@ -2996,12 +3143,77 @@ document.querySelector("#clear-data-form").addEventListener("submit", async even
 clearDataDialog.addEventListener("click", event => { if (event.target === clearDataDialog) clearDataDialog.close(); });
  els.navUpcoming.addEventListener("click", openUpcoming);
 els.mainMenuOpen.addEventListener("click", () => {
+  if (els.mainMenu.classList.contains("is-open")) {
+    if (selectedListIds.size) clearListSelection();
+    closeMainMenu();
+    return;
+  }
   if (selectedTaskIds.size) clearTaskSelection();
   openMainMenu();
 });
-els.mainMenuClose.addEventListener("click", () => {
-  if (selectedListIds.size) clearListSelection();
-  closeMainMenu();
+for (const button of document.querySelectorAll("[data-all-lists-open]")) {
+  button.addEventListener("click", () => {
+    openMainMenu({ allLists: true });
+    recordMobileNavigation();
+  });
+}
+document.querySelector("#all-lists-back").addEventListener("click", () => {
+  openMainMenu();
+  recordMobileNavigation();
+});
+const allListsColumns = document.querySelector("#all-lists-columns");
+const allListsView = document.querySelector("#all-lists-view");
+function layoutAllListsColumns() {
+  const nav = els.mainMenuLists;
+  const width = nav.clientWidth;
+  if (!isAllLists() || !width) return;
+  const count = matchMedia("(min-width:760px)").matches
+    ? Number(allListsColumns.value) || Math.max(1, Math.floor((width + 12) / 272)) : 1;
+  const split = allListsView.value === "active-left" && count > 1;
+  nav.classList.toggle("all-lists-split", split);
+  nav.style.setProperty("--total-columns", count);
+  for (const group of nav.querySelectorAll(".all-lists-active,.list-archive-items")) {
+    const groupCount = split ? (group.classList.contains("all-lists-active") ? 1 : count - 1) : count;
+    const rows = [...group.children].filter(row => !row.classList.contains("drag-source")).length;
+    group.style.setProperty("--column-count", groupCount);
+    group.style.setProperty("--row-count", Math.max(1, Math.ceil(rows / groupCount)));
+  }
+}
+new ResizeObserver(layoutAllListsColumns).observe(els.mainMenuLists);
+function applyAllListsColumns(count) {
+  allListsColumns.value = String(count);
+  layoutAllListsColumns();
+}
+allListsColumns.addEventListener("change", async () => {
+  const count = Number(allListsColumns.value);
+  applyAllListsColumns(count);
+  try {
+    await settingsDb.setAllListsColumns(count);
+  } catch {
+    applyAllListsColumns(await settingsDb.allListsColumns());
+    toast("Не вдалося зберегти кількість колонок");
+  }
+});
+allListsView.addEventListener("change", async () => {
+  const view = allListsView.value;
+  if (view === "active-left" && !allListsArchive.expanded) {
+    rememberArchiveExpansion(allListsArchive, true);
+    renderListMenu();
+  }
+  layoutAllListsColumns();
+  try {
+    await settingsDb.setAllListsView(view);
+  } catch {
+    allListsView.value = await settingsDb.allListsView();
+    layoutAllListsColumns();
+    toast("Не вдалося зберегти режим перегляду");
+  }
+});
+document.querySelector("#all-lists-sections-toggle").addEventListener("click", toggleMenuSections);
+allListsSearch.addEventListener("input", () => {
+  allListsSearchArchive.expanded = true;
+  renderListMenu();
+  els.mainMenuLists.scrollTop = 0;
 });
 els.mainMenuSelectionClose.addEventListener("click", clearListSelection);
 function openSelectedListsDeleteDialog() {
@@ -3019,6 +3231,7 @@ els.listSelectionDeleteCancel.addEventListener("click", closeSelectedListsDelete
 els.listSelectionDeleteConfirm.addEventListener("click", deleteSelectedLists);
 els.listSelectionDeleteBackdrop.addEventListener("click", event => { if (event.target === els.listSelectionDeleteBackdrop) closeSelectedListsDeleteDialog(); });
 els.mainMenuLists.addEventListener("click", event => {
+  const section = event.target.closest("[data-menu-section-id]");
   const button = event.target.closest("[data-list-id]");
   if (els.mainMenuLists.dataset.suppressListClick === button?.dataset.listId) {
     delete els.mainMenuLists.dataset.suppressListClick;
@@ -3030,7 +3243,16 @@ els.mainMenuLists.addEventListener("click", event => {
     toggleListSelection(button.dataset.listId);
     return;
   }
+  if (isAllLists()) {
+    allListsScroll = els.mainMenuLists.scrollTop;
+    if (!mobileNavigationEnabled()) history.pushState({ overviewList: button.dataset.listId }, "");
+  }
   openList(button.dataset.listId);
+  if (section) {
+    const target = els.list.querySelector(`[data-section-id="${CSS.escape(section.dataset.menuSectionId)}"]`);
+    target?.scrollIntoView({ block: "start" });
+  }
+  recordMobileNavigation(true);
 });
 els.newListOpen.addEventListener("click", showNewListForm);
 els.newListCancel.addEventListener("click", () => hideNewListForm());
@@ -3130,6 +3352,7 @@ els.backupMerge.addEventListener("click", () => applyBackup("merge"));
 els.backupReplace.addEventListener("click", () => applyBackup("replace"));
 els.backupCancel.addEventListener("click", () => { diagnostics.capture("operation.cancelled", diagnostics.start("backup.import")); clearBackupSelection(); els.backupStatus.textContent = "Імпорт скасовано"; });
 els.listEditorOpen.addEventListener("click", openListEditor);
+els.currentListHeading.addEventListener("click", editListHeading);
 els.listEditorClose.addEventListener("click", saveActiveListName);
 els.listEditorForm.addEventListener("submit", saveActiveListName);
 els.listEditorName.addEventListener("input", () => showListEditorError());
@@ -3146,6 +3369,9 @@ els.listDeleteCancel.addEventListener("click", () => {
 els.listDeleteConfirmButton.addEventListener("click", deleteActiveList);
 window.addEventListener("popstate", event => {
   if (mobileNavigationEnabled()) return;
+  if (event.state?.allLists) { openMainMenu({ fromHistory: true, allLists: true }); return; }
+  if (event.state?.overviewList) { openList(event.state.overviewList); return; }
+  if (event.state?.mainMenu && isAllLists()) { openMainMenu({ fromHistory: true }); return; }
   if (restoreDesktopSearchDialog(event.state)) return;
   if (event.state?.trash) { openTrash({ fromHistory: true, detailId: event.state.trashDetailId }); return; }
   if (!trashScreen.hidden) { closeTrash({ fromHistory: true }); return; }
@@ -3185,12 +3411,13 @@ enableHorizontalSwipe(projectEls.overview, {
 });
 enableHorizontalSwipe(els.mainMenu.querySelector(".main-menu-panel"), {
   direction: "left",
-  canStart: event => selectedListIds.size === 0 && !event.target.closest(".main-menu-footer, [data-open-search], .list-archive-trigger"),
+  canStart: event => selectedListIds.size === 0 && !event.target.closest(".main-menu-footer, [data-open-search], .list-archive-trigger, .active-lists-trigger"),
   canComplete: () => selectedListIds.size === 0,
   onSwipe: closeMainMenu
 });
 enableListReordering({
-  onReorder: placement => reorderTaskLists({ ...placement, archiveState: mainMenuArchive }),
+  onReorder: placement => reorderTaskLists({ ...placement, archiveState: isAllLists() ? allListsArchive : mainMenuArchive }),
+  canReorder: () => !allListsFiltered(),
   isSelectionMode: () => selectedListIds.size > 0,
   isSelected: id => selectedListIds.has(id),
   onLongPress: selectList,
@@ -3273,6 +3500,21 @@ els.searchActiveListsFirstToggle.addEventListener("change", async () => {
     toggle.checked = searchActiveListsFirst;
     toast("Не вдалося зберегти налаштування");
   } finally { toggle.disabled = false; }
+});
+els.showEarliestGroupTimeToggle.addEventListener("change", async () => {
+  const toggle = els.showEarliestGroupTimeToggle;
+  const diagnosticOp = diagnostics.start("settings.show_earliest_group_time");
+  toggle.disabled = true;
+  try {
+    await diagnostics.bind(diagnosticOp, settingsDb.setShowEarliestGroupTime)(toggle.checked);
+  } catch (error) {
+    diagnostics.error(diagnosticOp, error);
+    toggle.checked = showEarliestGroupTime;
+    toast("Не вдалося зберегти налаштування");
+    return;
+  } finally { toggle.disabled = false; }
+  showEarliestGroupTime = toggle.checked;
+  renderCurrentTasks();
 });
 els.taskDescriptionExpandedToggle.addEventListener("change", async () => {
   const toggle = els.taskDescriptionExpandedToggle;
@@ -3367,6 +3609,7 @@ const removeSelectedListSectionDialog = document.querySelector("#remove-selected
 const removeListSectionCancel = removeSelectedListSectionDialog.querySelector(".editor-modal-close");
 const removeListSectionConfirm = removeSelectedListSectionDialog.querySelector(".primary-action");
 const removeListSectionError = removeSelectedListSectionDialog.querySelector(".form-error");
+const toggleSelectedTodayMode = document.querySelector("#toggle-selected-today-mode");
 const duplicateTaskDialog = document.querySelector("#duplicate-task-dialog");
 const duplicateTaskList = document.querySelector("#duplicate-task-list");
 const duplicateTaskSave = document.querySelector("#duplicate-task-save");
@@ -3386,10 +3629,31 @@ taskSelectionMoreTrigger.addEventListener("click", () => {
   els.selectAllTasks.hidden = regular;
   removeSelectedListSection.hidden = !regular || !tasks.some(task =>
     task.listId === activeListId && task.sectionId && selectedTaskIds.has(task.id));
+  toggleSelectedTodayMode.hidden = activeListId !== TODAY_LIST_ID;
   syncFavoriteAction("selected-task", favoriteSelection("tasks", selectedTaskIds));
   openPositionedMenu(taskSelectionMoreMenu, taskSelectionMoreTrigger);
   taskSelectionMoreTrigger.setAttribute("aria-expanded", "true");
   taskSelectionMoreMenu.querySelector("button:not([hidden])").focus({ preventScroll: true });
+});
+toggleSelectedTodayMode.addEventListener("click", async () => {
+  if (activeListId !== TODAY_LIST_ID || !ensureCurrentDay()) return;
+  const selected = selectedTasksForToday(visibleTasks(), selectedTaskIds);
+  if (!selected.length) return;
+  const date = localDateValue();
+  const updated = toggleTodayTaskDates(selected, date, new Date().toISOString());
+  const diagnosticOp = diagnostics.start("task.bulk_today_mode", { count: updated.length });
+  toggleSelectedTodayMode.disabled = true;
+  closeTaskSelectionMore({ returnFocus: true });
+  try {
+    await diagnostics.bind(diagnosticOp, taskDb.editMany)(updated, selected);
+    await refresh({ animateTaskReflow: true });
+    toast(updated[0].addedToTodayDate ? "Додано сонечко" : "Встановлено термін на сьогодні");
+  } catch (error) {
+    diagnostics.error(diagnosticOp, error);
+    toast("Не вдалося перемкнути сонечко й термін");
+  } finally {
+    toggleSelectedTodayMode.disabled = false;
+  }
 });
 removeSelectedListSection.addEventListener("click", () => {
   closeTaskSelectionMore({ returnFocus: true });
@@ -4458,7 +4722,8 @@ function closeTaskAttachDialog() {
 }
 
 els.taskAttachProject.addEventListener("click", () => {
-  const available = projects.filter(project => project.status === "active").sort(compareProjects);
+  const groups = groupOverviewProjects(projects.filter(project => project.status === "active"), projectOverviewSections);
+  const available = [...groups.values()].flat();
   els.taskAttachProjectOptions.replaceChildren(...available.map(project => {
     const option = document.createElement("button");
     option.type = "button";
@@ -4561,6 +4826,7 @@ els.taskDetachDialog.addEventListener("keydown", event => {
 });
 
 const requestDateTaskRedraw = enableTaskGestures({
+  canRedraw: () => !isTodayGroupBusy(),
   onDelete: deleteTask,
   onAddToday: swipeTaskToday,
   canAddToday: id => tasks.some(task => task.id === id && task.status === "active"),
@@ -4585,7 +4851,8 @@ enableTaskGestures({
   canAddToday: () => false,
   isSelectionMode: () => selectedTaskIds.size > 0
 });
-enableGroupReordering({ container: els.list, isSelected: id => selectedTodayGroupIds.has(id), onSelect: selectTodayGroup, onReorder: reorderSelectedTodayGroup });
+const isTodayGroupBusy = enableGroupReordering({ container: els.list, isSelected: id => selectedTodayGroupIds.has(id), onSelect: selectTodayGroup, onReorder: reorderSelectedTodayGroup,
+  onRelease: () => requestDateTaskRedraw() });
 let appServiceWorkerRegistration = null;
 let lastAppUpdateCheck = 0;
 
@@ -4672,6 +4939,7 @@ function mobileNavigationState() {
     listId: activeListId,
     projectId: !projectEls.screen.hidden ? activeProjectId : null,
     menu: menuOpen,
+    allLists: menuOpen && isAllLists(),
     search: openSearchDialogMode(),
     settings: settingsOpen,
     trash: !trashScreen.hidden,
@@ -4747,7 +5015,7 @@ async function restoreMobileNavigation(view) {
   try {
     const current = mobileNavigationState();
     if (current.search && !view.search) hideGlobalSearch();
-    const sameParent = ["screen", "listId", "projectId", "menu", "settings", "completed",
+    const sameParent = ["screen", "listId", "projectId", "menu", "allLists", "settings", "completed",
       "listEditor", "projectEditor", "taskEditor"].every(key => current[key] === view[key]);
     if (sameParent) {
       if (current.trash && !view.trash) closeTrash({ fromHistory: true });
@@ -4841,7 +5109,7 @@ async function restoreMobileNavigation(view) {
       openList(lists.some(list => list.id === view.listId) || isDayList(view.listId)
         ? view.listId : INBOX_LIST_ID);
     }
-    if (view.menu) openMainMenu();
+    if (view.menu) openMainMenu({ allLists: view.allLists });
     if (view.settings) openSettings();
     if (view.trash) openTrash({ fromHistory: true, detailId: view.trashDetail });
     if (view.completed) {
@@ -5176,7 +5444,7 @@ function toggleFavorites(store, records) {
         const request = stores[store].get(id);
         request.onsuccess = () => {
           if (!request.result) return;
-          const changes = { isFavorite, updatedAt };
+          const changes = { isFavorite, updatedAt, ...(request.result.isFavorite !== isFavorite && { lastEditedAt: updatedAt }) };
           stores[store].put({ ...request.result, ...changes });
           updates.set(id, changes);
         };

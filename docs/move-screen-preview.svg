@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="806" height="638" viewBox="0 0 806 638" role="img" aria-labelledby="title desc">
+<title id="title">Окремий екран переміщення</title>
+<desc id="desc">Спочатку вибір списку, потім вибір секції. Стрілка повертає до списків. Скасувати закриває екран. Без секції та назви секцій переміщують вибране.</desc>
+<style>
+text{font:17px system-ui,'Segoe UI',sans-serif;fill:#f4f4f5}
+.heading{font-size:21px;font-weight:700}
+.caption{font-size:15px;font-weight:600;fill:#bac2cc}
+.secondary{fill:#c0c3c9}
+.accent{fill:#b8cde5}
+</style>
+<defs>
+<rect id="screen" width="356" height="552" rx="24" fill="#1c1d20" stroke="#3a3d44"/>
+<path id="arrow" d="M8 12h16m-6-6 6 6-6 6" fill="none" stroke="#b8cde5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="chevron" d="m0 0 5 6-5 6" fill="none" stroke="#aeb8c6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</defs>
+<rect width="806" height="638" rx="22" fill="#121316"/>
+<text x="20" y="31" class="caption">1. Вибір списку</text>
+<text x="430" y="31" class="caption">2. Вибір секції</text>
+<use href="#arrow" x="384" y="276"/>
+<g transform="translate(20 46)">
+<use href="#screen"/>
+<text x="20" y="39" class="heading">Перемістити</text>
+<path d="M0 62h356" stroke="#383b42"/>
+<rect x="14" y="78" width="328" height="200" rx="16" fill="#26272a"/>
+<rect x="14" y="128" width="328" height="50" fill="#303b48"/>
+<path d="M28 128h300m-300 50h300m-300 50h300" stroke="#3a3d44"/>
+<text x="30" y="110">Дім</text><use href="#chevron" x="309" y="98"/>
+<text x="30" y="160" class="accent">Дозвілля</text><use href="#chevron" x="309" y="148"/>
+<text x="30" y="210">Книги</text><use href="#chevron" x="309" y="198"/>
+<text x="30" y="260">Робота</text><use href="#chevron" x="309" y="248"/>
+<path d="M0 481h356" stroke="#383b42"/>
+<rect x="14" y="493" width="328" height="44" rx="12" fill="#2a2c31"/>
+<text x="178" y="521" text-anchor="middle" class="secondary">Скасувати</text>
+</g>
+<g transform="translate(430 46)">
+<use href="#screen"/>
+<use href="#arrow" transform="translate(44 19) scale(-1 1)"/>
+<text x="56" y="39" class="heading">Дозвілля</text>
+<path d="M0 62h356" stroke="#383b42"/>
+<rect x="14" y="78" width="328" height="200" rx="16" fill="#26272a"/>
+<path d="M28 128h300m-300 50h300m-300 50h300" stroke="#3a3d44"/>
+<text x="30" y="110">З Дашею</text>
+<text x="30" y="160">З родиною</text>
+<text x="30" y="210">З друзями</text>
+<text x="30" y="260">Поїздки й ночівлі</text>
+<path d="M0 481h356" stroke="#383b42"/>
+<rect x="14" y="493" width="160" height="44" rx="12" fill="#303b48"/>
+<rect x="182" y="493" width="160" height="44" rx="12" fill="#2a2c31"/>
+<text x="94" y="521" text-anchor="middle" class="accent">Без секції</text>
+<text x="262" y="521" text-anchor="middle" class="secondary">Скасувати</text>
+</g>
+<text x="403" y="623" text-anchor="middle" class="caption">Стрілка повертає до списків · «Скасувати» закриває екран</text>
+</svg>

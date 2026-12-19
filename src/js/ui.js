@@ -134,11 +134,13 @@ const els = {
   navUpcoming: document.querySelector("#nav-upcoming"),
   navProjects: document.querySelector("#nav-projects"),
   navInbox: document.querySelector("#nav-inbox"),
-  mainMenuClose: document.querySelector("#main-menu-close"),
+  mainMenuHeading: document.querySelector("#main-menu-heading"),
   mainMenuNormalHeader: document.querySelector("#main-menu-normal-header"),
   mainMenuSelectionToolbar: document.querySelector("#main-menu-selection-toolbar"),
   mainMenuSelectionClose: document.querySelector("#main-menu-selection-close"),
   mainMenuSelectionCount: document.querySelector("#main-menu-selection-count"),
+  mainMenuActiveTaskCount: document.querySelector("#main-menu-active-task-count"),
+  mainMenuArchivedTaskCount: document.querySelector("#main-menu-archived-task-count"),
   mainMenuDeleteSelected: document.querySelector("#main-menu-delete-selected"),
   listSelectionDeleteBackdrop: document.querySelector("#list-selection-delete-backdrop"),
   listSelectionDeleteDialog: document.querySelector("#list-selection-delete-dialog"),
@@ -171,6 +173,8 @@ const els = {
   completedTaskDetailDescription: document.querySelector("#completed-task-detail-description"),
   completedTaskRestore: document.querySelector("#completed-task-restore"),
   listEditorOpen: document.querySelector("#list-editor-open"),
+  listMainActions: document.querySelector("#list-main-actions"),
+  listMainCreateSection: document.querySelector("#list-main-create-section"),
   listEditor: document.querySelector("#list-editor"),
   listEditorClose: document.querySelector("#list-editor-close"),
   listEditorForm: document.querySelector("#list-editor-form"),
@@ -185,6 +189,7 @@ const els = {
   themeToggle: document.querySelector("#theme-toggle"),
   themeLabel: document.querySelector("#theme-label"),
   searchActiveListsFirstToggle: document.querySelector("#search-active-lists-first-toggle"),
+  showEarliestGroupTimeToggle: document.querySelector("#show-earliest-group-time-toggle"),
   taskDescriptionExpandedToggle: document.querySelector("#task-description-expanded-toggle"),
   inboxContinuousAddToggle: document.querySelector("#inbox-continuous-add-toggle"),
   returnOverdueToggle: document.querySelector("#return-overdue-toggle"),
@@ -411,6 +416,15 @@ function taskCountsByList(tasks) {
   return counts;
 }
 
+function sectionTaskCounts(records) {
+  const counts = new Map();
+  for (const task of visibleProjectTasks(records, projects)) {
+    if (!task.sectionId || isTaskCompleted(task)) continue;
+    counts.set(task.sectionId, (counts.get(task.sectionId) || 0) + 1);
+  }
+  return counts;
+}
+
 function taskTodayActionLabel(manuallyToday, dueToday) {
   if (!manuallyToday) return "Додати до «Сьогодні»";
   return dueToday ? "Зняти ручне додавання" : "Прибрати зі «Сьогодні»";
@@ -490,10 +504,23 @@ function updateMainMenuListSelection(count) {
   els.mainMenuSelectionCount.textContent = `Вибрано: ${count}`;
 }
 
+function syncMenuSectionsToggle(button, expanded) {
+  const label = expanded ? "Згорнути секції списків" : "Розгорнути секції списків";
+  button.setAttribute("aria-expanded", String(expanded));
+  button.setAttribute("aria-label", label);
+  button.title = label;
+  button.innerHTML = '<svg class="selection-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h11M6 12h8M6 19h8"/><path class="menu-sections-chevron" d="m16 10 3 3 3-3"/></svg>';
+}
+
 function renderMainMenuLists(lists, activeListId, selectedIds = new Set(), tasks = []) {
+  updateMainMenuTaskTotals(tasks, lists);
   const counts = taskCountsByList(tasks);
+  const sectionCounts = sectionTaskCounts(tasks);
   updateMainMenuListSelection(selectedIds.size);
-  els.mainMenuLists.replaceChildren(...groupedListRows(lists, list => {
+  const query = allListsSearch.value.trim().toLocaleLowerCase("uk");
+  const visible = isAllLists() ? lists.filter(list => list.kind === "regular" && displayListTitle(list).toLocaleLowerCase("uk").includes(query)) : lists;
+  const archive = isAllLists() ? allListsArchive : mainMenuArchive;
+  els.mainMenuLists.replaceChildren(...groupedListRows(visible, list => {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "main-menu-item";
@@ -517,11 +544,97 @@ function renderMainMenuLists(lists, activeListId, selectedIds = new Set(), tasks
     label.className = "main-menu-label";
     label.textContent = displayListTitle(list);
     button.append(icon, count, label);
-    return button;
-  }, els.mainMenuLists, mainMenuArchive));
+    const available = list.kind === "regular" && menuSectionsExpanded() && !selectedIds.size
+      ? listSectionOrder(sections, list.id) : [];
+    if (!available.length) return button;
+    const row = document.createElement("div");
+    row.className = "menu-list-with-sections";
+    for (const key of ["listId", "listKind", "listArchived"]) {
+      row.dataset[key] = button.dataset[key];
+      delete button.dataset[key];
+    }
+    row.append(button);
+    for (const section of available) {
+      const link = document.createElement("button");
+      link.type = "button";
+      link.className = "menu-list-section-link";
+      link.dataset.menuSectionId = section.id;
+      const glyph = document.createElement("span");
+      glyph.className = "list-menu-icon";
+      glyph.setAttribute("aria-hidden", "true");
+      const title = document.createElement("span");
+      title.textContent = section.title;
+      title.className = "menu-list-section-title";
+      const sectionCount = document.createElement("span");
+      sectionCount.className = "menu-list-section-count";
+      sectionCount.textContent = String(sectionCounts.get(section.id) || 0);
+      sectionCount.setAttribute("aria-label", `Завдань: ${sectionCount.textContent}`);
+      link.append(glyph, title, sectionCount);
+      row.append(link);
+    }
+    return row;
+  }, els.mainMenuLists, allListsFiltered() ? allListsSearchArchive : archive));
+  const expanded = menuSectionsExpanded();
+  syncMenuSectionsToggle(document.querySelector("#all-lists-sections-toggle"), expanded);
+  const activeGroup = document.createElement("div");
+  activeGroup.className = "menu-active-group";
+  const heading = document.createElement("div");
+  heading.className = "menu-lists-heading";
+  const active = document.createElement("div");
+  active.id = "menu-active-lists";
+  active.className = "all-lists-active";
+  const archiveGroup = els.mainMenuLists.querySelector(".list-archive-group");
+  active.append(...els.mainMenuLists.querySelectorAll(':scope > [data-list-kind="regular"]'));
+  const activeTrigger = document.createElement("button");
+  activeTrigger.type = "button";
+  activeTrigger.className = "active-lists-trigger list-section-toggle";
+  activeTrigger.setAttribute("aria-controls", active.id);
+  const activeLabel = document.createElement("span");
+  activeLabel.className = "list-section-label";
+  activeLabel.textContent = "Активні списки";
+  const activeCount = document.createElement("span");
+  activeCount.className = "list-section-count";
+  activeCount.textContent = String(active.children.length);
+  activeCount.setAttribute("aria-label", `Списків: ${active.children.length}`);
+  activeTrigger.append(activeLabel, activeCount);
+  heading.append(activeTrigger);
+  const activeExpanded = activeMenuListsExpanded();
+  activeTrigger.setAttribute("aria-expanded", String(activeExpanded));
+  active.hidden = !activeExpanded;
+  activeTrigger.disabled = Boolean(selectedIds.size) || allListsFiltered();
+  activeTrigger.addEventListener("click", () => {
+    rememberActiveMenuLists(!activeMenuListsExpanded());
+    renderListMenu();
+  });
+  if (!isAllLists() && !selectedIds.size) {
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "menu-sections-toggle toolbar-action";
+    toggle.setAttribute("aria-controls", "main-menu-lists");
+    syncMenuSectionsToggle(toggle, expanded);
+    toggle.addEventListener("click", toggleMenuSections);
+    heading.append(toggle);
+  }
+  activeGroup.append(heading, active);
+  els.mainMenuLists.insertBefore(activeGroup, archiveGroup);
+  if (isAllLists()) layoutAllListsColumns();
+  if (isAllLists() && !visible.length) {
+    const empty = document.createElement("p");
+    empty.textContent = query ? "Списків не знайдено" : "Списків поки немає";
+    els.mainMenuLists.prepend(empty);
+  }
 }
 
-function updateMainMenuTaskCounts(tasks) {
+function updateMainMenuTaskTotals(tasks, lists) {
+  const archivedListIds = new Set(lists.filter(isListArchived).map(list => list.id));
+  const unfinishedTasks = tasks.filter(task => !isTaskCompleted(task));
+  const archivedCount = unfinishedTasks.filter(task => archivedListIds.has(task.listId)).length;
+  els.mainMenuActiveTaskCount.textContent = String(unfinishedTasks.length - archivedCount);
+  els.mainMenuArchivedTaskCount.textContent = String(archivedCount);
+}
+
+function updateMainMenuTaskCounts(tasks, lists) {
+  updateMainMenuTaskTotals(tasks, lists);
   const counts = taskCountsByList(tasks);
   for (const [selector, listId] of [["#nav-today", TODAY_LIST_ID], ["#nav-inbox", INBOX_LIST_ID]]) {
     const count = document.querySelector(`${selector} .desktop-primary-count`);
@@ -532,6 +645,12 @@ function updateMainMenuTaskCounts(tasks) {
     const count = item.querySelector(".main-menu-count");
     if (!count) continue;
     count.textContent = String(counts.get(item.dataset.listId) || 0);
+    count.setAttribute("aria-label", `Завдань: ${count.textContent}`);
+  }
+  const sectionCounts = sectionTaskCounts(tasks);
+  for (const link of els.mainMenuLists.querySelectorAll("[data-menu-section-id]")) {
+    const count = link.querySelector(".menu-list-section-count");
+    count.textContent = String(sectionCounts.get(link.dataset.menuSectionId) || 0);
     count.setAttribute("aria-label", `Завдань: ${count.textContent}`);
   }
   for (const item of document.querySelectorAll("#desktop-nav-lists [data-list-id]")) {
@@ -550,6 +669,7 @@ function setActiveListUI(list) {
   setListGlyph(els.editorListIcon, list, list.kind === "today" ? "sun-icon" : "inbox-icon");
   els.editorListLabel.textContent = title;
   els.listEditorOpen.hidden = list.kind !== "regular";
+  els.listMainActions.hidden = list.kind !== "regular";
 }
 
 function setActivePrimaryNav(name) {
@@ -601,8 +721,12 @@ function renderOpenProps(palette) {
   }
 }
 
+const SHORT_GROUP_COLOR_IDS = [
+  "red", "#E05A3A", "#D4A017", "lime", "#2D9E6B", "cyan", "indigo", "#E05E87", SAND_COLOR_ID
+];
+
 function todayGroupColor(id, ink = false) {
-  if (id === SAND_COLOR_ID) {
+  if (SHORT_GROUP_COLOR_IDS.includes(id) || id === "#9B59B6") {
     const fill = listColor(id);
     return ink ? `color-mix(in srgb, ${fill} var(--short-group-ink-weight, 100%), black)` : fill;
   }
@@ -615,11 +739,7 @@ function todayGroupColor(id, ink = false) {
 }
 
 function todayGroupPickerColors() {
-  const colors = ["red", "orange", "yellow", "lime", "emerald", "blue", "purple", "pink"].map(hue => {
-    const { id, label } = ACCENT_COLORS.find(color => color.tailwind === hue);
-    return [id, label];
-  });
-  return [...colors, [SAND_COLOR_ID, OPEN_PROPS_LIST_COLORS.get(SAND_COLOR_ID).label]];
+  return SHORT_GROUP_COLOR_IDS.map(id => [id, OPEN_PROPS_LIST_COLORS.get(id).label]);
 }
 
 function createColorOption(name, id, label, selected, dot) {
@@ -906,7 +1026,8 @@ function openListPicker(menu, { searchOnDesktop = false } = {}) {
   syncListPickerViewport(menu);
   menu.hidden = false;
   menu.scrollTop = 0;
-  if (matchMedia("(max-width: 759px)").matches || searchOnDesktop) {
+  const mobile = matchMedia("(max-width: 759px)").matches;
+  if (mobile ? !menu.matches(moveDestinationPickerSelector) : searchOnDesktop) {
     menu.querySelector(".list-dropdown-search")?.focus({ preventScroll: true });
   } else focusMenuItem(menu);
 }
@@ -1220,9 +1341,15 @@ function hideNewListForm({ returnFocus = true } = {}) {
   if (returnFocus) els.newListOpen.focus({ preventScroll: true });
 }
 
-function openMainMenu({ fromHistory = false, slide = false } = {}) {
+function openMainMenu({ fromHistory = false, slide = false, allLists = false } = {}) {
+  const changed = isAllLists() !== allLists;
+  if (changed && isAllLists() && !els.mainMenu.hidden) allListsScroll = els.mainMenuLists.scrollTop;
+  els.mainMenu.classList.toggle("all-lists", allLists);
+  document.querySelector("#all-lists-tools").hidden = !allLists;
+  els.mainMenuHeading.textContent = allLists ? "Усі списки" : "Головне меню";
+  els.mainMenu.setAttribute("aria-label", els.mainMenuHeading.textContent);
   clearSearchDestination();
-  if (!els.mainMenu.classList.contains("is-open")) {
+  if (changed || !els.mainMenu.classList.contains("is-open")) {
     clearArchivedListSelection();
     renderListMenu();
   }
@@ -1234,8 +1361,9 @@ function openMainMenu({ fromHistory = false, slide = false } = {}) {
   els.mainMenuOpen.setAttribute("aria-expanded", "true");
   setActivePrimaryNav("overview");
   document.body.classList.add("main-menu-open");
-  els.mainMenuClose.focus({ preventScroll: true });
-  if (!mobileNavigationEnabled() && !fromHistory) history.pushState({ mainMenu: true }, "");
+  els.mainMenuHeading.focus({ preventScroll: true });
+  if (allLists) els.mainMenuLists.scrollTop = allListsScroll;
+  if (!mobileNavigationEnabled() && !fromHistory) history.pushState({ mainMenu: true, allLists }, "");
 }
 
 function closeMainMenu({ fromHistory = false } = {}) {
@@ -1245,9 +1373,10 @@ function closeMainMenu({ fromHistory = false } = {}) {
   setActivePrimaryNav(els.mainMenuOpen.dataset.currentPrimaryNav || "inbox");
   document.body.classList.remove("main-menu-open");
   afterScreenExit(els.mainMenu, () => {
+    const returnFocus = els.mainMenu.contains(document.activeElement);
     els.mainMenu.hidden = true;
     hideNewListForm({ returnFocus: false });
-    els.mainMenuOpen.focus();
+    if (returnFocus) els.mainMenuOpen.focus();
   });
   if (!mobileNavigationEnabled() && !fromHistory && history.state?.mainMenu) history.back();
 }
@@ -1511,6 +1640,7 @@ function renderTasks(tasks, selectedIds = new Set(), taskLists = [], taskProject
     return [task.id, row];
   }));
   if (groupedToday) {
+    const tasksById = showEarliestGroupTime ? new Map(active.map(task => [task.id, task])) : null;
     const groups = new Map(layout.groups.map(group => [group.id, group]));
     const placedIds = new Set(layout.groups.flatMap(group => group.taskIds));
     for (const item of layout.items) if (item.type === "task") placedIds.add(item.id);
@@ -1534,7 +1664,8 @@ function renderTasks(tasks, selectedIds = new Set(), taskLists = [], taskProject
       toggle.setAttribute("aria-controls", `today-group-tasks-${group.id}`);
       toggle.setAttribute("aria-expanded", String(!group.collapsed));
       const groupTitle = group.title || TODAY_GROUP_NAMES.get(group.color);
-      toggle.setAttribute("aria-label", `${group.collapsed ? "Розгорнути" : "Згорнути"} групу «${groupTitle}»`);
+      const earliest = tasksById ? earliestGroupTime(group.taskIds, tasksById) : null;
+      toggle.setAttribute("aria-label", `${group.collapsed ? "Розгорнути" : "Згорнути"} групу «${groupTitle}»${earliest ? `, найраніший час ${earliest}` : ""}`);
       const label = document.createElement("span");
       label.className = "today-group-label";
       const count = document.createElement("span");
@@ -1544,6 +1675,13 @@ function renderTasks(tasks, selectedIds = new Set(), taskLists = [], taskProject
       name.className = "today-group-name";
       name.textContent = groupTitle;
       label.append(name, "\u00a0", count);
+      if (earliest) {
+        const time = document.createElement("time");
+        time.className = "today-group-time";
+        time.dateTime = earliest;
+        time.textContent = earliest;
+        label.append(time);
+      }
       toggle.append(label);
       const add = document.createElement("button");
       add.type = "button";
@@ -1619,7 +1757,38 @@ function renderTasks(tasks, selectedIds = new Set(), taskLists = [], taskProject
   }
 }
 
+const taskTimestamps = document.getElementById("task-timestamps");
+const taskTimestampFormat = new Intl.DateTimeFormat("uk-UA", {
+  day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"
+});
+function renderRecordTimestamps(target, task, showCompletion = true) {
+  target.hidden = !task;
+  if (!task) return;
+  const valid = value => Boolean(value) && Number.isFinite(Date.parse(value));
+  const format = value => valid(value) ? taskTimestampFormat.format(new Date(value)) : "невідомо";
+  const rows = [
+    `Створено: ${format(task.createdAt)}`,
+    `Змінено: ${format(task.lastEditedAt)}${valid(task.lastEditedAt) ? " · " + relativeTaskEditTime(task.lastEditedAt) : ""}`
+  ];
+  if (showCompletion) rows.push(`Виконано: ${task.status === "completed" ? format(task.completedAt) : "—"}`);
+  if (target.dataset.timestampText === rows.join("\n")) return;
+  target.dataset.timestampText = rows.join("\n");
+  target.replaceChildren(...rows.map(text => {
+    const row = document.createElement("div");
+    row.textContent = text;
+    return row;
+  }));
+}
+function refreshRecordTimestamps() {
+  if (!els.editor.hidden) renderRecordTimestamps(taskTimestamps, tasks.find(item => item.id === els.editor.dataset.taskId));
+  if (!els.listEditor.hidden) renderRecordTimestamps(document.getElementById("list-timestamps"), activeList(), false);
+  if (!document.getElementById("project-editor").hidden) {
+    renderRecordTimestamps(document.getElementById("project-timestamps"), projects.find(item => item.id === activeProjectId));
+  }
+}
+setInterval(refreshRecordTimestamps, 1000);
 function showTaskEditor() {
+  renderRecordTimestamps(taskTimestamps, tasks.find(item => item.id === els.editor.dataset.taskId));
   taskEditorSession++;
   els.detailToggle.disabled = false;
   els.detailToggle.classList.remove("completing");

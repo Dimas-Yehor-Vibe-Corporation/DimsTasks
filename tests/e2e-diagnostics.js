@@ -30,7 +30,7 @@ async function readStoredJournal(page) {
     await page.fill("#new-list-title", listTitle);
     await page.locator("#new-list-title").press("Enter");
     await page.waitForFunction(title => lists.some(list => list.title === title), listTitle);
-    await page.click("#main-menu-close");
+    await page.click('#main-menu-open[aria-expanded="true"]');
     await page.click("#add-task-btn");
     await page.fill("#task-title", title);
     await page.click("#task-editor-back");

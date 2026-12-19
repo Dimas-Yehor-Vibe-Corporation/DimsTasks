@@ -1,5 +1,6 @@
 # Мапа JavaScript-коду
 
+- `src/js/diagnostics.js` — окремий локальний журнал структурних подій і звіт у НаГ.
 - `src/js/db.js` — IndexedDB, сховище та оновлення схеми.
 - `src/js/model.js` — моделі завдань, списків і проєктів, обчислення та правила порядку.
 - `src/js/import-export.js` — резервні копії, експорт та імпорт.
@@ -28,5 +29,12 @@
 | ПаВи | Список задач, видимі дії з вибраними завданнями | `src/js/app.js` — `els.dateSelected.addEventListener` і `els.listSelected.addEventListener` | `tests/e2e-list-search.js` — пошук списку через дію перенесення |
 | МеДО | КП, меню за трьома крапками для вибраних завдань | `src/js/projects.js` — `projectEls.selectionMoreTrigger.addEventListener` і `closeProjectSelectionMore` | `tests/e2e-project-bulk-detach.js` — відкріплення вибраних завдань через меню |
 | МеДО | Список задач, меню за трьома крапками для вибраних завдань | `src/js/app.js` — `taskSelectionMoreTrigger.addEventListener` і `closeTaskSelectionMore` | `tests/e2e-duplicate-task.js` — дублювання завдання через меню |
+| Кошик | НаГ → «Кошик» | `src/js/app.js` — `openTrash`, підтвердження й дії, `src/js/model.js` — `planTrashRestore` і `trashExpiresAt`, `src/js/db.js` — `moveToTrash` і `trashDb` | [Модель](../tests/model-trash.test.js) · [Браузерний сценарій](../tests/e2e-trash.js) |
+
+Пріоритет активних списків застосовується до результатів завдань у спільному пошуку. [Ранжування](../src/js/search.js) · [Сценарій трьох режимів](../tests/e2e-search-list-priority.js).
 
 Пошук зі «Скоро» відкриває той самий діалог через `showGlobalSearch` у `src/js/search-dialog.js` у режимі `upcoming`. Застосування вибраної дати покриває `tests/e2e-upcoming-search.js`.
+
+## Agent handoffs
+
+Use the [DimsTasks agent log](https://docs.google.com/document/d/1sN5kuQKRuEUP7LLrSEseK_q6hS9HL-PuLHZ79fl2mwQ/edit) for cross-agent handoffs. Read the current status and latest messages before work. After work, update the status and prepend a dated note with the branch or commit, what was verified, and what is pending. The repo is authoritative. The log is public and informational. Keep private data out and get authorization in chat.

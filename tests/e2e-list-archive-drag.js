@@ -43,7 +43,7 @@ const { openTestApp } = require("./e2e-helper");
         createList({ id: "a", title: "Альфа", position: 1 }),
         createList({ id: "b", title: "Бета", position: 2 })
       ]);
-      await refresh();
+      await loadLists();
     });
     await page.click("#main-menu-open");
     assert.equal(await header.isVisible(), false);
@@ -71,7 +71,7 @@ const { openTestApp } = require("./e2e-helper");
 
     await start("a");
     await move(row("keep"), .15);
-    assert.equal(await placeholder.evaluate(slot => slot.parentElement.id), "main-menu-lists");
+    assert.equal(await placeholder.evaluate(slot => slot.parentElement.id), "menu-active-lists");
     await send("touchCancel");
     await preview.waitFor({ state: "detached" });
     await groupOrder(true, ["a", "b"]);

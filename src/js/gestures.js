@@ -71,7 +71,7 @@ function enableKeyboardReorder({ container, items, idOf, selectedIds, reorder })
   });
 }
 
-function enableListReordering({ container = els.mainMenuLists, onReorder, isSelectionMode, isSelected, onLongPress, onSelectOnly, getSelectedIds }) {
+function enableListReordering({ container = els.mainMenuLists, canReorder = () => true, onReorder, isSelectionMode, isSelected, onLongPress, onSelectOnly, getSelectedIds }) {
   let gesture = null;
   let saving = false;
   let momentumFrame = null;
@@ -168,23 +168,39 @@ function enableListReordering({ container = els.mainMenuLists, onReorder, isSele
 
   function updateInsertion(clientY) {
     const { archive, archiveHeader, archiveItems, placeholder, selectedIds } = gesture;
-    const destinationArchived = clientY >= archiveHeader.getBoundingClientRect().top;
+    const multiColumn = container === els.mainMenuLists && isAllLists() && !matchMedia("(max-width:759px)").matches;
+    const split = multiColumn && container.classList.contains("all-lists-split");
+    const destinationArchived = split
+      ? gesture.lastX >= archive.getBoundingClientRect().left
+      : clientY >= archiveHeader.getBoundingClientRect().top;
     if (destinationArchived) setArchiveGroupExpanded(archive, true);
-    const destination = destinationArchived ? archiveItems : container;
+    const destination = destinationArchived ? archiveItems : container.querySelector(".all-lists-active") || container;
+    if (!destinationArchived && destination !== container) {
+      destination.hidden = false;
+      destination.previousElementSibling?.querySelector(".active-lists-trigger")?.setAttribute("aria-expanded", "true");
+    }
     const candidates = [...destination.children]
       .filter(item => item.dataset.listKind === "regular" && !selectedIds.has(item.dataset.listId));
     const before = candidates.find(item => {
       const rect = item.getBoundingClientRect();
       const transform = getComputedStyle(item).transform;
-      const offsetY = transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m42;
-      return clientY < rect.top - offsetY + rect.height / 2;
+      const matrix = transform === "none" ? null : new DOMMatrixReadOnly(transform);
+      const offsetY = matrix?.m42 || 0;
+      const top = rect.top - offsetY;
+      if (multiColumn && (!split || destinationArchived)) {
+        const left = rect.left - (matrix?.m41 || 0);
+        return gesture.lastX < left || (gesture.lastX <= left + rect.width && clientY < top + rect.height / 2);
+      }
+      return clientY < top + rect.height / 2;
     }) || null;
     const beforeId = before?.dataset.listId || null;
     if (beforeId === gesture.lastBeforeId && destinationArchived === gesture.destinationArchived) return;
     const previous = capturePositions();
     if (before) before.before(placeholder);
     else if (destinationArchived) archiveItems.append(placeholder);
+    else if (destination !== container) destination.append(placeholder);
     else archive.before(placeholder);
+    if (container === els.mainMenuLists && isAllLists()) layoutAllListsColumns();
     gesture.lastBeforeId = beforeId;
     gesture.destinationArchived = destinationArchived;
     gesture.moved = true;
@@ -231,16 +247,20 @@ function enableListReordering({ container = els.mainMenuLists, onReorder, isSele
       lastBeforeId: beforeId, sourceArchived, destinationArchived: sourceArchived,
       archive, archiveHeader, archiveItems: archive.querySelector(".list-archive-items"),
       archiveWasExpanded: archiveHeader.getAttribute("aria-expanded") === "true",
+      activePanel: container.querySelector(".all-lists-active"),
+      activeWasExpanded: !container.querySelector(".all-lists-active")?.hidden,
       offsetX: event.clientX - rect.left, offsetY: event.clientY - rect.top,
       currentX: rect.left, currentY: rect.top, targetX: rect.left, targetY: rect.top
     };
     container.classList.add("dragging");
+    if (container === els.mainMenuLists && isAllLists()) layoutAllListsColumns();
     positionPreview(event.clientX, event.clientY);
     updateInsertion(event.clientY);
     gesture.followFrame = requestAnimationFrame(renderPreview);
   }
 
   container.addEventListener("pointerdown", event => {
+    if (event.target.closest("[data-menu-section-id]")) return;
     const item = event.target.closest('[data-list-kind="regular"]');
     if (saving || !item || !event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
     if (container !== els.mainMenuLists) delete container.dataset.suppressListClick;
@@ -268,13 +288,13 @@ function enableListReordering({ container = els.mainMenuLists, onReorder, isSele
       updateInsertion(event.clientY);
       return;
     }
-    if (gesture.ready && distance > 6) {
+    if (canReorder() && gesture.ready && distance > 6) {
       event.preventDefault();
       container.dataset.suppressListClick = gesture.id;
       startDrag(event);
       return;
     }
-    if (isSelectionMode() && isSelected(gesture.id) && distance > 8) {
+    if (canReorder() && isSelectionMode() && isSelected(gesture.id) && distance > 8) {
       event.preventDefault();
       container.dataset.suppressListClick = gesture.id;
       startDrag(event);
@@ -326,6 +346,11 @@ function enableListReordering({ container = els.mainMenuLists, onReorder, isSele
       finished.selectedItems.forEach(item => item.classList.remove("drag-source"));
       container.classList.remove("dragging");
       setArchiveGroupExpanded(finished.archive, finished.archiveWasExpanded);
+      if (finished.activePanel) {
+        finished.activePanel.hidden = !finished.activeWasExpanded;
+        finished.activePanel.previousElementSibling?.querySelector(".active-lists-trigger")?.setAttribute("aria-expanded", String(finished.activeWasExpanded));
+      }
+      if (container === els.mainMenuLists && isAllLists()) layoutAllListsColumns();
     }
   }
 
@@ -339,6 +364,7 @@ function enableListReordering({ container = els.mainMenuLists, onReorder, isSele
   }, true);
   enableKeyboardReorder({ container,
     items: () => {
+      if (!canReorder()) return [];
       const rows = [...container.querySelectorAll('[data-list-kind="regular"]')];
       const groups = new Set(rows.filter(row => isSelected(row.dataset.listId)).map(row => row.dataset.listArchived));
       if (groups.size !== 1) return [];
@@ -365,7 +391,7 @@ function animateRows(previous, dragContainer) {
 
 const pendingTaskSwipes = new Set();
 
-function enableTaskGestures({ container = els.list, onDelete, onAddToday, canAddToday = () => true, isSelectionMode, isSelected, onLongPress, onSelectOnly, getSelectedIds, onReorder, requireSelectionForDrag = false, canDragRow = () => true, sectionDragEnabled = () => false, dayGroupDragEnabled = () => false, swipeOnly = false }) {
+function enableTaskGestures({ container = els.list, onDelete, onAddToday, canAddToday = () => true, isSelectionMode, isSelected, onLongPress, onSelectOnly, getSelectedIds, onReorder, requireSelectionForDrag = false, canDragRow = () => true, sectionDragEnabled = () => false, dayGroupDragEnabled = () => false, swipeOnly = false, canRedraw = () => true }) {
   let gesture = null;
   const recognitionThreshold = 8;
   const maxReveal = 112;
@@ -375,7 +401,7 @@ function enableTaskGestures({ container = els.list, onDelete, onAddToday, canAdd
   let pendingRedraw;
 
   function flushRedraw() {
-    if (gesture || swipeActions || !pendingRedraw) return;
+    if (gesture || swipeActions || !pendingRedraw || !canRedraw()) return;
     const redraw = pendingRedraw;
     pendingRedraw = null;
     redraw();
@@ -802,19 +828,21 @@ function enableTaskGestures({ container = els.list, onDelete, onAddToday, canAdd
         movedIds: sectionDragEnabled() ? moving.map(row => row.dataset.id) : null });
     } });
 
-  return redraw => {
+  // Without an argument, runs a redraw that is already waiting.
+  return (redraw = pendingRedraw) => {
     pendingRedraw = redraw;
     flushRedraw();
   };
 }
 
 function enableGroupReordering({ container, isSelected, onSelect, onReorder,
-  toggleSelector = ".today-group-toggle", groupKey = "groupId", includeTasks = true }) {
+  toggleSelector = ".today-group-toggle", groupKey = "groupId", includeTasks = true, onRelease = () => {} }) {
   const groupId = item => item?.dataset[groupKey];
   const items = () => [...container.children].filter(item => groupId(item) || includeTasks && item.dataset.id);
   const idOf = item => groupId(item) || item?.dataset.id || null;
   const typeOf = item => groupId(item) ? "group" : item ? "task" : null;
   let gesture = null;
+  let saving = 0;
   container.addEventListener("contextmenu", event => {
     if (event.target.closest(toggleSelector)) event.preventDefault();
   });
@@ -926,17 +954,28 @@ function enableGroupReordering({ container, isSelected, onSelect, onReorder,
     g.placeholder.remove();
     g.source.classList.remove("drag-source");
     container.classList.remove("dragging");
-    if (!cancelled && g.moved) onReorder(g.beforeType, g.beforeId, g.id, "drag");
+    if (!cancelled && g.moved) return onReorder(g.beforeType, g.beforeId, g.id, "drag");
   }
-  window.addEventListener("pointerup", event => finish(event));
-  window.addEventListener("pointercancel", event => finish(event, true));
+  async function finishAndRelease(event, cancelled) {
+    saving++;
+    try { await finish(event, cancelled); }
+    finally {
+      saving--;
+      // Keep the pressed group attached through the browser's click dispatch.
+      setTimeout(onRelease, 0);
+    }
+  }
+  window.addEventListener("pointerup", event => finishAndRelease(event));
+  window.addEventListener("pointercancel", event => finishAndRelease(event, true));
   container.addEventListener("lostpointercapture", event => {
-    if (event.target === container) finish(event, true);
+    if (event.target === container) finishAndRelease(event, true);
   });
   enableKeyboardReorder({ container, items,
     idOf: item => `${typeOf(item)}:${idOf(item)}`,
     selectedIds: () => new Set(items().filter(item => groupId(item) && isSelected(groupId(item))).map(item => `group:${groupId(item)}`)),
     reorder: ({ before, moving }) => onReorder(typeOf(before), idOf(before), groupId(moving[0]), "keyboard") });
+
+  return () => Boolean(gesture) || saving > 0;
 }
 
 function enableProjectCardReorder({ container, isSelectionMode, isSelected, onLongPress, onSelectOnly, getSelectedIds, onReorder, cardSelector = ".project-card", idKey = "projectId", scrollElement = window, requireSelectionForDrag = false, handleSelector = null, insertionSelector = null, groupKey = null, sectionHeadingKey = null, keyboard = true }) {

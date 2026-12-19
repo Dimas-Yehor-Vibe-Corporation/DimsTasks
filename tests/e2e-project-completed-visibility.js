@@ -23,7 +23,7 @@ const { openTestApp } = require("./e2e-helper");
     }
     async function openProjects() {
       await page.locator("#settings-close").click();
-      const menuClose = page.locator("#main-menu-close");
+      const menuClose = page.locator('#main-menu-open[aria-expanded="true"]');
       if (await menuClose.isVisible()) await menuClose.click();
       await page.locator("#nav-projects").click();
     }

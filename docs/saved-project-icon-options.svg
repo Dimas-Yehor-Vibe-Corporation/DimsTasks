@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="332" viewBox="0 0 680 332" role="img" aria-labelledby="title desc">
+  <title id="title">Значки для завдання зі збереженими кроками проєкту</title>
+  <desc id="desc">Чотири варіанти окремо і в масштабі картки: папка з рядками, папка зі списком, аркуш із вкладкою та тека й аркуш.</desc>
+  <style>
+    text { font-family: system-ui, 'Segoe UI', sans-serif; fill: #eef0f4; }
+    .name { font-size: 15px; font-weight: 650; }
+    .task { font-size: 15px; }
+    .glyph { color: #bcd4f5; }
+  </style>
+  <defs>
+    <path id="folder" d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+    <symbol id="lines" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <use href="#folder"/><path d="M7.5 12h9m-9 4h6"/>
+      </g>
+    </symbol>
+    <symbol id="checklist" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <use href="#folder"/><path d="m7 12 1.4 1.4 2.2-2.4M13 12h4m-4 4h4M8.5 16h.01"/>
+      </g>
+    </symbol>
+    <symbol id="tab" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 3h5l2 3h5a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 11h8m-8 4h8m-8 3h4"/>
+      </g>
+    </symbol>
+    <symbol id="paper" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8 18H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h5l2 2h6a2 2 0 0 1 2 2m2 4v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2zm-8 2h5m-5 3h4"/>
+      </g>
+    </symbol>
+    <g id="card">
+      <rect width="308" height="136" rx="15" fill="#22252b"/>
+      <rect x="12" y="74" width="284" height="48" rx="10" fill="#30343d"/>
+      <circle cx="35" cy="98" r="8" fill="none" stroke="#a1aaba" stroke-width="1.5"/>
+      <text x="54" y="104" class="task">Підготувати поїздку</text>
+    </g>
+  </defs>
+  <rect width="680" height="332" rx="18" fill="#17191e"/>
+  <g class="glyph" transform="translate(22 22)">
+    <use href="#card"/><use href="#lines" x="16" y="14" width="42" height="42"/>
+    <text x="70" y="41" class="name">А · Папка з рядками</text>
+    <use href="#lines" x="265" y="89" width="18" height="18"/>
+  </g>
+  <g class="glyph" transform="translate(350 22)">
+    <use href="#card"/><use href="#checklist" x="16" y="14" width="42" height="42"/>
+    <text x="70" y="41" class="name">Б · Папка зі списком</text>
+    <use href="#checklist" x="265" y="89" width="18" height="18"/>
+  </g>
+  <g class="glyph" transform="translate(22 174)">
+    <use href="#card"/><use href="#tab" x="16" y="14" width="42" height="42"/>
+    <text x="70" y="41" class="name">В · Аркуш із вкладкою</text>
+    <use href="#tab" x="265" y="89" width="18" height="18"/>
+  </g>
+  <g class="glyph" transform="translate(350 174)">
+    <use href="#card"/><use href="#paper" x="16" y="14" width="42" height="42"/>
+    <text x="70" y="41" class="name">Г · Тека й аркуш</text>
+    <use href="#paper" x="265" y="89" width="18" height="18"/>
+  </g>
+</svg>

@@ -81,7 +81,7 @@ const { openTestApp } = require("./e2e-helper");
     await page.locator("#project-task-list").getByText("Крок після перезавантаження").waitFor();
 
     const current = await page.evaluate(async () => JSON.parse(await (await prepareBackup()).blob.text()));
-    assert.equal(current.formatVersion, 34);
+    assert.equal(current.formatVersion, 35);
     assert.equal(current.data.projects[0].defaultListSectionId, ids.prep);
     const legacy = structuredClone(current);
     legacy.formatVersion = 30;

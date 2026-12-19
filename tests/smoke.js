@@ -11,6 +11,91 @@ const browserNames = ["chromium", "firefox"];
 const scenarioTimeout = 60000;
 
 const scenarios = [
+  ["Перемикання сонечка й терміну через МеДО в «Сьогодні»", async ({ page }) => {
+    const date = await page.evaluate(async () => {
+      const date = localDateValue();
+      await taskDb.putMany([
+        createTask({ title: "Сонечко", addedToTodayDate: date }),
+        createTask({ title: "Термін", dueDate: date, dueTime: "10:00" }),
+        createTask({ title: "Без змін", dueDate: date })
+      ]);
+      return date;
+    });
+    await reload(page);
+    await page.click("#nav-today");
+    await longPress(page, "Сонечко");
+    await card(page, "Термін").locator(".task-open").click();
+    const toggle = page.locator("#toggle-selected-today-mode");
+    const open = () => page.click("#task-selection-more-trigger");
+    await open();
+    await page.keyboard.press("Escape");
+    await toggle.waitFor({ state: "hidden" });
+    await waitForTask(page, "Термін", { dueDate: date, dueTime: "10:00", addedToTodayDate: null });
+    for (const [dueDate, addedToTodayDate] of [[null, date], [date, null], [null, date]]) {
+      await open();
+      await toggle.click();
+      for (const title of ["Сонечко", "Термін"]) {
+        await waitForTask(page, title, { dueDate, addedToTodayDate, dueTime: null });
+        const icon = card(page, title).locator(".task-today-indicator");
+        await icon.waitFor({ state: addedToTodayDate ? "visible" : "hidden" });
+      }
+    }
+    await waitForTask(page, "Без змін", { dueDate: date, addedToTodayDate: null });
+    await reload(page);
+    await page.click("#nav-today");
+    await card(page, "Термін").locator(".task-today-indicator").waitFor();
+    await waitForTask(page, "Термін", { dueDate: null, addedToTodayDate: date });
+  }],
+
+  ["Видалення пункту чекліста свайпом і збереження змін", async ({ page }) => {
+    const description = "- [ ] First\n- [ ] Second";
+    await page.evaluate(description => taskDb.put(createTask({ title: "Checklist", description })), description);
+    await reload(page);
+    await card(page, "Checklist").locator(".task-open").click();
+    await page.click("#task-description-edit");
+    const row = page.locator("#task-description .checklist-item-text").first();
+    await row.waitFor();
+    const { x, y, width, height } = await row.boundingBox();
+    const startX = x + width / 2;
+    await page.mouse.move(startX, y + height / 2);
+    await page.mouse.down();
+    await page.mouse.move(startX - 40, y + height / 2, { steps: 5 });
+    await page.mouse.up();
+    await page.locator("#task-description .checklist-swiping").waitFor({ state: "hidden" });
+    assert.equal(await row.textContent(), "First");
+
+    await page.mouse.move(startX, y + height / 2);
+    await page.mouse.down();
+    await page.mouse.move(startX - 105, y + height / 2, { steps: 8 });
+    await page.mouse.up();
+    await page.waitForFunction(() => document.querySelector("#task-description").value === "- [ ] Second");
+    await page.locator(".checklist-delete-preview").waitFor({ state: "detached" });
+    await page.click("#description-edit-save");
+    await waitForTask(page, "Checklist", { description: "- [ ] Second" });
+    await reload(page);
+    await card(page, "Checklist").locator(".task-open").click();
+    await page.click("#task-description-edit");
+    assert.equal(await row.textContent(), "Second");
+  }],
+
+  ["Відкриття меню перенесення в ПаВи без фокусу на пошуку", async ({ page }) => {
+    await page.evaluate(() => listDb.putMany([createList({ id: "move-target", title: "Target" })]));
+    await seedTasks(page, ["Move"]);
+    await longPress(page, "Move");
+    const picker = page.locator("#selected-list-options");
+    await page.click("#list-selected");
+    await picker.waitFor();
+    assert.equal(await picker.locator(".list-dropdown-search").evaluate(input => input === document.activeElement), false);
+    await page.click("#list-selected");
+    await picker.waitFor({ state: "hidden" });
+    await page.click("#list-selected");
+    await picker.locator('[data-list-id="move-target"]').click();
+    await waitForTask(page, "Move", { listId: "move-target" });
+    await picker.waitFor({ state: "hidden" });
+    await reload(page);
+    await waitForTask(page, "Move", { listId: "move-target" });
+  }],
+
   ["Запуск і перехід між екранами", async ({ page }) => {
     for (const [button, screen] of [["#nav-today"], ["#nav-upcoming", "#upcoming-screen"],
       ["#nav-projects", "#projects-overview"], ["#nav-inbox"]]) {
@@ -19,20 +104,37 @@ const scenarios = [
       await page.waitForFunction(button => document.querySelector(button).getAttribute("aria-current") === "page", button);
     }
     await page.click("#main-menu-open");
+    await page.locator("#main-menu-heading:focus").waitFor();
+    await page.click("#main-menu-open");
+    await page.locator("#main-menu").waitFor({ state: "hidden" });
+    await page.click("#main-menu-open");
+    await page.click("#nav-projects");
+    await page.locator("#main-menu").waitFor({ state: "hidden" });
+    await page.locator("#projects-overview").waitFor();
+    await page.click("#main-menu-open");
     await page.click("#settings-open");
     await page.locator("#backup-export").waitFor();
   }],
 
   ["Відкриття списку після завершення виділення у ГМ", async ({ page }) => {
-    await page.evaluate(() => listDb.putMany([
-      createList({ id: "active-list", title: "Робота" }),
-      createList({ id: "archived-list", title: "Ідеї", isListArchived: true })
-    ]));
+    await page.evaluate(async () => {
+      await listDb.putMany([
+        createList({ id: "active-list", title: "Робота" }),
+        createList({ id: "archived-list", title: "Ідеї", isListArchived: true })
+      ]);
+      await taskDb.putMany([
+        createTask({ listId: "active-list", title: "Перше" }),
+        createTask({ listId: "archived-list", title: "Друге" }),
+        createTask({ listId: "archived-list", title: "Третє" })
+      ]);
+    });
     await reload(page);
 
     const menu = page.locator("#main-menu");
     for (const [id, title] of [["active-list", "Робота"], ["archived-list", "Ідеї"]]) {
       await page.click("#main-menu-open");
+      assert.equal(await menu.locator("#main-menu-active-task-count").textContent(), "1");
+      assert.equal(await menu.locator("#main-menu-archived-task-count").textContent(), "2");
       if (id === "archived-list") await menu.locator(".list-archive-trigger").click();
       const row = menu.locator(`[data-list-id="${id}"]`);
       await row.hover();
@@ -50,6 +152,84 @@ const scenarios = [
       await menu.waitFor({ state: "hidden", timeout: 3000 });
       assert.equal(await page.locator("#current-list-heading").textContent(), title);
     }
+  }],
+
+  ["Секції списків у ГМ і ВС", async ({ page }) => {
+    await page.evaluate(async () => {
+      await listDb.putMany([
+        createList({ id: "section-list", title: "Робота" }),
+        createList({ id: "plain-list", title: "Дім" }),
+        createList({ id: "archived-section-list", title: "Архів", isListArchived: true })
+      ]);
+      await sectionDb.applyChanges({ sections: [
+        createSection({ id: "second-section", listId: "section-list", title: "Друга", position: 1 }),
+        createSection({ id: "first-section", listId: "section-list", title: "Перша", position: 0 }),
+        createSection({ id: "archive-section", listId: "archived-section-list", title: "Минуле", position: 0 })
+      ] });
+      await taskDb.insertBlock(() => ({ tasks: [
+        createTask({ title: "Завдання секції", listId: "section-list", sectionId: "first-section" }),
+        createTask({ title: "Інше завдання секції", listId: "section-list", sectionId: "first-section" }),
+        createTask({ title: "Завершене завдання", status: "completed", listId: "section-list", sectionId: "second-section" }),
+        createTask({ title: "Архівне завдання", listId: "archived-section-list", sectionId: "archive-section" })
+      ] }));
+    });
+    await reload(page);
+    const menu = page.locator("#main-menu");
+    const links = menu.locator("[data-menu-section-id] .menu-list-section-title");
+    const activeToggle = menu.locator(".active-lists-trigger");
+    const gm = menu.locator(".menu-lists-heading .menu-sections-toggle");
+    const vs = menu.locator("#all-lists-sections-toggle");
+    await page.click("#main-menu-open");
+    assert.equal(await gm.getAttribute("aria-expanded"), "false");
+    await gm.click();
+    assert.deepEqual(await links.allTextContents(), ["Перша", "Друга", "Минуле"]);
+    assert.deepEqual(await menu.locator(".menu-list-section-count").allTextContents(), ["2", "0", "1"]);
+    await activeToggle.click();
+    assert.equal(await activeToggle.getAttribute("aria-expanded"), "false");
+    await menu.locator('[data-list-id="section-list"]').waitFor({ state: "hidden" });
+    await activeToggle.click();
+    await menu.locator('[data-list-id="section-list"]').waitFor();
+    assert.equal(await activeToggle.getAttribute("aria-expanded"), "true");
+    assert.equal(await menu.locator('[data-list-id="plain-list"] [data-menu-section-id]').count(), 0);
+    await menu.locator(".list-archive-trigger").click();
+    await menu.locator('[data-menu-section-id="archive-section"]').waitFor();
+    await menu.locator('[data-menu-section-id="second-section"]').click();
+    await menu.waitFor({ state: "hidden" });
+    assert.equal(await page.locator("#current-list-heading").textContent(), "Робота");
+    await page.locator('#task-list [data-section-id="second-section"]').waitFor();
+    await page.click("#main-menu-open");
+    await menu.locator("[data-all-lists-open]").click();
+    assert.equal(await vs.getAttribute("aria-expanded"), "false");
+    await vs.click();
+    await activeToggle.click();
+    await menu.locator('[data-list-id="section-list"]').waitFor({ state: "hidden" });
+    await activeToggle.click();
+    await menu.locator('[data-list-id="section-list"]').waitFor();
+    await page.setViewportSize({ width: 1200, height: 900 });
+    for (const view of ["stacked", "active-left"]) {
+      await page.selectOption("#all-lists-view", view);
+      for (const columns of ["0", "1", "2", "3", "4", "5"]) {
+        await page.selectOption("#all-lists-columns", columns);
+        await page.waitForFunction(() => document.querySelector(".all-lists-active").style.getPropertyValue("--column-count"));
+        assert.deepEqual(await links.allTextContents(), ["Перша", "Друга", "Минуле"]);
+      }
+    }
+    await page.fill("#all-lists-search", "Робота");
+    assert.deepEqual(await links.allTextContents(), ["Перша", "Друга"]);
+    await page.fill("#all-lists-search", "");
+    await vs.click();
+    assert.equal(await links.count(), 0);
+    await page.click("#all-lists-back");
+    assert.equal(await gm.getAttribute("aria-expanded"), "true");
+    await reload(page);
+    await page.evaluate(() => openMainMenu());
+    assert.equal(await gm.getAttribute("aria-expanded"), "true");
+    await menu.locator("[data-all-lists-open]").click();
+    assert.equal(await vs.getAttribute("aria-expanded"), "false");
+    await vs.click();
+    await menu.locator('[data-menu-section-id="archive-section"]').click();
+    await menu.waitFor({ state: "hidden" });
+    assert.equal(await page.locator("#current-list-heading").textContent(), "Архів");
   }],
 
   ["Створення, редагування й виконання завдання", async ({ page }) => {
@@ -73,7 +253,7 @@ const scenarios = [
     await page.click("#nav-today");
     await longPress(page, "Перше");
     await page.click("#group-selected");
-    await page.click('[data-color="#3A7BD5"]');
+    await page.click('#today-group-options [data-color="indigo"]');
     await page.locator(".today-group .task-card", { hasText: "Перше" }).waitFor();
     await page.click(".today-group-add");
     await page.fill("#quick-task-title", "У групі");

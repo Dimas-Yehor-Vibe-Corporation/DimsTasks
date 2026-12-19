@@ -6,12 +6,28 @@ const vm = require("node:vm");
 
 const source = fs.readFileSync(path.join(__dirname, "..", "src", "js", "model.js"), "utf8");
 const context = vm.createContext({ crypto: { randomUUID: () => "generated" }, INBOX_LIST_ID: "inbox" });
-vm.runInContext(`${source}\nthis.model = { resolveAccentColorId, isValidTodayLayoutShape, normalizeTodayGroups, createTodayGroup, assignTodayGroupTasks, removeTodayGroupTasks, ungroupTodayGroup, setTodayGroupCollapsed, setTodayGroupTitle, recolorTodayGroup, moveTodayOuterItem, reorderTodayOuterTaskBlock, shiftTodayGroupTask, reorderTodayGroupTaskBlock, moveDayPlanTaskBlock, carryTodayProjectGroup };`, context);
+vm.runInContext(`${source}\nthis.model = { earliestGroupTime, resolveAccentColorId, isValidTodayLayoutShape, normalizeTodayGroups, createTodayGroup, assignTodayGroupTasks, removeTodayGroupTasks, ungroupTodayGroup, setTodayGroupCollapsed, setTodayGroupTitle, recolorTodayGroup, moveTodayOuterItem, reorderTodayOuterTaskBlock, shiftTodayGroupTask, reorderTodayGroupTaskBlock, moveDayPlanTaskBlock, carryTodayProjectGroup };`, context);
 const m = context.model;
 const date = "2026-10-23";
 const tasks = ["a", "b", "c", "d", "e"].map((id, i) => ({ id, todayPosition: i, createdAt: `2026-10-23T0${i}:00:00Z` }));
 const plain = value => JSON.parse(JSON.stringify(value));
 const ids = layout => Array.from(layout.items, item => `${item.type}:${item.id}`);
+
+test("earliest group time uses only unfinished timed members and preserves manual order", () => {
+  const members = ["late", "untimed", "completed", "legacy-done", "early", "missing"];
+  const tasksById = new Map([
+    ["late", { dueTime: "16:00" }],
+    ["untimed", {}],
+    ["completed", { dueTime: "00:00", status: "completed" }],
+    ["legacy-done", { dueTime: "01:00", done: true }],
+    ["early", { dueTime: "08:30" }],
+    ["outside", { dueTime: "05:00" }]
+  ]);
+  assert.equal(m.earliestGroupTime(members, tasksById), "08:30");
+  assert.equal(m.earliestGroupTime(["untimed", "completed", "legacy-done", "missing"], tasksById), null);
+  assert.equal(m.earliestGroupTime(["midnight"], new Map([["midnight", { dueTime: "00:00" }]])), "00:00");
+  assert.deepEqual(members, ["late", "untimed", "completed", "legacy-done", "early", "missing"]);
+});
 
 test("additional project steps do not pass groups forward and retain their own placement", () => {
   const first = { id: "first", projectId: "project", projectPosition: 0, status: "active", dueDate: date };

@@ -1,0 +1,30 @@
+name: Checks
+
+# Runs on every branch, and from pages.yml before the site is published.
+on:
+  push:
+    branches-ignore: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: python scripts/build.py
+      - run: node tests/check-build.js
+      - run: node --test "tests/*.test.js"
+      # Playwright is used only here. It never becomes part of the app.
+      - run: npm install --no-save playwright@1.66.0
+      - run: npx playwright install --with-deps chromium firefox
+      - run: node tests/smoke.js
