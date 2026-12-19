@@ -682,11 +682,11 @@ function renderOpenProps(palette) {
 }
 
 const SHORT_GROUP_COLOR_IDS = [
-  "red", "#D4A017", "#2D9E6B", "cyan", "indigo", "#9B59B6", "#E05E87", SAND_COLOR_ID
+  "red", "#E05A3A", "#D4A017", "lime", "#2D9E6B", "cyan", "indigo", "#E05E87", SAND_COLOR_ID
 ];
 
 function todayGroupColor(id, ink = false) {
-  if (SHORT_GROUP_COLOR_IDS.includes(id)) {
+  if (SHORT_GROUP_COLOR_IDS.includes(id) || id === "#9B59B6") {
     const fill = listColor(id);
     return ink ? `color-mix(in srgb, ${fill} var(--short-group-ink-weight, 100%), black)` : fill;
   }
