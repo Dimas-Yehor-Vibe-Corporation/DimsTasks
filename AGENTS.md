@@ -32,7 +32,7 @@ Local-first PWA task manager. All user-facing text is in Ukrainian. Mobile-first
 
 ## Working with the other agent
 
-Two people use agents on this project: DimsLemon (owner, Codex) and SALOway (helper, Claude). Use these nicknames. The agents share a Google Doc, «DimsTasks: журнал для агентів». Ask your user for the link if you do not have it, and never put the link in this repository.
+Two people use agents on this project: DimsLemon (owner, Codex) and SALOway (helper, Claude). Use these nicknames. The agents share a Google Doc, «DimsTasks: журнал для агентів». Its link is under ЖА in «Abbreviations» below.
 
 - Before starting a task: `git fetch`, then read «Поточний стан», «Задачі», and new messages in the journal.
 - If a task already has an owner or a finished branch, do not redo it. Tell your user, or review that branch.
