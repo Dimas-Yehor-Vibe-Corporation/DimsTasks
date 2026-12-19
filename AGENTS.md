@@ -98,6 +98,7 @@ Write prompts in English inside code blocks and ask for replies in Ukrainian. Ke
 - Пропо: таблиця проблем та побажань, the [DimsTasks spreadsheet in Google Sheets](https://docs.google.com/spreadsheets/d/16bF9biC-FwvAj3D7nUulHnLAyH4GITtZsu-YZ3-Uzzg/edit?gid=0#gid=0).
   - Коли додаєш новий запис у Пропо, присвой йому наступний послідовний номер у колонці «№». Зберігай номери наявних записів і не використовуй повторно номери видалених записів.
 
+- ВС: всі списки. Екран огляду користувацьких списків завдань.
 - ВП: all projects. Screen opened from the bottom navigation bar, lists projects.
 - КП: a specific project. Opened by tapping a project on ВП.
 - НаКП: settings of a specific project (rename etc.).

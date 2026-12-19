@@ -2871,11 +2871,58 @@ desktopNewListForm.addEventListener("submit", async event => {
 const desktopNavToggle = document.querySelector("#desktop-nav-toggle");
 const desktopNav = document.querySelector("#primary-nav");
 const desktopNavMedia = matchMedia("(min-width: 760px)");
+const desktopNavResize = document.querySelector("#desktop-nav-resize");
+const desktopNavWidthKey = "dimstasks-desktop-nav-width";
+const desktopNavStyle = document.documentElement.style;
+let desktopNavDrag = null;
+try {
+  const width = Number(localStorage.getItem(desktopNavWidthKey));
+  if (Number.isFinite(width) && width > 0) desktopNavStyle.setProperty("--desktop-nav-preferred-width", `${width}px`);
+} catch {}
+function finishDesktopNavResize(save) {
+  if (!desktopNavDrag) return;
+  const { pointerId, previousWidth } = desktopNavDrag;
+  desktopNavDrag = null;
+  if (save) {
+    try { localStorage.setItem(desktopNavWidthKey, String(desktopNav.offsetWidth)); } catch {}
+  } else {
+    desktopNavStyle.setProperty("--desktop-nav-preferred-width", previousWidth);
+  }
+  document.body.classList.remove("desktop-nav-resizing");
+  if (desktopNavResize.hasPointerCapture(pointerId)) desktopNavResize.releasePointerCapture(pointerId);
+}
+desktopNavResize.addEventListener("pointerdown", event => {
+  if (!desktopNavMedia.matches || desktopNav.inert || event.button !== 0 || desktopNavDrag) return;
+  event.preventDefault();
+  event.stopPropagation();
+  desktopNavDrag = {
+    pointerId: event.pointerId,
+    startX: event.clientX,
+    startWidth: desktopNav.offsetWidth,
+    previousWidth: desktopNavStyle.getPropertyValue("--desktop-nav-preferred-width")
+  };
+  desktopNavResize.setPointerCapture(event.pointerId);
+  document.body.classList.add("desktop-nav-resizing");
+});
+desktopNavResize.addEventListener("pointermove", event => {
+  if (desktopNavDrag?.pointerId !== event.pointerId) return;
+  const width = Math.max(280, Math.min(520, innerWidth * 0.45, desktopNavDrag.startWidth + event.clientX - desktopNavDrag.startX));
+  desktopNavStyle.setProperty("--desktop-nav-preferred-width", `${width}px`);
+});
+desktopNavResize.addEventListener("pointerup", event => {
+  if (desktopNavDrag?.pointerId === event.pointerId) finishDesktopNavResize(true);
+});
+for (const type of ["pointercancel", "lostpointercapture"]) {
+  desktopNavResize.addEventListener(type, event => {
+    if (desktopNavDrag?.pointerId === event.pointerId) finishDesktopNavResize(false);
+  });
+}
 function syncDesktopNav() {
   const collapsed = document.body.classList.contains("desktop-nav-collapsed");
   desktopNavToggle.setAttribute("aria-expanded", String(!collapsed));
   desktopNavToggle.setAttribute("aria-label", collapsed ? "Розгорнути бічну навігацію" : "Згорнути бічну навігацію");
   desktopNav.inert = desktopNavMedia.matches && collapsed;
+  if (collapsed || !desktopNavMedia.matches) finishDesktopNavResize(false);
 }
 desktopNavToggle.addEventListener("click", () => {
   document.body.classList.toggle("desktop-nav-collapsed");
