@@ -1,0 +1,72 @@
+const assert = require("node:assert/strict");
+const { openTestApp } = require("./e2e-helper");
+
+(async () => {
+  const { browser, page, errors } = await openTestApp();
+  try {
+    await page.openFullTaskEditor();
+    await page.fill("#task-title", "Час");
+    await page.click("#task-editor-back");
+    const card = title => page.locator(".swipe-row", { hasText: title });
+    await card("Час").locator(".task-open").click();
+    await page.locator("#task-timestamps").waitFor();
+    assert.match(await page.locator("#task-timestamps").innerText(), /Створено: \d{2}\.\d{2}\.\d{4}/);
+    await page.fill("#task-title", "Зміна часу");
+    await page.click("#task-editor-back");
+    await card("Зміна часу").waitFor();
+    const record = () => page.evaluate(async () => (await taskDb.all()).find(task => task.title === "Зміна часу"));
+    const edited = await record();
+    assert.ok(edited.lastEditedAt);
+    await card("Зміна часу").locator(".task-open").click();
+    assert.match(await page.locator("#task-timestamps").innerText(), /Змінено: .* · щойно/);
+    await page.clock.setFixedTime(Date.parse(edited.lastEditedAt) + 3 * 3600000);
+    await page.waitForFunction(() => document.querySelector("#task-timestamps").textContent.includes("3 години тому"));
+    await page.click("#task-editor-back");
+    await card("Зміна часу").waitFor();
+    await page.evaluate(async () => {
+      const task = (await taskDb.all()).find(item => item.title === "Зміна часу");
+      await taskDb.edit({ ...task, position: task.position + 1, updatedAt: nowIso() }, task);
+    });
+    assert.equal((await record()).lastEditedAt, edited.lastEditedAt);
+    await page.reload({ waitUntil: "networkidle" });
+    await card("Зміна часу").locator(".task-open").click();
+    assert.match(await page.locator("#task-timestamps").innerText(), /3 години тому/);
+    await page.click("#task-editor-back");
+    await card("Зміна часу").locator(".toggle").click();
+    await page.waitForFunction(async () => (await taskDb.all()).some(task => task.title === "Зміна часу" && task.completedAt));
+    await page.evaluate(async () => {
+      const task = (await taskDb.all()).find(item => item.title === "Зміна часу");
+      await taskDb.edit({ ...task, status: "active", completedAt: null, updatedAt: nowIso() }, task);
+    });
+    assert.equal((await record()).completedAt, null);
+    await page.click("#nav-projects");
+    await page.click("#project-add");
+    await page.fill("#project-create-title", "Проєкт часу");
+    await page.click('#project-create-form button[type="submit"]');
+    await page.click("#project-edit-open");
+    await page.locator("#project-timestamps").waitFor();
+    assert.match(await page.locator("#project-timestamps").innerText(), /Створено: /);
+    await page.fill("#project-title", "Новий проєкт часу");
+    await page.click("#project-edit-close");
+    await page.locator("#project-editor").waitFor({ state: "hidden" });
+    await page.click("#project-edit-open");
+    assert.match(await page.locator("#project-timestamps").innerText(), /Змінено: .* · щойно/);
+    await page.click("#project-edit-close");
+    await page.click("#project-back");
+    await page.click("#main-menu-open");
+    await page.click("#new-list-open");
+    await page.fill("#new-list-title", "Список часу");
+    await page.press("#new-list-title", "Enter");
+    await page.locator(".main-menu-item", { hasText: "Список часу" }).click();
+    await page.click("#list-editor-open");
+    await page.locator("#list-timestamps").waitFor();
+    assert.match(await page.locator("#list-timestamps").innerText(), /Створено: /);
+    await page.fill("#list-editor-name", "Новий список часу");
+    await page.click("#list-editor-save");
+    await page.locator("#list-editor").waitFor({ state: "hidden" });
+    await page.click("#list-editor-open");
+    assert.match(await page.locator("#list-timestamps").innerText(), /Змінено: .* · щойно/);
+    assert.deepEqual(errors, []);
+    console.log("Task creation, edit, relative time, reorder, reload, completion and reopen passed");
+  } finally { await browser.close(); }
+})().catch(error => { console.error(error); process.exitCode = 1; });

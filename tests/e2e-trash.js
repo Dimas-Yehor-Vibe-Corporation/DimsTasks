@@ -193,7 +193,7 @@ const { openTestApp } = require("./e2e-helper");
     assert.equal(await page.evaluate(async () => (await appDb.all("trash")).length), 1);
 
     const backup = await page.evaluate(async () => JSON.parse(await (await prepareBackup()).blob.text()));
-    assert.equal(backup.formatVersion, 34);
+    assert.equal(backup.formatVersion, 35);
     assert.equal(backup.data.trash.length, 1);
     await page.click("#trash-menu-trigger");
     await page.click("#trash-clear");

@@ -162,7 +162,7 @@ test("restoration keeps a valid section, falls back from deleted list, and suppo
   assert.deepEqual(Array.from(restored, task => [task.listId, task.sectionId, task.position]),
     [["work", "section", 0], ["inbox", null, 0]]);
   assert.equal(restored[1].status, "completed");
-  assert.ok(restored[1].completedAt);
+  assert.equal(restored[1].completedAt, null);
 });
 
 test("selected steps form a new project in their existing order", () => {

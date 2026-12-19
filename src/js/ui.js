@@ -1717,7 +1717,38 @@ function renderTasks(tasks, selectedIds = new Set(), taskLists = [], taskProject
   }
 }
 
+const taskTimestamps = document.getElementById("task-timestamps");
+const taskTimestampFormat = new Intl.DateTimeFormat("uk-UA", {
+  day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"
+});
+function renderRecordTimestamps(target, task, showCompletion = true) {
+  target.hidden = !task;
+  if (!task) return;
+  const valid = value => Boolean(value) && Number.isFinite(Date.parse(value));
+  const format = value => valid(value) ? taskTimestampFormat.format(new Date(value)) : "невідомо";
+  const rows = [
+    `Створено: ${format(task.createdAt)}`,
+    `Змінено: ${format(task.lastEditedAt)}${valid(task.lastEditedAt) ? " · " + relativeTaskEditTime(task.lastEditedAt) : ""}`
+  ];
+  if (showCompletion) rows.push(`Виконано: ${task.status === "completed" ? format(task.completedAt) : "—"}`);
+  if (target.dataset.timestampText === rows.join("\n")) return;
+  target.dataset.timestampText = rows.join("\n");
+  target.replaceChildren(...rows.map(text => {
+    const row = document.createElement("div");
+    row.textContent = text;
+    return row;
+  }));
+}
+function refreshRecordTimestamps() {
+  if (!els.editor.hidden) renderRecordTimestamps(taskTimestamps, tasks.find(item => item.id === els.editor.dataset.taskId));
+  if (!els.listEditor.hidden) renderRecordTimestamps(document.getElementById("list-timestamps"), activeList(), false);
+  if (!document.getElementById("project-editor").hidden) {
+    renderRecordTimestamps(document.getElementById("project-timestamps"), projects.find(item => item.id === activeProjectId));
+  }
+}
+setInterval(refreshRecordTimestamps, 1000);
 function showTaskEditor() {
+  renderRecordTimestamps(taskTimestamps, tasks.find(item => item.id === els.editor.dataset.taskId));
   taskEditorSession++;
   els.detailToggle.disabled = false;
   els.detailToggle.classList.remove("completing");

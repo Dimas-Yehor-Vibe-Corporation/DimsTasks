@@ -18,7 +18,7 @@
 ### List
 
 ```js
-{ id, entityVersion, title, description, kind, isListArchived, position, customFields, createdAt, updatedAt }
+{ id, entityVersion, title, description, kind, isListArchived, position, customFields, createdAt, updatedAt, lastEditedAt }
 ```
 
 `kind`: `inbox | regular`. Системний список «Нові» має стабільний id `system-list-inbox` і створюється автоматично.
@@ -45,7 +45,7 @@
 
 ```js
 { id, entityVersion, title, goal, description, status, dueDate, dueTime, showCountdown,
-  lastListId, defaultListId, defaultListSectionId, addNewTasksFirst, unsectionedCollapsed, unsectionedHidden, unsectionedPosition, projectSections, completedAt, position, customFields, createdAt, updatedAt }
+  lastListId, defaultListId, defaultListSectionId, addNewTasksFirst, unsectionedCollapsed, unsectionedHidden, unsectionedPosition, projectSections, completedAt, position, customFields, createdAt, updatedAt, lastEditedAt }
 ```
 
 `status`: `active | completed`. Завершення проєкту підтверджується вручну.
@@ -68,7 +68,7 @@
 
 ```js
 { id, entityVersion, listId, sectionId, projectId, projectSectionId, title, description,
-  status, completedAt, dueDate, dueTime, addedToTodayDate, position, todayPosition, projectPosition,
+  status, completedAt, lastEditedAt, dueDate, dueTime, addedToTodayDate, position, todayPosition, projectPosition,
   returnedToInboxAt, savedSteps, savedProjectLayout, customFields, createdAt, updatedAt }
 ```
 
@@ -85,7 +85,7 @@
 
 На екрані «Скоро» ручний порядок завдання зберігається в `customFields.upcomingOrder` як `{ date, position }` і застосовується лише коли `date` збігається з `dueDate`. Завдання з ручною позицією показуються першими. Решта сортується за часом, потім за звичайним порядком. Поле зберігається в резервній копії разом з іншими `customFields`.
 
-Дата зберігається як локальне `YYYY-MM-DD`, час окремо як `HH:mm`; це дозволяє мати дату без часу. Час без дати не зберігається. Завдання з датою без часу прострочується після завершення дня, а з часом — одразу після вказаної локальної хвилини. `completedAt` заповнюється лише після виконання. `returnedToInboxAt` — ISO-час одноразового автоматичного перенесення простроченої активної задачі до списку «Нові»; для інших задач `null`. Дедлайн при перенесенні не змінюється.
+Дата зберігається як локальне `YYYY-MM-DD`, час окремо як `HH:mm`; це дозволяє мати дату без часу. Час без дати не зберігається. Завдання з датою без часу прострочується після завершення дня, а з часом — одразу після вказаної локальної хвилини. `completedAt` заповнюється лише після виконання та очищається при повторному відкритті. `lastEditedAt` — ISO-час останньої змістовної зміни (назва, опис, стан, атрибути або належність); перестановка позицій його не змінює. Старі записи без цього поля та нові завдання до першої зміни мають невідомий час зміни (`null`). `updatedAt` зберігає попередню роль у злитті резервних копій. Поле також використовується для проєктів і списків, для списків немає дати завершення. Формат 35 підтримує нове поле; старі копії імпортуються без реконструкції історичних дат. `returnedToInboxAt` — ISO-час одноразового автоматичного перенесення простроченої активної задачі до списку «Нові»; для інших задач `null`. Дедлайн при перенесенні не змінюється.
 
 Чекліст завдання записується в `description` рядками Markdown `- [ ] пункт` і `- [x] пункт`. Стан кожного пункту зберігається в тексті; картка обчислює кількість виконаних і всіх пунктів. Окремих полів, міграції й нової версії резервної копії немає.
 

@@ -142,7 +142,7 @@ async function rememberProjectList(projectId, listId, parentOp) {
   if (!project || project.lastListId === listId || !lists.some(list => list.id === listId)) return;
   const diagnosticOp = parentOp || diagnostics.start("project.remember_list", { project: projectId, list: listId });
   const updated = createProject({ ...project, lastListId: listId, updatedAt: new Date().toISOString() });
-  projects = projects.map(item => item.id === updated.id ? updated : item);
+  projects = projects.map(item => item.id === updated.id ? stampMeaningfulEdit(item, updated) : item);
   try {
     await diagnostics.bind(diagnosticOp, projectDb.edit)(updated, project);
   } catch (_error) {
@@ -883,7 +883,7 @@ async function changeProjectSections(transform) {
     const replacements = new Map((plan.tasks || []).map(task => [task.id, task]));
     const deleted = new Set(plan.deletedTaskIds || []);
     tasks = tasks.filter(task => !deleted.has(task.id)).map(task => replacements.get(task.id) || task);
-    projects = projects.map(project => project.id === current.id ? plan.project : project);
+    projects = projects.map(project => project.id === current.id ? stampMeaningfulEdit(current, plan.project) : project);
     renderProjects();
     renderCurrentTasks();
     renderOpenProject();
@@ -1069,6 +1069,7 @@ function openProjectEditor() {
   selectedProjectSectionIds.clear();
   renderOpenProject();
   projectEls.editor.hidden = false;
+  renderRecordTimestamps(document.getElementById("project-timestamps"), projects.find(item => item.id === activeProjectId));
   document.body.classList.add("project-editor-open");
   syncProjectEditorSummary();
   projectEls.saveStatus.textContent = "";
@@ -1157,7 +1158,8 @@ async function saveProjectFields({ closeAfter = false } = {}) {
   projectEls.saveStatus.textContent = "Збереження…";
   try {
     await diagnostics.bind(diagnosticOp, projectDb.edit)(updated, project);
-    projects = projects.map(item => item.id === updated.id ? updated : item);
+    projects = projects.map(item => item.id === updated.id ? stampMeaningfulEdit(project, updated) : item);
+    refreshRecordTimestamps();
     projectEls.heading.textContent = updated.title;
     projectEls.saveStatus.textContent = "Збережено";
     renderProjects();
@@ -1223,7 +1225,7 @@ async function toggleProjectStatus() {
   const now = new Date().toISOString();
   const updated = { ...project, status: "active", completedAt: null, updatedAt: now };
   await projectDb.edit(updated, project);
-  projects = projects.map(item => item.id === updated.id ? updated : item);
+  projects = projects.map(item => item.id === updated.id ? stampMeaningfulEdit(item, updated) : item);
   renderOpenProject();
   renderProjects();
 }
@@ -1526,12 +1528,12 @@ async function completeProjects(selected) {
   const ids = new Set(updates.map(project => project.id));
   const replacements = new Map(updates.map(project => [project.id, project]));
   await diagnostics.bind(diagnosticOp, projectDb.completeManyWithTasks)(updates, now, completeTasks);
-  projects = projects.map(project => replacements.get(project.id) || project);
+  projects = projects.map(project => replacements.has(project.id) ? stampMeaningfulEdit(project, replacements.get(project.id)) : project);
   tasks = tasks.map(task => {
     if (!ids.has(task.projectId) || task.status !== "active") return task;
-    return completeTasks
+    return stampMeaningfulEdit(task, completeTasks
       ? { ...task, status: "completed", completedAt: now, updatedAt: now }
-      : { ...task, projectId: null, projectSectionId: null, showOutsideProject: false, projectPosition: null, updatedAt: now };
+      : { ...task, projectId: null, projectSectionId: null, showOutsideProject: false, projectPosition: null, updatedAt: now });
   });
   selectedProjectIds = new Set();
   renderProjects();
@@ -1718,7 +1720,7 @@ async function setProjectRootHidden(hidden) {
   const updated = createProject({ ...project, unsectionedHidden: hidden, updatedAt: new Date().toISOString() });
   try {
     await projectDb.edit(updated, project);
-    projects = projects.map(item => item.id === updated.id ? updated : item);
+    projects = projects.map(item => item.id === updated.id ? stampMeaningfulEdit(item, updated) : item);
     renderOpenProject();
   } catch (_error) {
     projectEls.hideRoot.checked = project.unsectionedHidden === true;
@@ -1785,7 +1787,7 @@ projectCollapseAll.addEventListener("click", async () => {
   projectCollapseAll.disabled = true;
   try {
     await projectDb.edit(updated, project);
-    projects = projects.map(item => item.id === updated.id ? updated : item);
+    projects = projects.map(item => item.id === updated.id ? stampMeaningfulEdit(item, updated) : item);
     if (activeProjectId === updated.id) renderOpenProject();
   } catch (_error) {
     toast("Не вдалося змінити стан секцій");
@@ -1817,7 +1819,7 @@ projectEls.taskList.addEventListener("click", async event => {
   const updated = createProject({ ...project,
     ...(id === PROJECT_ROOT_SECTION_ID ? { unsectionedCollapsed: !project.unsectionedCollapsed } : { projectSections: project.projectSections.map(section => section.id === id ? { ...section, collapsed: !section.collapsed } : section) }),
     updatedAt: new Date().toISOString() });
-  try { await projectDb.edit(updated, project); projects = projects.map(item => item.id === updated.id ? updated : item); renderOpenProject(); }
+  try { await projectDb.edit(updated, project); projects = projects.map(item => item.id === updated.id ? stampMeaningfulEdit(item, updated) : item); renderOpenProject(); }
   catch (_error) { toast("Не вдалося змінити секцію"); }
 });
 let sectionAddPress = null;
@@ -1873,7 +1875,7 @@ projectEls.addNewFirst.addEventListener("change", async () => {
   const project = projects.find(item => item.id === activeProjectId);
   if (!project) return;
   const updated = createProject({ ...project, addNewTasksFirst: projectEls.addNewFirst.checked, updatedAt: new Date().toISOString() });
-  projects = projects.map(item => item.id === updated.id ? updated : item);
+  projects = projects.map(item => item.id === updated.id ? stampMeaningfulEdit(item, updated) : item);
   try { await projectDb.edit(updated, project); }
   catch (_error) {
     projects = projects.map(item => item.id === project.id ? project : item);

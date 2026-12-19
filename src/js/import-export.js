@@ -1,6 +1,6 @@
 const BACKUP_FORMAT = "local-first-pwa-backup";
 const APP_ID = "dims-tasks";
-const BACKUP_FORMAT_VERSION = 34;
+const BACKUP_FORMAT_VERSION = 35;
 const LIST_ARCHIVE_BACKUP_VERSION = 32;
 const BACKUP_MAX_BYTES = 50 * 1024 * 1024;
 
@@ -94,7 +94,7 @@ function validateBackupData(data, { strict = true, snapshots = false } = {}) {
       if ((name === "tasks" || name === "projects") && record.isFavorite !== undefined && typeof record.isFavorite !== "boolean") {
         throw new Error("Некоректна позначка улюбленого");
       }
-      if (!validIso(record.createdAt) || !validIso(record.updatedAt) || !Number.isSafeInteger(record.entityVersion) || record.entityVersion < 1 || name !== "settings" && (!record.customFields || typeof record.customFields !== "object" || Array.isArray(record.customFields))) throw new Error(`Некоректні спільні поля в «${name}»: ${record.id}`);
+      if (record.lastEditedAt != null && !validIso(record.lastEditedAt) || !validIso(record.createdAt) || !validIso(record.updatedAt) || !Number.isSafeInteger(record.entityVersion) || record.entityVersion < 1 || name !== "settings" && (!record.customFields || typeof record.customFields !== "object" || Array.isArray(record.customFields))) throw new Error(`Некоректні спільні поля в «${name}»: ${record.id}`);
       if (name === "lists" && (typeof record.title !== "string" || typeof record.description !== "string" || !["inbox", "regular"].includes(record.kind) || !validPosition(record.position))) throw new Error(`Некоректний список: ${record.id}`);
       if (name === "sections" && (typeof record.listId !== "string" || typeof record.title !== "string" || typeof record.description !== "string" || !validPosition(record.position) || record.collapsed !== undefined && typeof record.collapsed !== "boolean")) throw new Error(`Некоректна секція: ${record.id}`);
        if (name === "projects" && (typeof record.title !== "string" || typeof record.goal !== "string" || typeof record.description !== "string" || !["active", "completed"].includes(record.status) || !validDate(record.dueDate) || !validTime(record.dueTime) || record.dueTime && !record.dueDate || typeof record.showCountdown !== "boolean" || !validOptionalId(record.lastListId) || !validOptionalId(record.defaultListId) || !validOptionalId(record.defaultListSectionId ?? null) || typeof record.addNewTasksFirst !== "boolean" || record.unsectionedCollapsed !== undefined && typeof record.unsectionedCollapsed !== "boolean" || typeof record.unsectionedHidden !== "boolean" || !Number.isSafeInteger(record.unsectionedPosition) || record.unsectionedPosition < 0 || !validProjectSections(record.projectSections ?? []) || record.completedAt !== null && !validIso(record.completedAt) || !validPosition(record.position))) throw new Error(`Некоректний проєкт: ${record.id}`);

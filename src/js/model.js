@@ -6,7 +6,7 @@ function baseRecord(values = {}) {
 }
 function createList(values = {}) {
   const kind = values.kind || "regular";
-  return { ...baseRecord(values), ...values, title: String(values.title || "").trim(), description: values.description || "", kind, isListArchived: kind === "regular" && values.isListArchived === true, position: Number.isFinite(values.position) ? values.position : 0 };
+  return { ...baseRecord(values), ...values, title: String(values.title || "").trim(), description: values.description || "", lastEditedAt: values.lastEditedAt ?? null, kind, isListArchived: kind === "regular" && values.isListArchived === true, position: Number.isFinite(values.position) ? values.position : 0 };
 }
 function isListArchived(list) { return list?.kind === "regular" && list.isListArchived === true; }
 function displayListTitle(list) {
@@ -93,7 +93,7 @@ function createSection(values = {}) {
   return { ...baseRecord(values), ...values, listId: values.listId, title: String(values.title || "").trim(), description: values.description || "", position: Number.isFinite(values.position) ? values.position : 0, collapsed: values.collapsed === true };
 }
 function createProject(values = {}) {
-  return { ...baseRecord(values), ...values, title: String(values.title || "").trim(), goal: values.goal || "", description: values.description || "", isFavorite: values.isFavorite === true, status: values.status === "completed" ? "completed" : "active", dueDate: values.dueDate || null, dueTime: values.dueDate && values.dueTime ? values.dueTime : null, showCountdown: values.showCountdown === true, lastListId: typeof values.lastListId === "string" ? values.lastListId : null, defaultListId: typeof values.defaultListId === "string" ? values.defaultListId : null, defaultListSectionId: values.defaultListId && typeof values.defaultListSectionId === "string" ? values.defaultListSectionId || null : null, addNewTasksFirst: values.addNewTasksFirst === true, unsectionedCollapsed: values.unsectionedCollapsed === true, unsectionedHidden: values.unsectionedHidden === true, unsectionedPosition: Number.isSafeInteger(values.unsectionedPosition) && values.unsectionedPosition >= 0 ? values.unsectionedPosition : 0, projectSections: Array.isArray(values.projectSections) ? values.projectSections : [], completedAt: values.completedAt || null, position: Number.isFinite(values.position) ? values.position : 0 };
+  return { ...baseRecord(values), ...values, title: String(values.title || "").trim(), goal: values.goal || "", description: values.description || "", lastEditedAt: values.lastEditedAt ?? null, isFavorite: values.isFavorite === true, status: values.status === "completed" ? "completed" : "active", dueDate: values.dueDate || null, dueTime: values.dueDate && values.dueTime ? values.dueTime : null, showCountdown: values.showCountdown === true, lastListId: typeof values.lastListId === "string" ? values.lastListId : null, defaultListId: typeof values.defaultListId === "string" ? values.defaultListId : null, defaultListSectionId: values.defaultListId && typeof values.defaultListSectionId === "string" ? values.defaultListSectionId || null : null, addNewTasksFirst: values.addNewTasksFirst === true, unsectionedCollapsed: values.unsectionedCollapsed === true, unsectionedHidden: values.unsectionedHidden === true, unsectionedPosition: Number.isSafeInteger(values.unsectionedPosition) && values.unsectionedPosition >= 0 ? values.unsectionedPosition : 0, projectSections: Array.isArray(values.projectSections) ? values.projectSections : [], completedAt: values.status === "completed" ? values.completedAt || null : null, position: Number.isFinite(values.position) ? values.position : 0 };
 }
 function projectFromTask(task, projectRecords) {
   if (task.status !== "active") throw new Error("Лише активне завдання можна перетворити на проєкт");
@@ -212,8 +212,31 @@ function toggleTodayTaskDates(selected, date, updatedAt) {
     };
   });
 }
+// updatedAt also tracks ordering for backup merging; meaningful edits have their own clock.
+function stampMeaningfulEdit(before, next) {
+  if (!before) return next;
+  const fields = ["title", "description", "isFavorite", "status", "listId", "sectionId",
+    "projectId", "projectSectionId", "showOutsideProject", "dueDate", "dueTime",
+    "addedToTodayDate", "savedSteps", "savedProjectLayout", "customFields"];
+  fields.push("goal", "isListArchived", "defaultListId", "defaultListSectionId",
+    "addNewTasksFirst", "showCountdown", "unsectionedHidden");
+  const sections = record => (record.projectSections || []).map(({ id, title }) => ({ id, title }))
+    .sort((a, b) => a.id.localeCompare(b.id));
+  const changed = fields.some(key => JSON.stringify(before[key] ?? null) !== JSON.stringify(next[key] ?? null))
+    || JSON.stringify(sections(before)) !== JSON.stringify(sections(next));
+  return { ...next, lastEditedAt: changed ? next.updatedAt : before.lastEditedAt ?? null,
+    ...(next.status === "active" && { completedAt: null }) };
+}
+function relativeTaskEditTime(timestamp, now = Date.now()) {
+  const seconds = Math.max(0, Math.floor((now - Date.parse(timestamp)) / 1000));
+  if (seconds < 60) return "щойно";
+  const format = new Intl.RelativeTimeFormat("uk", { numeric: "always" });
+  for (const [unit, size] of [["year", 31536000], ["month", 2592000], ["day", 86400], ["hour", 3600], ["minute", 60]]) {
+    if (seconds >= size) return format.format(-Math.floor(seconds / size), unit);
+  }
+}
 function createTask(values = {}) {
-  return { ...baseRecord(values), ...values, listId: values.listId || INBOX_LIST_ID, sectionId: values.sectionId || null, projectId: values.projectId || null, showOutsideProject: Boolean(values.projectId) && values.showOutsideProject === true, projectSectionId: values.projectId ? values.projectSectionId || null : null, title: String(values.title || "").trim(), description: values.description || "", isFavorite: values.isFavorite === true, status: values.status || "active", completedAt: values.completedAt || null, dueDate: values.dueDate || null, dueTime: values.dueDate && values.dueTime ? values.dueTime : null, addedToTodayDate: values.addedToTodayDate || null, position: Number.isFinite(values.position) ? values.position : 0, todayPosition: Number.isSafeInteger(values.todayPosition) && values.todayPosition >= 0 ? values.todayPosition : null, projectPosition: Number.isFinite(values.projectPosition) ? values.projectPosition : null, returnedToInboxAt: values.returnedToInboxAt || null, savedSteps: values.savedSteps ?? [], savedProjectLayout: values.savedProjectLayout ?? null };
+  return { ...baseRecord(values), ...values, listId: values.listId || INBOX_LIST_ID, sectionId: values.sectionId || null, projectId: values.projectId || null, showOutsideProject: Boolean(values.projectId) && values.showOutsideProject === true, projectSectionId: values.projectId ? values.projectSectionId || null : null, title: String(values.title || "").trim(), description: values.description || "", isFavorite: values.isFavorite === true, status: values.status || "active", lastEditedAt: values.lastEditedAt ?? null, completedAt: (values.status || "active") === "active" ? null : values.completedAt || null, dueDate: values.dueDate || null, dueTime: values.dueDate && values.dueTime ? values.dueTime : null, addedToTodayDate: values.addedToTodayDate || null, position: Number.isFinite(values.position) ? values.position : 0, todayPosition: Number.isSafeInteger(values.todayPosition) && values.todayPosition >= 0 ? values.todayPosition : null, projectPosition: Number.isFinite(values.projectPosition) ? values.projectPosition : null, returnedToInboxAt: values.returnedToInboxAt || null, savedSteps: values.savedSteps ?? [], savedProjectLayout: values.savedProjectLayout ?? null };
 }
 function duplicateTask(source, { listId, sectionId = null, position = 0 }) {
   return createTask({
@@ -314,7 +337,6 @@ function restoredProjectSteps(snapshot, projectId, lists, sections, records) {
     const scope = taskOrderScope(task);
     positions.set(scope, Math.max(positions.get(scope) ?? -1, Number.isFinite(task.position) ? task.position : 0));
   }
-  const completedAt = nowIso();
   return snapshot.map((step, projectPosition) => {
     const listId = listIds.has(step.listId) ? step.listId : INBOX_LIST_ID;
     const sectionId = sectionById.get(step.sectionId)?.listId === listId ? step.sectionId : null;
@@ -322,7 +344,7 @@ function restoredProjectSteps(snapshot, projectId, lists, sections, records) {
     const position = (positions.get(scope) ?? -1) + 1;
     positions.set(scope, position);
     return createTask({ title: step.title, description: step.description, status: step.status,
-      completedAt: step.status === "completed" ? completedAt : null, listId, sectionId,
+      completedAt: null, listId, sectionId,
       projectId, projectSectionId: step.projectSectionId ?? null, showOutsideProject: step.showOutsideProject, projectPosition, position });
   });
 }

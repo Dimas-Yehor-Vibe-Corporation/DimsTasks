@@ -62,7 +62,7 @@ function migrateLegacyTasks(store) {
       projectId: task.projectId ?? null,
       description: task.description || "",
       status: completed ? "completed" : "active",
-      completedAt: completed ? (task.completedAt || task.updatedAt || new Date().toISOString()) : null,
+      completedAt: completed ? (task.completedAt || null) : null,
       dueTime: task.dueTime ?? null,
       position: Number.isFinite(task.position) ? task.position : 0,
       projectPosition: Number.isFinite(task.projectPosition) ? task.projectPosition : null,
@@ -294,7 +294,7 @@ function writeTaskEdits(data, store, records, originals, moveIds = []) {
     if (!Object.keys(changes).length) continue;
     const updated = { ...latest, ...changes };
     if (!updated.dueDate && (Object.hasOwn(changes, "dueDate") || Object.hasOwn(changes, "dueTime"))) updated.dueTime = null;
-    store.put(updated);
+    store.put(stampMeaningfulEdit(latest, updated));
   }
 }
 
@@ -335,7 +335,7 @@ const taskDb = {
           && task.status === "active" && !isTaskCompleted(task) && (task.showOutsideProject === true) !== show);
         if (!changed.length) return;
         const updatedAt = nowIso();
-        for (const task of changed) stores.tasks.put({ ...task, showOutsideProject: show, updatedAt });
+        for (const task of changed) stores.tasks.put(stampMeaningfulEdit(task, { ...task, showOutsideProject: show, updatedAt }));
         if (show) return;
         const currentId = currentProjectTask(records.result, projectId, [project.result])?.id;
         const hiddenIds = new Set(changed.filter(task => task.id !== currentId).map(task => task.id));
@@ -370,7 +370,7 @@ const taskDb = {
       stores.settings.put({ id: dayPlanId(date), entityVersion: 1, date,
         groups: changes.layout.groups, items: changes.layout.items, createdAt: previous?.createdAt || now, updatedAt: now });
     }
-    for (const task of changes.tasks) stores.tasks.put(task);
+    for (const task of changes.tasks) stores.tasks.put(stampMeaningfulEdit(data.tasks.find(record => record.id === task.id), task));
   }),
   restoreDetached: (originals, expected, projectId) => transact(["tasks", "projects"], "readwrite", (tx, stores) => {
     const request = stores.tasks.getAll();
@@ -398,7 +398,9 @@ function writeExistingRecords(current, store, records, originals, message) {
   const before = new Map(originals.map(record => [record.id, record]));
   for (const record of records) {
     if (!latest.has(record.id) || !before.has(record.id)) throw new Error(message);
-    store.put({ ...latest.get(record.id), ...changedFields(before.get(record.id), record) });
+    const current = latest.get(record.id);
+    const updated = { ...current, ...changedFields(before.get(record.id), record) };
+    store.put(store.name === "sections" ? updated : stampMeaningfulEdit(current, updated));
   }
 }
 
@@ -414,7 +416,7 @@ const listDb = {
     const ordered = reorderLists(data.lists, selectedIds, beforeId, placement);
     const originals = new Set(data.lists);
     const changed = ordered.filter(list => !originals.has(list));
-    for (const list of changed) stores.lists.put(list);
+    for (const list of changed) stores.lists.put(stampMeaningfulEdit(data.lists.find(item => item.id === list.id), list));
     return { ordered, changed, originals: data.lists };
   }),
   setAccentColor: (ids, color) => readwriteSnapshot(["lists"], (data, stores) => {
@@ -428,7 +430,7 @@ const listDb = {
       const customFields = { ...list.customFields };
       if (color) customFields.accentColor = color;
       else delete customFields.accentColor;
-      const updated = { ...list, customFields, updatedAt };
+      const updated = stampMeaningfulEdit(list, { ...list, customFields, updatedAt });
       stores.lists.put(updated);
       return updated;
     });
@@ -441,7 +443,7 @@ const listDb = {
         stores.lists.delete(listId);
         return;
       }
-      cursor.update({ ...cursor.value, listId: INBOX_LIST_ID, sectionId: null, updatedAt });
+      cursor.update(stampMeaningfulEdit(cursor.value, { ...cursor.value, listId: INBOX_LIST_ID, sectionId: null, updatedAt }));
       cursor.continue();
     };
     const sectionRequest = stores.sections.index("by-list").openKeyCursor(IDBKeyRange.only(listId));
@@ -461,7 +463,7 @@ const listDb = {
       const tasks = data.tasks.filter(task => ids.has(task.listId));
       for (const list of lists) stores.lists.delete(list.id);
       for (const section of sections) stores.sections.delete(section.id);
-      for (const task of tasks) stores.tasks.put({ ...task, listId: INBOX_LIST_ID, sectionId: null, updatedAt });
+      for (const task of tasks) stores.tasks.put(stampMeaningfulEdit(task, { ...task, listId: INBOX_LIST_ID, sectionId: null, updatedAt }));
       return { lists, sections, tasks, updatedAt };
     }),
   restoreDeleted: snapshot => readwriteSnapshot(TASK_PLACEMENT_STORES, (data, stores) => {
@@ -474,7 +476,7 @@ const listDb = {
     for (const latest of data.tasks) {
       const before = originalTasks.get(latest.id);
       if (before && latest.listId === INBOX_LIST_ID && latest.sectionId == null && latest.updatedAt === snapshot.updatedAt) {
-        stores.tasks.put({ ...latest, listId: before.listId, sectionId: before.sectionId, position: before.position, updatedAt: nowIso() });
+        stores.tasks.put(stampMeaningfulEdit(latest, { ...latest, listId: before.listId, sectionId: before.sectionId, position: before.position, updatedAt: nowIso() }));
       }
     }
   })
@@ -532,12 +534,12 @@ function convertListPlacement(request) {
     };
     for (const task of data.tasks) {
       const updated = relocateTask(task);
-      if (updated !== task) stores.tasks.put(positions.has(task.id)
-        ? { ...updated, position: positions.get(task.id) } : updated);
+      if (updated !== task) stores.tasks.put(stampMeaningfulEdit(task, positions.has(task.id)
+        ? { ...updated, position: positions.get(task.id) } : updated));
     }
     for (const project of data.projects) {
       const updated = relocateProject(project);
-      if (updated !== project) stores.projects.put(updated);
+      if (updated !== project) stores.projects.put(stampMeaningfulEdit(project, updated));
     }
     for (const entry of data.trash) {
       const entity = entry.type === "project" ? relocateProject(entry.entity) : relocateTask(entry.entity);
@@ -559,7 +561,7 @@ const sectionDb = {
     const update = (stores, _tx, data) => {
       if (!originals) {
         for (const section of sections) stores.sections.put(section);
-        for (const task of tasks) stores.tasks.put(task);
+        for (const task of tasks) stores.tasks.put(stampMeaningfulEdit(data.tasks.find(item => item.id === task.id), task));
         return;
       }
       const removed = new Set(deletedSectionIds);
@@ -595,7 +597,7 @@ const sectionDb = {
     request.onsuccess = () => {
       const cursor = request.result;
       if (!cursor) { stores.sections.delete(sectionId); return; }
-      cursor.update({ ...cursor.value, sectionId: null, updatedAt });
+      cursor.update(stampMeaningfulEdit(cursor.value, { ...cursor.value, sectionId: null, updatedAt }));
       cursor.continue();
     };
   })
@@ -615,7 +617,7 @@ const projectDb = {
     }
     const latest = data.projects.find(record => record.id === project.id);
     if (!latest) throw new Error("Проєкт більше не існує");
-    stores.projects.put({ ...latest, ...changes });
+    stores.projects.put(stampMeaningfulEdit(latest, { ...latest, ...changes }));
   }),
   editMany: (records, originals) => readwriteSnapshot(["projects"], (data, stores) =>
     writeExistingRecords(data.projects, stores.projects, records, originals, "Проєкт більше не існує")),
@@ -651,7 +653,7 @@ const projectDb = {
       }
       const plan = projectToTaskChanges(project, data.tasks, choice, updatedAt);
       stores.tasks.add(plan.task);
-      for (const updated of plan.updates) stores.tasks.put(updated);
+      for (const updated of plan.updates) stores.tasks.put(stampMeaningfulEdit(data.tasks.find(task => task.id === updated.id), updated));
       stores.projects.delete(project.id);
       return plan;
     };
@@ -726,7 +728,7 @@ const projectDb = {
     for (const id of ids) {
       const project = stores.projects.get(id);
       project.onsuccess = () => {
-        if (project.result) stores.projects.put({ ...project.result, status: "completed", completedAt: updatedAt, updatedAt });
+        if (project.result) stores.projects.put(stampMeaningfulEdit(project.result, { ...project.result, status: "completed", completedAt: updatedAt, updatedAt }));
       };
     }
     const request = stores.tasks.openCursor();
@@ -735,9 +737,9 @@ const projectDb = {
       if (!cursor) return;
       const task = cursor.value;
       if (ids.has(task.projectId) && task.status === "active") {
-        cursor.update(completeTasks
+        cursor.update(stampMeaningfulEdit(task, completeTasks
           ? { ...task, status: "completed", completedAt: updatedAt, updatedAt }
-          : { ...task, projectId: null, projectSectionId: null, showOutsideProject: false, projectPosition: null, updatedAt });
+          : { ...task, projectId: null, projectSectionId: null, showOutsideProject: false, projectPosition: null, updatedAt }));
       }
       cursor.continue();
     };
@@ -1074,7 +1076,7 @@ function moveToTrash({ taskIds = [], projectIds = [], detachTasks = false, delet
     for (const task of deletedTasks) stores.tasks.delete(task.id);
     for (const project of deletedProjects) stores.projects.delete(project.id);
     if (detachTasks) for (const task of data.tasks) {
-      if (projectIds.has(task.projectId) && !removedIds.has(task.id)) stores.tasks.put({ ...detachTrashStep(task), updatedAt: deletedAt });
+      if (projectIds.has(task.projectId) && !removedIds.has(task.id)) stores.tasks.put(stampMeaningfulEdit(task, { ...detachTrashStep(task), updatedAt: deletedAt }));
     }
     for (const plan of plans) {
       const groups = plan.groups.map(group => ({ ...group, taskIds: group.taskIds.filter(id => !removedIds.has(id)) }))

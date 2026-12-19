@@ -1234,6 +1234,7 @@ function openListEditor() {
   els.listDeleteConfirm.hidden = true;
   showListEditorError();
   els.listEditor.hidden = false;
+  renderRecordTimestamps(document.getElementById("list-timestamps"), list, false);
   els.listEditor.classList.remove("is-open");
   els.listEditorOpen.setAttribute("aria-expanded", "true");
   document.body.classList.add("list-editor-open");
@@ -1262,7 +1263,7 @@ function closeListEditor({ fromHistory = false } = {}) {
 
 async function persistListEdit(list, updated, diagnosticOp) {
   await diagnostics.bind(diagnosticOp, listDb.editMany)([updated], [list]);
-  lists = lists.map(item => item.id === updated.id ? updated : item).sort(compareLists);
+  lists = lists.map(item => item.id === updated.id ? stampMeaningfulEdit(list, updated) : item).sort(compareLists);
   renderListNavigation();
   renderCurrentTasks();
 }
@@ -5428,7 +5429,7 @@ function toggleFavorites(store, records) {
         const request = stores[store].get(id);
         request.onsuccess = () => {
           if (!request.result) return;
-          const changes = { isFavorite, updatedAt };
+          const changes = { isFavorite, updatedAt, ...(request.result.isFavorite !== isFavorite && { lastEditedAt: updatedAt }) };
           stores[store].put({ ...request.result, ...changes });
           updates.set(id, changes);
         };

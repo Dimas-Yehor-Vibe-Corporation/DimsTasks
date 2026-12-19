@@ -472,7 +472,7 @@
         </div>
       </details>
     </div>
-    <p class="settings-version"><span>Версія 0.46 · 19 грудня 2026</span><button id="check-app-update" type="button" data-settings-keywords="нова версія">Перевірити оновлення</button></p>
+    <p class="settings-version"><span>Версія 0.46.2 · 19 грудня 2026</span><button id="check-app-update" type="button" data-settings-keywords="нова версія">Перевірити оновлення</button></p>
   </div>
 </section>
 <dialog id="clear-data-dialog" class="clear-data-dialog" aria-labelledby="clear-data-title">
@@ -589,6 +589,7 @@
         <div><button id="list-delete-cancel" type="button">Скасувати</button><button id="list-delete-confirm-button" type="button">Видалити</button></div>
       </div>
     </div>
+    <div id="list-timestamps" class="task-timestamps" hidden></div>
   </div>
 </section>
 <section id="project-screen" class="project-screen" aria-labelledby="project-screen-title" hidden>
@@ -634,6 +635,7 @@
         <label class="project-setting-row project-step-placement"><span>Приховати «Звичайні кроки» на КП</span><input id="project-hide-root" type="checkbox" role="switch"></label>
 
        <p id="project-save-status" class="project-save-status" aria-live="polite"></p>
+       <div id="project-timestamps" class="task-timestamps" hidden></div>
       </div>
        <div id="project-default-list-options" class="list-dropdown-options" role="listbox" aria-labelledby="project-default-list-label" hidden></div>
 
@@ -724,6 +726,7 @@
        <label id="task-project-section-row" class="list-attribute" hidden>Секція проєкту<select id="task-project-section-select"></select></label>
       <button id="desktop-save-task" class="desktop-save-task" type="button" disabled>Зберегти</button>
     </div>
+    <div id="task-timestamps" class="task-timestamps" hidden></div>
   </form>
   <div id="description-save-confirm" class="description-save-confirm" hidden><section role="dialog" aria-modal="true" aria-labelledby="description-save-question"><h2 id="description-save-question">Зберегти зміни опису?</h2><div><button id="description-save-no" type="button">Не зберігати</button><button id="description-save-yes" type="button">Зберегти</button></div></section></div>
 </section>
