@@ -968,8 +968,9 @@ body.project-screen-open,body.project-editor-open,body.project-tasks-open { over
 .quick-search #global-search-close > span::after { transform:rotate(-45deg); }
 #global-search.quick-search .toast { position:absolute; top:auto; bottom:10px; }
 #project-attach-search { min-width:0; width:100%; min-height:48px; border:0; outline:0; background:transparent; color:var(--text); font:inherit; }
-.project-attach-results { min-height:0; flex:1 1 auto; overflow-y:auto; display:grid; align-content:start; }
-.project-attach-row { display:flex; align-items:center; gap:12px; min-height:50px; padding:8px 2px; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
+.project-attach-results { min-height:0; flex:1 1 auto; overflow-y:auto; display:flex; flex-direction:column; }
+.project-attach-row { display:flex; flex:none; align-items:center; gap:12px; min-height:50px; padding:8px 2px; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
+.project-attach-row span { min-width:0; overflow-wrap:anywhere; }
 .project-attach-row input { width:21px; height:21px; flex:none; accent-color:var(--accent); }
 .project-attach-empty { margin:8px 0; color:var(--muted); }
 .project-attach-dialog .primary-action { width:100%; flex:none; }
@@ -985,6 +986,11 @@ body.project-attach-open { overflow:hidden; }
 .project-main-actions { display:grid; gap:10px; margin:0 20px; padding-top:18px; }
 .project-main-actions .primary-action,.project-main-actions .secondary-action { width:100%; }
 .create-section-action { justify-self:start; padding-inline:4px; }
+:is(.create-section-action,.section-create-submit)::before {
+  content:""; display:inline-block; width:16px; height:16px; margin-inline-end:6px; vertical-align:middle;
+  background:linear-gradient(currentColor,currentColor) center/14px 2px no-repeat,
+    linear-gradient(currentColor,currentColor) center/2px 14px no-repeat;
+}
 #list-main-actions,#projects-main-actions { margin-top:12px; }
 .project-steps.is-expanded .project-tasks-expand span { transform:rotate(-45deg) translate(-1px,2px); }
 .project-editor { position:fixed; z-index:30; inset:0; overflow-y:auto; background:var(--bg); }

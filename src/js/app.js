@@ -4689,7 +4689,8 @@ function closeTaskAttachDialog() {
 }
 
 els.taskAttachProject.addEventListener("click", () => {
-  const available = projects.filter(project => project.status === "active").sort(compareProjects);
+  const groups = groupOverviewProjects(projects.filter(project => project.status === "active"), projectOverviewSections);
+  const available = [...groups.values()].flat();
   els.taskAttachProjectOptions.replaceChildren(...available.map(project => {
     const option = document.createElement("button");
     option.type = "button";

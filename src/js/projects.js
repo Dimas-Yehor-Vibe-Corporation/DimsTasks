@@ -202,9 +202,7 @@ const overviewSelectionMore = document.querySelector("#projects-selection-more")
 const overviewSelectionMenu = document.querySelector("#projects-selection-menu");
 
 function renderOverviewProjectSections(active) {
-  const membership = new Map(projectOverviewSections.flatMap(section => section.projectIds.map(id => [id, section.id])));
-  const groups = new Map([["", []], ...projectOverviewSections.map(section => [section.id, []])]);
-  for (const project of active) groups.get(membership.get(project.id) ?? "").push(project);
+  const groups = groupOverviewProjects(active, projectOverviewSections);
   const container = projectEls.activeList;
   for (const project of groups.get("") || []) renderProjectCard(project, container);
   for (const section of projectOverviewSections) {
@@ -295,6 +293,7 @@ function renderOverviewSectionDialog() {
   document.querySelector("#projects-sections-title").textContent = moving ? "Перемістити в секцію" : "Секції проєктів";
   document.querySelector("#projects-section-label").textContent = edited ? "Перейменування секції" : "Нова секція";
   overviewSectionSubmit.textContent = edited ? "Зберегти назву" : moving ? "Створити й перемістити" : "Створити секцію";
+  overviewSectionSubmit.classList.toggle("section-create-submit", !edited && !moving);
   overviewSectionRenameCancel.hidden = !edited;
   if (moving) overviewSectionOptions.after(overviewSectionForm);
   else overviewSectionOptions.before(overviewSectionForm);
@@ -393,7 +392,7 @@ function overviewSectionControl(id, selector) {
 }
 
 function renderProjects() {
-  const active = projects.filter(project => project.status !== "completed").sort(compareProjects);
+  const active = projects.filter(project => project.status !== "completed");
   const desktopCount = document.querySelector("#nav-projects .desktop-primary-count");
   desktopCount.textContent = String(active.length);
   desktopCount.setAttribute("aria-label", `Проєктів: ${active.length}`);

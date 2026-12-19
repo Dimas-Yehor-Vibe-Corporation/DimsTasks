@@ -130,6 +130,14 @@ function compareProjects(a, b) {
     || String(a.createdAt || "").localeCompare(String(b.createdAt || ""))
     || String(a.id).localeCompare(String(b.id));
 }
+function groupOverviewProjects(records, sections) {
+  const membership = new Map(sections.flatMap(section => section.projectIds.map(id => [id, section.id])));
+  const groups = new Map([["", []], ...sections.map(section => [section.id, []])]);
+  for (const project of [...records].sort(compareProjects)) {
+    groups.get(membership.get(project.id) ?? "").push(project);
+  }
+  return groups;
+}
 function nextProjectPosition(records) {
   const positions = records
     .filter(project => project.status !== "completed" && Number.isFinite(project.position))
