@@ -18,6 +18,10 @@
 
 Порядок об’єднання файлів задає `JS_FILES` у `scripts/build.py`. Файли поки не є ES-модулями: їхній код виконується в одному вбудованому скрипті та використовує спільну область видимості.
 
+## Adding code
+
+New screens, dialogs, and features go into their own file in `src/js` and into `JS_FILES`. `app.js` is being split into topic files (`app-*.js`); do not add new code to it.
+
 ## Де шукати код за назвою екрана або елемента
 
 | Скорочення або фраза з запиту | Екран або контекст | Де почати в коді | Пов’язаний тест |
