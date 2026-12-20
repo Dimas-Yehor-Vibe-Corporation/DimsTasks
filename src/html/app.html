@@ -674,6 +674,7 @@
       <button id="task-copy-description" class="project-attribute" type="button" role="menuitem" data-rich-copy="description" data-rich-target="task-description" hidden><svg class="selection-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#selection-icon-copy"/></svg><span>Копіювати опис</span></button>
       <button class="project-attribute" type="button" role="menuitem" data-rich-copy="title-description" data-rich-target="task-description" hidden><svg class="selection-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#selection-icon-copy"/></svg><span>Копіювати опис із назвою</span></button>
       <button id="task-clear-description" class="task-delete-action" type="button" role="menuitem" aria-haspopup="dialog" hidden><svg class="selection-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m4 14 9-10a2 2 0 0 1 3 0l5 5a2 2 0 0 1 0 3l-8 8H9l-5-4a1.5 1.5 0 0 1 0-2Z"/><path d="m9 9 8 8M12 20h9"/></svg><span>Стерти опис</span></button>
+      <button id="task-discard-edits" class="project-attribute" type="button" role="menuitem" hidden><span>Скасувати незбережені зміни</span></button>
       <button id="task-delete" class="project-attribute task-delete-action" type="button" role="menuitem" hidden><svg class="selection-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#selection-icon-delete"/></svg><span>Видалити завдання</span></button>
       <button id="task-add-checklist" class="project-attribute" type="button" role="menuitem"><span class="checklist-icon" aria-hidden="true">☑</span><span>Додати чекліст</span></button>
       <button id="task-add-today" class="project-attribute" type="button" role="menuitem" hidden><svg class="selection-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#selection-icon-today"/></svg><span>Додати до «Сьогодні»</span></button>
@@ -689,7 +690,11 @@
     <div class="task-title-row">
       <button id="detail-toggle" class="toggle detail-toggle" type="button" aria-label="Позначити виконаною" hidden><span>✓</span></button>
       <label class="sr-only" for="task-title">Назва завдання</label>
-      <textarea id="task-title" name="title" rows="1" placeholder="Назва завдання" required></textarea>
+      <div class="task-title-date-field">
+        <div id="task-title-mirror" class="title-date-mirror" aria-hidden="true"></div>
+        <textarea id="task-title" name="title" rows="1" placeholder="Назва завдання" required></textarea>
+      </div>
+      <button id="task-date-dismiss" type="button" hidden>Залишити дату в назві</button>
     </div>
     <div class="detail-fields" hidden>
       <div class="task-description-controls">

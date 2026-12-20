@@ -1,5 +1,5 @@
 function shiftDismissedTitleSpans(previous, next, spans, edit = null) {
-  if (previous === next) return spans;
+  if (previous === next && !edit) return spans;
   let start = 0;
   while (start < previous.length && start < next.length && previous[start] === next[start]) start++;
   let suffix = 0;
@@ -128,9 +128,14 @@ function createTitleDateField(field, mirror, dismissButton, onChange) {
   });
   dismissButton.addEventListener("click", () => { dismiss(); field.focus(); });
   return {
-    reset() { previous = ""; dismissed = []; accepted = []; date = null; composing = false; press = null; edit = null; update(); },
+    reset({ literal = false, ignored = [] } = {}) {
+      previous = field.value;
+      dismissed = literal ? parseTitleDate(previous.replace(/\n/g, ";"), localDateValue()).spans : [...ignored];
+      accepted = []; date = null; composing = false; press = null; edit = null;
+      update();
+    },
     override() { dismissed = parseTitleDate(field.value.replace(/\n/g, ";"), localDateValue()).spans; update(); },
-    snapshot() { update(); return { text: field.value, spans: [...accepted] }; },
+    snapshot() { update(); return { text: field.value, spans: [...accepted], ignored: [...dismissed] }; },
     prepare() { update(); return prepareTitleDateDrafts(field.value, accepted); }
   };
 }

@@ -15,6 +15,12 @@ test("dismissed occurrence follows edits outside its span", () => {
   assert.deepEqual(plain(context.shiftDismissedTitleSpans("Дія завтра", "Дія завтра завтра", [span], { start: 4, end: 4 })), [{ ...span, start: 11, end: 17 }]);
 });
 
+test("an explicitly replaced occurrence becomes eligible even when its text is identical", () => {
+  const span = { start: 4, end: 10, text: "завтра" };
+  assert.deepEqual(plain(context.shiftDismissedTitleSpans("Дія завтра", "Дія завтра", [span], { start: 4, end: 10 })), []);
+  assert.deepEqual(plain(context.shiftDismissedTitleSpans("Дія завтра", "Дія завтра", [span], { start: 0, end: 3 })), [span]);
+});
+
 test("remove accepted spans and adjacent redundant spaces only", () => {
   const strip = (text, phrase) => context.stripAcceptedTitleSpans(text, [{ start: text.indexOf(phrase), end: text.indexOf(phrase) + phrase.length }]);
   assert.equal(strip("Зустріч завтра, о 14:00!", "завтра"), "Зустріч, о 14:00!");
