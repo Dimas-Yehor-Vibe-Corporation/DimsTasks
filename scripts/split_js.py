@@ -37,7 +37,8 @@ The first part starts at the top of the file; each next part starts at its "from
 anchor. The joined script stays identical apart from blank lines.
 
 "moves" run after "slices", in order. Each moves the blocks from "from" through
-"through" (inclusive; one block when omitted) to the end of "to". A missing target
+"through" (inclusive; one block when omitted) to the end of "to", byte for byte,
+with the blank lines that follow them. A missing target
 file is created and placed in JS_FILES after "create_after" (a path, or "last").
 """
 
@@ -64,10 +65,6 @@ def read_lines(path):
 def write_lines(path, lines):
     with open(ROOT / path, "w", encoding="utf-8", newline="") as file:
         file.write("".join(lines))
-
-
-def newline_of(lines):
-    return "\r\n" if lines and lines[0].endswith("\r\n") else "\n"
 
 
 def is_block_start(line):
@@ -160,8 +157,6 @@ def apply_move(move, files):
         if last_start < start:
             fail(f"{move['through']!r} comes before {move['from']!r}")
     block = lines[start:end]
-    while block and not block[-1].strip():
-        block.pop()
     write_lines(source, lines[:start] + lines[end:])
 
     if target in files:
@@ -173,12 +168,9 @@ def apply_move(move, files):
         at = len(files) if after == "last" else files.index(after) + 1
         files = files[:at] + [target] + files[at:]
         existing = []
-    newline = newline_of(existing or lines)
     if existing and not existing[-1].endswith("\n"):
-        existing[-1] += newline
-    if block and not block[-1].endswith("\n"):
-        block[-1] += newline
-    write_lines(target, existing + ([newline] if existing else []) + block)
+        fail(f"{target} does not end with a newline; add one in a separate commit first")
+    write_lines(target, existing + block)
     print(f"moved {end - start} lines from {source} to {target}: {move['from']}")
     return files
 

@@ -22,6 +22,7 @@ jobs:
         with:
           node-version: "24"
       - run: python scripts/build.py
+      - run: python -m unittest discover -s scripts
       - run: node tests/check-build.js
       - run: node --test "tests/*.test.js"
       # Playwright is used only here. It never becomes part of the app.
