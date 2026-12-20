@@ -24,17 +24,19 @@ Before new work:
 
 ### From request to pull request
 
-1. Decompose the user's request into independent tasks and show the list to the user. Start only after the user confirms or corrects it. Tiny related edits that make no sense separately may share one task.
-2. One task = one Issue = one branch = one pull request.
-3. Before starting a task, check that no open Issue, branch, or pull request already covers it. If one does, do not redo it: tell the user, or review that work.
+1. Decompose the user's request into features and show the list to the user. Start only after the user confirms or corrects it.
+2. One feature = one Issue = one branch = one pull request. Do not split a feature across pull requests by layer or stage (for example, logic first and UI later). Use separate pull requests only for truly independent features. Tiny related edits that make no sense separately share one pull request.
+3. Before starting a feature, check that no open Issue, branch, or pull request already covers it. If one does, do not redo it: tell the user, or review that work.
 4. Create the Issue, then a branch from a fresh `main`.
-5. Before opening the pull request, update the branch from `main` (rebase or merge) and run the verification level the change needs (see «Verifying changes»). Link the Issue in the pull request (`Closes #<n>`) and state which level ran and what was skipped.
+5. Build the feature incrementally inside the branch: start with a basic version that works end to end, verify it, then refine it toward the target step by step. Do not implement the whole feature in one shot.
+6. Before opening the pull request, update the branch from `main` (rebase or merge) and run the verification level the change needs (see «Verifying changes»). Link the Issue in the pull request (`Closes #<n>`) and state which level ran and what was skipped.
 
 ### Branches and commits
 
 - `main` is always deployable, because every merge into it is published to GitHub Pages. Never push to `main` directly; every change goes through a pull request.
 - Branch name: `<type>/<issue>-<short-slug>`, where `<type>` is one of `feat`, `fix`, `docs`, `test`, `ci`, `refactor`. Example: `fix/12-swipe-minute-change`.
 - Commits follow Conventional Commits: `fix: keep swipe on minute change`.
+- Commits are atomic: one logical change per commit, and each commit leaves the build and tests passing.
 - Never push to another author's branch. Leave a comment in their pull request instead.
 - Delete the branch after merge.
 
