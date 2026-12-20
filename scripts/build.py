@@ -5,7 +5,7 @@ from shutil import copy2, copytree
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
 CSS_FILES = [ROOT / "src/css/tokens.css", ROOT / "src/css/base.css", ROOT / "src/css/app.css"]
-JS_FILES = [ROOT / "src/js/diagnostics.js", ROOT / "src/js/db.js", ROOT / "src/js/model.js", ROOT / "src/js/import-export.js", ROOT / "src/js/search.js", ROOT / "src/js/ui.js", ROOT / "src/js/rich-description.js", ROOT / "src/js/gestures.js", ROOT / "src/js/date-picker.js", ROOT / "src/js/projects.js", ROOT / "src/js/upcoming.js", ROOT / "src/js/search-dialog.js", ROOT / "src/js/app.js"]
+JS_FILES = [ROOT / "src/js/diagnostics.js", ROOT / "src/js/db.js", ROOT / "src/js/model.js", ROOT / "src/js/title-parser.js", ROOT / "src/js/import-export.js", ROOT / "src/js/search.js", ROOT / "src/js/ui.js", ROOT / "src/js/rich-description.js", ROOT / "src/js/gestures.js", ROOT / "src/js/date-picker.js", ROOT / "src/js/projects.js", ROOT / "src/js/upcoming.js", ROOT / "src/js/search-dialog.js", ROOT / "src/js/app.js"]
 HTML_FILE = ROOT / "src/html/app.html"
 STATIC = ROOT / "static"
 
