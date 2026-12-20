@@ -119,6 +119,3 @@ const { openTestApp, seedProjectSections } = require("./e2e-helper");
     console.log("Task and project-step date recognition e2e passed");
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
-
-
-
