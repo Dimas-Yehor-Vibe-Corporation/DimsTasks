@@ -1,0 +1,136 @@
+const assert = require("node:assert/strict");
+const { openTestApp } = require("./e2e-helper");
+
+(async () => {
+  const { browser, page, errors } = await openTestApp();
+  const title = page.locator("#quick-task-title");
+  const date = page.locator("#quick-task-date");
+  const modal = page.locator("#quick-task-backdrop");
+  const marks = page.locator("#quick-task-title-mirror mark");
+  const today = await page.evaluate(() => localDateValue());
+  const tomorrow = await page.evaluate(() => nextLocalDate());
+  const open = async () => { await page.click("#add-task-btn"); await title.waitFor(); };
+  const save = async () => { await title.press("Enter"); await modal.waitFor({ state: "hidden" }); };
+  const record = async (text, dueDate) => {
+    await page.waitForFunction(async ({ text, dueDate }) => (await taskDb.all()).some(task => task.title === text && task.dueDate === dueDate), { text, dueDate });
+  };
+  try {
+    await page.click("#nav-inbox");
+    await open();
+    await page.keyboard.insertText("Зустріч завтра, о 14:00!");
+    await title.press("Control+z");
+    assert.equal(await title.inputValue(), "");
+    await title.press("Control+y");
+    assert.equal(await marks.textContent(), "завтра");
+    assert.equal(await date.getAttribute("data-date"), tomorrow);
+    assert.equal(await title.inputValue(), "Зустріч завтра, о 14:00!");
+    await save();
+    await record("Зустріч, о 14:00!", tomorrow);
+
+    await open();
+    const prefix = "Довга назва завдання для перенесення на другий рядок ";
+    await title.fill(prefix + "завтра");
+    const box = await marks.boundingBox();
+    const field = await title.boundingBox();
+    assert.ok(box.y > field.y + 20, "highlight wraps to a second visual line");
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    assert.equal(await marks.count(), 0);
+    assert.equal(await date.getAttribute("data-date"), "");
+    await title.press("End");
+    await title.press("Space");
+    await title.press("!");
+    assert.equal(await marks.count(), 0);
+    await save();
+    await record(prefix + "завтра !", null);
+
+    await open();
+    await title.fill("завтра");
+    await title.press("Enter");
+    await page.locator("#quick-task-date-error").waitFor();
+    await title.press("Escape");
+    assert.equal(await marks.count(), 0);
+    await save();
+    await record("завтра", null);
+
+    await open();
+    await title.fill("Купити сьогодні або завтра");
+    assert.equal(await marks.count(), 0);
+    await save();
+    await record("Купити сьогодні або завтра", null);
+
+    await open();
+    await title.fill("Ручна дата завтра");
+    await date.click();
+    await page.click('[data-date-shortcut="today"]');
+    await page.click("#date-picker-close");
+    assert.equal(await date.getAttribute("data-date"), today);
+    assert.equal(await marks.count(), 0);
+    await save();
+    await record("Ручна дата завтра", today);
+
+    await open();
+    await title.fill("Деталі завтра");
+    await page.click("#quick-task-details");
+    await page.locator("#task-editor").waitFor();
+    assert.equal(await page.locator("#task-title").inputValue(), "Деталі завтра");
+    assert.equal(await page.locator("#task-date").inputValue(), tomorrow);
+    await page.locator("#task-title").press("Enter");
+    await page.locator("#task-editor").waitFor({ state: "hidden" });
+    await record("Деталі", tomorrow);
+
+    await open();
+    await title.fill("Не зберігати завтра");
+    await page.click("#quick-task-cancel");
+    await page.locator('#editor-save-confirm [value="discard"]').click();
+    await modal.waitFor({ state: "hidden" });
+    await page.reload({ waitUntil: "networkidle" });
+    assert.equal(await page.evaluate(async () => (await taskDb.all()).length), 6);
+    await record("Зустріч, о 14:00!", tomorrow);
+
+    // Another quick-create entry point starts with a date supplied by its context.
+    await page.click("#nav-upcoming");
+    const selectedDate = await page.evaluate(() => upcomingAdvance(localDateValue(), 3));
+    await page.evaluate(date => { selectUpcomingDate(date, { animate: false }); showGlobalSearch({ reset: true, mode: "upcoming" }); }, selectedDate);
+    await page.fill("#global-search-input", "Контекст завтра");
+    await page.click("#global-search-create-task");
+    await title.waitFor();
+    const initial = selectedDate;
+    assert.equal(await title.inputValue(), "Контекст завтра");
+    assert.equal(await date.getAttribute("data-date"), tomorrow);
+    await title.press("Escape");
+    assert.equal(await date.getAttribute("data-date"), initial);
+    await save();
+    await record("Контекст завтра", initial || null);
+    await page.evaluate(async () => {
+      const project = createProject({ title: "Тестовий проєкт" });
+      await projectDb.put(project);
+      projects.push(project);
+      openProjects();
+      openProject(project.id);
+    });
+    await page.locator(".project-root-heading .list-section-add").click();
+    await title.fill("Крок проєкту завтра");
+    await save();
+    await record("Крок проєкту", tomorrow);
+    assert.ok(await page.evaluate(async () => (await taskDb.all()).find(task => task.title === "Крок проєкту").projectId));
+    await page.click("#project-back");
+    await page.locator("#project-screen").waitFor({ state: "hidden" });
+    await page.click("#nav-inbox");
+    await page.evaluate(() => { inboxContinuousAdd = true; });
+    await open();
+    await title.fill("Перша завтра");
+    await title.press("Enter");
+    await page.waitForFunction(() => document.querySelector("#quick-task-title").value === "");
+    assert.equal(await date.getAttribute("data-date"), "");
+    assert.equal(await marks.count(), 0);
+    await record("Перша", tomorrow);
+    await title.fill("Друга");
+    await title.press("Enter");
+    await page.waitForFunction(() => document.querySelector("#quick-task-title").value === "");
+    await record("Друга", null);
+    await page.click("#quick-task-cancel");
+    await modal.waitFor({ state: "hidden" });
+    assert.deepEqual(errors, []);
+    console.log("Quick date recognition e2e passed");
+  } finally { await browser.close(); }
+})().catch(error => { console.error(error); process.exitCode = 1; });
