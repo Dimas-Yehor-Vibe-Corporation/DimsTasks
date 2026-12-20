@@ -60,6 +60,7 @@ test("original spans include relevant prepositions and exclude punctuation and t
   assert.deepEqual(result, { status: "matched", date: "2026-12-25",
     spans: [{ start, end: start + text.length, text, date: "2026-12-25" }] });
   assert.equal(parse("завтра о 14:00").spans[0].text, "завтра");
+  assert.equal(parse("3 січня 14:00").spans[0].text, "3 січня");
   assert.equal(parse("на 3 січня").spans[0].text, "на 3 січня");
   assert.equal(parse("‘завтра’").spans[0].text, "завтра");
   assert.equal(parse("İ завтра").spans[0].start, 2);
@@ -75,11 +76,14 @@ test("distinct dates are ambiguous and equivalent dates retain every span", () =
   const equivalent = parse("завтра, у вівторок");
   assert.equal(equivalent.status, "matched");
   assert.equal(equivalent.spans.length, 2);
+  const adjacentDates = parse("3 січня 4 лютого");
+  assert.equal(adjacentDates.status, "ambiguous");
+  assert.deepEqual(adjacentDates.spans.map(span => span.text), ["3 січня", "4 лютого"]);
 });
 
 test("unsupported, recurring, partial and incomplete expressions are ignored", () => {
   for (const title of ["кожного понеділка", "кожну п’ятницю", "щопонеділка",
-    "наступного понеділка", "кожного другого понеділка", "через дві неділі", "позавтра", "пн123", "передзавтра", "через", "через три",
+    "наступного понеділка", "кожного другого понеділка", "кожного понеділка і середу", "через дві неділі", "позавтра", "пн123", "передзавтра", "через", "через три",
     "березня", "через місяців", "через 999999999999999999 днів", "", "через три з половиною дні"]) {
     assert.deepEqual(parse(title), { status: "none", date: null, spans: [] }, title);
   }

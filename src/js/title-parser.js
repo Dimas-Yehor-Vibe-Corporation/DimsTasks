@@ -49,10 +49,12 @@ function parseTitleDate(title, referenceDate) {
   // Replace apostrophes without changing the original character offsets.
   const normalized = title.replace(/[’ʼ‘]/g, "'");
   const word = "[\\p{L}\\p{M}\\p{N}_]";
+  // A numeric token introducing another date or a time cannot be a year.
+  const nextDateOrTime = "\\s+\\d+(?::\\d|\\s+(?:" + vocabulary(months) + ")(?!" + word + "))";
   const pattern = new RegExp(
     "(?<!" + word + ")(?:" +
     "(?<relative>через\\s+(?:(?<quantity>\\d+|" + vocabulary(numbers) + ")\\s+)?(?<unit>" + vocabulary(units) + "))|" +
-    "(?<absolute>(?:(?:на|до)\\s+)?(?<day>\\d+)\\s+(?<month>" + vocabulary(months) + ")(?:\\s+(?<year>\\d+)(?:\\s+року)?)?)|" +
+    "(?<absolute>(?:(?:на|до)\\s+)?(?<day>\\d+)\\s+(?<month>" + vocabulary(months) + ")(?:(?!(?:" + nextDateOrTime + "))\\s+(?<year>\\d+)(?:\\s+року)?)?)|" +
     "(?<weekday>(?:(?:у|в|на|до)\\s+)?(?<weekdayName>" + vocabulary(weekdays) + "))|" +
     "(?<simple>сьогодні|завтра|післязавтра)" +
     ")(?!" + word + ")", "giu"
@@ -61,14 +63,23 @@ function parseTitleDate(title, referenceDate) {
     "(?:^|[^\\p{L}\\p{M}])(?:через\\s+(?:\\d+|" + vocabulary(numbers) +
     ")|кож\\p{L}*\\s+(?:друг\\p{L}*|трет\\p{L}*))\\s+$", "iu"
   );
+  const followingDateOrTime = new RegExp("^" + nextDateOrTime, "iu");
   const spans = [];
+  let recurringWeekdayEnd = -1;
   for (const match of normalized.matchAll(pattern)) {
     const { relative, quantity, unit, absolute, day, month, year, weekday, weekdayName, simple } = Object.fromEntries(Object.entries(match.groups).map(([key, value]) => [key, value?.toLowerCase()]));
     const prefix = normalized.slice(0, match.index);
     const suffix = normalized.slice(match.index + match[0].length);
     if (/[\p{L}\p{M}\p{N}_]'$/u.test(prefix) || /^'[\p{L}\p{M}\p{N}_]/u.test(suffix)) continue;
     // Recurring and qualified weekday phrases require their own grammar.
-    if (/(?:^|[^\p{L}\p{M}])(?:кож\p{L}*|щотижня|щодня|щомісяця|щороку|наступн\p{L}*|минул\p{L}*|цього|цієї|через|по)\s*$/iu.test(prefix)) continue;
+    const recurring = /(?:^|[^\p{L}\p{M}])(?:кож\p{L}*|щотижня|щодня|щомісяця|щороку|по)\s*$/iu.test(prefix);
+    const recurringContinuation = recurringWeekdayEnd >= 0 &&
+      /^\s*(?:,\s*)?(?:і|й|та|або)?\s*$/iu.test(normalized.slice(recurringWeekdayEnd, match.index));
+    if (weekday && (recurring || recurringContinuation)) {
+      recurringWeekdayEnd = match.index + match[0].length;
+      continue;
+    }
+    if (recurring || /(?:^|[^\p{L}\p{M}])(?:наступн\p{L}*|минул\p{L}*|цього|цієї|через)\s*$/iu.test(prefix)) continue;
     if (weekday && unsupportedWeekdayPrefix.test(prefix)) continue;
     let date = null;
     if (relative) {
@@ -83,7 +94,7 @@ function parseTitleDate(title, referenceDate) {
     } else if (absolute) {
       // A signed, decimal or longer malformed day is not a partial date.
       if (/[\d+\-]$|\d[.,]$/u.test(prefix)) continue;
-      if (year === undefined && /^\s+\d/u.test(suffix)) continue;
+      if (year === undefined && /^\s+\d/u.test(suffix) && !followingDateOrTime.test(suffix)) continue;
       if (year !== undefined && /^[.,]\d/u.test(suffix)) continue;
       const dayNumber = Number(day);
       const monthNumber = indexOfWord(months, month) + 1;
