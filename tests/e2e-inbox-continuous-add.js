@@ -33,7 +33,7 @@ const { openTestApp } = require("./e2e-helper");
         return Math.abs(box.top) < 1 && Math.abs(box.bottom - expected) < 1;
       }, height);
       assert.ok((await description.boundingBox()).height > 100);
-      assert.deepEqual(await dialog.getByRole("button").allTextContents(), ["×", "Деталі", "Додати"]);
+      assert.deepEqual(await dialog.getByRole("button").allTextContents(), ["×", "Без дати", "Деталі", "Додати"]);
     }
     await page.click("#quick-task-cancel");
     await modal.waitFor({ state: "hidden" });

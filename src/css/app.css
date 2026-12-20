@@ -178,7 +178,15 @@ h1 { font-size:clamp(2.25rem,9vw,3.4rem); line-height:1; letter-spacing:-.05em; 
 .task-merge-option { min-height:44px; width:100%; padding:9px 12px; border:0; border-radius:9px; background:transparent; color:var(--text); text-align:left; font:500 1rem system-ui,sans-serif; overflow-wrap:anywhere; }
 .task-merge-option:hover,.task-merge-option:focus-visible,.task-merge-option[aria-selected="true"] { background:var(--control-strong); outline:none; }
 .task-merge-option[aria-selected="true"] { color:var(--accent); font-weight:700; }
-#quick-task-title { resize:none; }
+#quick-task-title { resize:none; position:relative; display:block; background:transparent; }
+.title-date-field { position:relative; border-radius:10px; background:var(--bg); }
+.title-date-mirror { position:absolute; inset:0; box-sizing:border-box; overflow:hidden; white-space:pre-wrap; overflow-wrap:break-word; border:1px solid transparent; color:transparent; pointer-events:none; }
+.title-date-mirror mark { color:transparent; background:color-mix(in srgb,var(--accent) 24%,transparent); border-radius:3px; text-decoration:underline; text-decoration-color:var(--accent); }
+#quick-task-date { min-height:44px; padding:8px 12px; text-align:left; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:10px; }
+body:has(#quick-task-backdrop:not([hidden])) #date-picker-backdrop { z-index:66; }
+body:has(#quick-task-backdrop:not([hidden])) #time-dialog-backdrop { z-index:67; }
+#quick-task-date-dismiss { justify-self:start; padding:6px 10px; color:var(--accent); background:transparent; border:1px solid var(--line); border-radius:8px; }
+#quick-task-date-error { margin:0; color:var(--text); }
 .quick-task-actions { display:flex; justify-content:flex-end; gap:10px; margin-top:8px; }
 .quick-task-actions button { min-height:44px; padding:0 16px; border:0; border-radius:10px; font:inherit; cursor:pointer; }
 .quick-task-actions button[type="submit"] { background:var(--accent); color:var(--on-accent); }

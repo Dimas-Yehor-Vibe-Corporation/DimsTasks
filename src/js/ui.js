@@ -1905,6 +1905,7 @@ function openNewTaskEditor(listId, originListId = listId) {
   els.editor.classList.remove("detail-mode");
   els.editor.dataset.taskId = "";
   delete els.input.dataset.multilinePaste;
+  delete els.input.dataset.quickDateTransfer;
   els.input.removeAttribute("maxlength");
   els.editor.dataset.originListId = originListId;
   els.form.reset();
@@ -1948,6 +1949,7 @@ function openTaskDetails(task) {
   els.editor.classList.add("detail-mode");
   els.editor.dataset.taskId = task.id;
   delete els.input.dataset.multilinePaste;
+  delete els.input.dataset.quickDateTransfer;
   els.input.maxLength = TASK_TITLE_LIMIT;
   els.editor.dataset.pendingProjectId = "";
   delete els.editor.dataset.originListId;

@@ -2087,25 +2087,36 @@ function taskBatchLabel(count) {
   return `Додати ${count} ${form === "many" ? "завдань" : "завдання"}`;
 }
 
-for (const field of [els.input, els.quickTaskTitle]) {
-  field.addEventListener("paste", event => {
-    if (field === els.input && els.editor.dataset.taskId) return;
+els.input.addEventListener("input", () => {
+  if (!els.input.dataset.quickDateTransfer) return;
+  const transfer = JSON.parse(els.input.dataset.quickDateTransfer);
+  transfer.spans = shiftDismissedTitleSpans(transfer.text, els.input.value, transfer.spans);
+  transfer.text = els.input.value;
+  els.input.dataset.quickDateTransfer = JSON.stringify(transfer);
+  if (!transfer.spans.length && els.editor.dataset.dateChosen !== "true") {
+    els.date.value = transfer.baseDate;
+    els.dateLabel.textContent = readableDueDate(transfer.baseDate);
+    applyDateTone(els.datePickerOpen, transfer.baseDate);
+  }
+});
+els.input.addEventListener("paste", event => {
+    const field = els.input;
+    if (els.editor.dataset.taskId) return;
     const text = event.clipboardData?.getData("text/plain");
     if (!text || !/[\r\n]/.test(text)) return;
     event.preventDefault();
     field.dataset.multilinePaste = "true";
     field.setRangeText(text.replace(/\r\n?/g, "\n"), field.selectionStart, field.selectionEnd, "end");
     field.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-}
+});
 
 els.quickTaskTitle.addEventListener("input", () => {
   els.quickTaskTitle.rows = Math.min(5, els.quickTaskTitle.value.split("\n").length);
 });
 
-async function createFromTaskTitle(field, save) {
+async function createFromTaskTitle(field, save, preparedTitles = null) {
   if (taskCreationPending) return false;
-  const lines = field.value.split(/\r\n?|\n/).map(line => line.trim());
+  const lines = preparedTitles || field.value.split(/\r\n?|\n/).map(line => line.trim());
   const longLine = lines.findIndex(line => line.length > TASK_TITLE_LIMIT);
   if (longLine !== -1) {
     const label = lines.filter(Boolean).length > 1 ? `Рядок ${longLine + 1}` : "Назва";
@@ -2205,6 +2216,16 @@ function keepUpcomingTaskBlock(records, block, shifted) {
 }
 
 async function addTask({ deferUpcomingRender = false } = {}) {
+  const transfer = els.input.dataset.quickDateTransfer && els.editor.dataset.dateChosen !== "true"
+    ? JSON.parse(els.input.dataset.quickDateTransfer) : null;
+  const spans = transfer ? shiftDismissedTitleSpans(transfer.text, els.input.value, transfer.spans) : [];
+  const drafts = transfer ? prepareTitleDateDrafts(els.input.value, spans) : null;
+  if (drafts?.some(draft => draft.empty)) {
+    toast("Додайте назву завдання або змініть дату в календарі");
+    els.input.focus();
+    return false;
+  }
+  const prepared = drafts?.filter(draft => draft.title);
   return createFromTaskTitle(els.input, async titles => {
     const diagnosticOp = diagnostics.start("task.create");
     if (!ensureCurrentDay()) return false;
@@ -2224,6 +2245,10 @@ async function addTask({ deferUpcomingRender = false } = {}) {
     try {
       await diagnostics.bind(diagnosticOp, taskDb.insertBlock)((records, previous) => {
         const block = createTaskBlock(titles, fields, records);
+        if (prepared) block.forEach((item, index) => {
+          item.dueDate = prepared[index].date || transfer.baseDate || null;
+          item.dueTime = item.dueDate ? fields.dueTime : null;
+        });
         [task] = block;
         diagnostics.capture("task.prepared", diagnosticOp, { task: task.id, list: task.listId, project: task.projectId });
         const shifted = prependTaskBlock(records, block, item => selectedProject && item.projectId === projectId && item.status === "active");
@@ -2242,7 +2267,7 @@ async function addTask({ deferUpcomingRender = false } = {}) {
       catch (error) { diagnostics.error(diagnosticOp, error); }
     }
     return true;
-  });
+  }, prepared?.map(draft => draft.title));
 }
 
 async function reorderSelectedTasks({ beforeType = "task", beforeId, groupId = null, sectionId = null, movedIds = null, dayGroupDrop = false, method }) {
@@ -4222,6 +4247,14 @@ enableDatePickerLongPress(els.calendarGrid, "button[data-date]", button => {
   openTimeDialog();
 });
 async function savePendingDateSelection() {
+  if (datePickerReturnFocus === quickTaskDate && quickTaskTarget) {
+    quickTaskBaseDate = pendingDateValue || "";
+    quickTaskBaseTime = pendingDateValue ? pendingTimeValue : "";
+    quickTaskManualDate = true;
+    quickTaskRecognition.override();
+    closeDatePicker();
+    return true;
+  }
   if (editingProjectDate) {
     editingProjectDate = false;
     document.querySelector("#project-date-countdown").dataset.committed = "true";
@@ -4376,6 +4409,37 @@ els.form.addEventListener("keydown", event => {
 });
 els.form.addEventListener("submit", event => { event.preventDefault(); saveAndLeaveTaskEditor(); });
 let quickTaskTarget = null;
+let quickTaskBaseDate = "";
+let quickTaskBaseTime = "";
+let quickTaskManualDate = false;
+const quickTaskDate = document.querySelector("#quick-task-date");
+const quickTaskDateError = document.querySelector("#quick-task-date-error");
+const quickTaskRecognition = createTitleDateField(els.quickTaskTitle, document.querySelector("#quick-task-title-mirror"), document.querySelector("#quick-task-date-dismiss"), date => {
+  const value = date || quickTaskBaseDate;
+  quickTaskDate.dataset.date = value;
+  quickTaskDate.textContent = value ? fullDateFormatter.format(dateFromValue(value)) + (quickTaskBaseTime ? ` · ${quickTaskBaseTime}` : "") : "Без дати";
+  quickTaskDateError.hidden = true;
+});
+quickTaskDate.addEventListener("click", () => {
+  editingProjectDate = editingSelectedTaskDates = false;
+  openDatePicker(quickTaskDate.dataset.date, quickTaskBaseTime);
+  datePickerReturnFocus = quickTaskDate;
+  if (quickTaskDate.dataset.date) showCalendarDate(quickTaskDate.dataset.date);
+});
+function quickTaskDrafts() {
+  const drafts = quickTaskRecognition.prepare();
+  if (drafts.some(draft => draft.empty)) {
+    quickTaskDateError.hidden = false;
+    els.quickTaskTitle.focus();
+    return null;
+  }
+  return drafts.filter(draft => draft.title);
+}
+function submitQuickTask(closeAfterSave = false) {
+  const drafts = quickTaskDrafts();
+  if (!drafts) return;
+  return createFromTaskTitle(els.quickTaskTitle, titles => saveQuickTasks(titles, { closeAfterSave, drafts }), drafts.map(draft => draft.title));
+}
 function syncQuickTaskViewport() {
   if (els.quickTaskBackdrop.hidden) return;
   const viewport = window.visualViewport;
@@ -4400,10 +4464,14 @@ function openQuickTask(target, title = "") {
   quickTaskTarget = target;
   els.quickTaskDetails.hidden = target.kind !== "inbox";
   els.quickTaskForm.reset();
-  delete els.quickTaskTitle.dataset.multilinePaste;
   els.quickTaskTitle.value = title;
   els.quickTaskTitle.rows = 1;
+  const fromDayPlan = target.kind === "today" || target.kind === "group";
+  quickTaskBaseDate = fromDayPlan ? (activeListId === TODAY_LIST_ID ? todayTaskDates(activePlanDate(), todayTaskCreationMode).dueDate || "" : activePlanDate()) : target.date || "";
+  quickTaskBaseTime = "";
+  quickTaskManualDate = false;
   els.quickTaskBackdrop.hidden = false;
+  quickTaskRecognition.reset();
   syncQuickTaskViewport();
   els.quickTaskTitle.focus();
 }
@@ -4411,15 +4479,28 @@ function closeQuickTask() {
   els.quickTaskBackdrop.hidden = true;
   quickTaskTarget = null;
   els.quickTaskForm.reset();
+  quickTaskBaseDate = "";
+  quickTaskBaseTime = "";
+  quickTaskManualDate = false;
+  quickTaskRecognition.reset();
 }
 els.quickTaskDetails.addEventListener("click", () => {
   if (taskCreationPending || quickTaskTarget?.kind !== "inbox") return;
+  const transfer = quickTaskRecognition.snapshot();
   const title = els.quickTaskTitle.value;
+  const date = quickTaskDate.dataset.date;
+  const baseDate = quickTaskBaseDate;
+  const time = quickTaskBaseTime;
   const description = els.quickTaskDescription.value;
   closeQuickTask();
   openNewTaskEditor(INBOX_LIST_ID);
   els.input.value = title;
   els.description.value = description;
+  if (transfer.spans.length) els.input.dataset.quickDateTransfer = JSON.stringify({ ...transfer, baseDate });
+  els.date.value = date;
+  els.time.value = time;
+  els.dateLabel.textContent = readableDueDate(date, time);
+  applyDateTone(els.datePickerOpen, date, time);
   if (title.includes("\n")) els.input.dataset.multilinePaste = "true";
   updateDesktopSaveState();
 });
@@ -4435,13 +4516,14 @@ function requestCloseQuickTask() {
   }
   confirmEditorSave("Зберегти нове завдання?", () => {
     if (els.quickTaskForm.reportValidity()) {
-      createFromTaskTitle(els.quickTaskTitle, titles => saveQuickTasks(titles, { closeAfterSave: true }));
+      submitQuickTask(true);
     }
   }, discardQuickTask);
 }
 els.quickTaskCancel.addEventListener("click", requestCloseQuickTask);
 els.quickTaskBackdrop.addEventListener("click", event => { if (event.target === els.quickTaskBackdrop) requestCloseQuickTask(); });
 els.quickTaskForm.addEventListener("keydown", event => {
+  if (event.isComposing) return;
   if (event.key === "Escape") { event.preventDefault(); requestCloseQuickTask(); }
   if (event.key === "Enter" && !event.isComposing && event.target === els.quickTaskTitle) {
     if (event.shiftKey) return;
@@ -4453,10 +4535,10 @@ els.quickTaskForm.addEventListener("keydown", event => {
 });
 els.quickTaskForm.addEventListener("submit", event => {
   event.preventDefault();
-  createFromTaskTitle(els.quickTaskTitle, saveQuickTasks);
+  submitQuickTask();
 });
 
-async function saveQuickTasks(titles, { closeAfterSave = false } = {}) {
+async function saveQuickTasks(titles, { closeAfterSave = false, drafts = [] } = {}) {
   const diagnosticOp = diagnostics.start("task.quick_create");
   const target = quickTaskTarget;
   if (!target) return false;
@@ -4479,7 +4561,7 @@ async function saveQuickTasks(titles, { closeAfterSave = false } = {}) {
   submit.disabled = true;
   try {
     if (target.kind === "project-section") {
-      await addProjectSteps(titles, { sectionId: target.sectionId, description: els.quickTaskDescription.value.trim() });
+      await addProjectSteps(titles, { sectionId: target.sectionId, description: els.quickTaskDescription.value.trim(), dates: drafts.map(draft => draft.date || (quickTaskManualDate ? quickTaskBaseDate : null)), dueTime: quickTaskBaseTime });
     } else {
       const fromDayPlan = target.kind === "today" || target.kind === "group";
       const date = fromDayPlan ? activePlanDate() : target.date || null;
@@ -4491,12 +4573,20 @@ async function saveQuickTasks(titles, { closeAfterSave = false } = {}) {
       const grouped = target.kind === "group";
       await diagnostics.bind(diagnosticOp, taskDb.insertBlock)((records, previous) => {
         const block = createTaskBlock(titles, fields, records);
+        for (const [index, task] of block.entries()) {
+          const recognizedDate = drafts[index]?.date;
+          if (recognizedDate || quickTaskManualDate) {
+            task.dueDate = recognizedDate || quickTaskBaseDate || null;
+            task.dueTime = task.dueDate ? quickTaskBaseTime || null : null;
+          }
+        }
         const [task] = block;
         diagnostics.capture("task.prepared", diagnosticOp, { task: task.id, list: task.listId, section: task.sectionId });
         let layout;
         if (grouped) {
-          const visible = visibleTodayLayoutTasks(date, records);
-          layout = assignTodayGroupTasks(previous, visible.concat(block), date, target.id, block.map(task => task.id), true);
+          const visible = visibleTodayLayoutTasks(date, records.concat(block));
+          const selected = block.filter(task => isTaskInDayPlan(task, date, localDateValue()));
+          if (selected.length) layout = assignTodayGroupTasks(previous, visible, date, target.id, selected.map(task => task.id), true);
         } else if (fromDayPlan) {
           layout = updateDayPlanForTaskBlock(previous, date, records, block);
         }
