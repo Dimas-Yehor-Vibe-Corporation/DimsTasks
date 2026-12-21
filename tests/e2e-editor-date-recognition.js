@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const { openTestApp, seedProjectSections } = require("./e2e-helper");
 
 (async () => {
-  const { browser, page, errors } = await openTestApp({ executablePath: null });
+  const { browser, page, errors } = await openTestApp({ executablePath: null, fixedTime: new Date().setHours(10, 0, 0, 0) });
   const title = page.locator("#task-title");
   const marks = page.locator("#task-title-mirror mark");
   const date = page.locator("#task-date");
@@ -89,6 +89,15 @@ const { openTestApp, seedProjectSections } = require("./e2e-helper");
     assert.equal((await stored(task.id)).title, "Зустріч у понеділок! післязавтра о 18:30 сьогодні");
     assert.equal((await stored(task.id)).dueTime, "14:20");
 
+    await open(task.id);
+    await append(" через одну годину тридцять хвилин");
+    assert.equal(await marks.textContent(), "через одну годину тридцять хвилин");
+    assert.equal(await date.inputValue(), today);
+    assert.equal(await page.locator("#task-time").inputValue(), "11:30");
+    await save();
+    assert.equal((await stored(task.id)).dueDate, today);
+    assert.equal((await stored(task.id)).dueTime, "11:30");
+
     await page.click("#nav-today");
     await page.click("#add-task-btn");
     await title.waitFor();
@@ -115,14 +124,15 @@ const { openTestApp, seedProjectSections } = require("./e2e-helper");
     assert.equal(await date.inputValue(), later);
     await save();
     await open(step.id);
-    await append(" о 16:00");
-    assert.equal(await date.inputValue(), later);
+    await append(" за пів години");
+    assert.equal(await date.inputValue(), today);
+    assert.equal(await page.locator("#task-time").inputValue(), "10:30");
     await save();
     await page.reload({ waitUntil: "networkidle" });
     const persisted = await stored(step.id);
     assert.equal(persisted.title, "Крок");
-    assert.equal(persisted.dueDate, later);
-    assert.equal(persisted.dueTime, "16:00");
+    assert.equal(persisted.dueDate, today);
+    assert.equal(persisted.dueTime, "10:30");
     for (const field of ["projectId", "projectSectionId", "projectPosition", "listId", "sectionId", "position"]) {
       assert.equal(persisted[field], step[field], field);
     }

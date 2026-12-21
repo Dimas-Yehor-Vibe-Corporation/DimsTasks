@@ -481,12 +481,19 @@ body:has(#quick-task-backdrop:not([hidden])) #time-dialog-backdrop { z-index:67;
 .title-help-dialog { position:fixed; inset:0; width:100%; height:100dvh; max-width:none; max-height:none; margin:0; border:0; padding:0; background:var(--bg); color:var(--text); overflow-y:auto; }
 .title-help-panel { gap:12px; line-height:1.5; }
 .title-help-panel .settings-header { margin-bottom:0; }
-.title-help-panel h3,.title-help-panel p,.title-help-panel dl { margin:0; }
-.title-help-panel dl { padding:0 14px; border-radius:var(--op-radius-control); background:var(--surface); }
-.title-help-panel dl div { padding:12px 0; }
-.title-help-panel dl div + div { border-top:1px solid var(--line); }
-.title-help-panel dt { font-weight:700; }
-.title-help-panel dd { margin:4px 0 0; color:var(--muted); }
+.title-help-panel h3,.title-help-panel p { margin:0; }
+.title-help-group { flex:none; border:1px solid var(--line); border-radius:var(--op-radius-control); background:var(--surface); }
+.title-help-content { display:grid; gap:12px; padding:0 12px 12px; }
+.title-help-content > p { color:var(--muted); font-size:.875rem; }
+.title-help-table { width:100%; table-layout:fixed; border-collapse:separate; border-spacing:0; border:1px solid var(--line); border-radius:var(--op-radius-control); overflow:hidden; font-size:.875rem; line-height:1.45; }
+.title-help-table th,.title-help-table td { padding:10px; text-align:left; vertical-align:top; overflow-wrap:anywhere; }
+.title-help-table th { background:var(--control-strong); font-weight:600; }
+.title-help-table th:first-child { width:55%; }
+.title-help-table td { border-top:1px solid var(--line); }
+.title-help-table td:first-child { color:var(--accent); font-weight:600; }
+.title-help-table td + td,.title-help-table th + th { border-inline-start:1px solid var(--line); }
+.title-help-table td span { display:block; }
+.title-help-table td span + span { margin-top:4px; }
 .settings-search-field { position:relative; margin-bottom:18px; }
 #settings-search-clear { position:absolute; inset:0 0 0 auto; }
 #settings-search-results { display:grid; gap:8px; padding:0; margin:0; list-style:none; }
@@ -637,7 +644,7 @@ label.settings-row:not(:has(:disabled)),button.settings-row { cursor:pointer; }
 .theme-icon::after { content:""; position:absolute; width:17px; height:17px; left:5px; top:-4px; border-radius:50%; background:var(--surface); }
 #settings-screen .settings-header h2 { font-weight:700; }
 #settings-screen .settings-list { gap:calc(var(--op-inset) * 2); }
-#settings-screen .settings-group > summary {
+:is(#settings-screen,#title-help-dialog) .settings-group > summary {
   display:flex;
   align-items:center;
   justify-content:space-between;
@@ -648,15 +655,15 @@ label.settings-row:not(:has(:disabled)),button.settings-row { cursor:pointer; }
   cursor:pointer;
   list-style:none;
 }
-#settings-screen .settings-group > summary::-webkit-details-marker { display:none; }
-#settings-screen .settings-group > summary:focus-visible { outline:2px solid var(--accent); }
-#settings-screen .settings-group > summary h3 {
+:is(#settings-screen,#title-help-dialog) .settings-group > summary::-webkit-details-marker { display:none; }
+:is(#settings-screen,#title-help-dialog) .settings-group > summary:focus-visible { outline:2px solid var(--accent); }
+:is(#settings-screen,#title-help-dialog) .settings-group > summary h3 {
   margin:0;
   font-size:1rem;
   font-weight:600;
   line-height:1.4;
 }
-#settings-screen .settings-group > summary::after {
+:is(#settings-screen,#title-help-dialog) .settings-group > summary::after {
   content:"";
   flex:none;
   inline-size:8px;
@@ -665,21 +672,21 @@ label.settings-row:not(:has(:disabled)),button.settings-row { cursor:pointer; }
   border-block-end:2px solid var(--muted);
   transform:rotate(45deg);
 }
-#settings-screen .settings-group[open] > summary::after { transform:rotate(225deg); }
+:is(#settings-screen,#title-help-dialog) .settings-group[open] > summary::after { transform:rotate(225deg); }
 
 @media (prefers-reduced-motion:no-preference) {
-  #settings-screen .settings-group > summary::after {
+  :is(#settings-screen,#title-help-dialog) .settings-group > summary::after {
     transition:transform var(--motion-dialog) var(--op-reveal);
   }
   @supports (block-size:calc-size(auto, size)) and selector(details::details-content) {
-    #settings-screen .settings-group::details-content {
+    :is(#settings-screen,#title-help-dialog) .settings-group::details-content {
       block-size:0;
       overflow:clip;
       transition:block-size var(--motion-dialog) var(--op-reveal),
         content-visibility var(--motion-dialog) allow-discrete;
     }
     #settings-screen .settings-group:has(.settings-search-target)::details-content { transition:none; }
-    #settings-screen .settings-group[open]::details-content {
+    :is(#settings-screen,#title-help-dialog) .settings-group[open]::details-content {
       block-size:calc-size(auto, size);
     }
   }

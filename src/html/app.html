@@ -479,34 +479,94 @@
         </div>
       </details>
     </div>
-    <p class="settings-version"><span>Версія 0.47.1 · 21 грудня 2026</span><button id="check-app-update" type="button" data-settings-keywords="нова версія">Перевірити оновлення</button></p>
+    <p class="settings-version"><span>Версія 0.47.2 · 21 грудня 2026</span><button id="check-app-update" type="button" data-settings-keywords="нова версія">Перевірити оновлення</button></p>
   </div>
 </section>
 <dialog id="title-help-dialog" class="title-help-dialog" aria-labelledby="title-help-heading">
   <div class="settings-panel title-help-panel">
     <header class="settings-header"><button id="title-help-close" class="settings-close" type="button" aria-label="Повернутися до налаштувань"><span aria-hidden="true"></span></button><h2 id="title-help-heading">Підказки</h2></header>
     <p>Введіть або продиктуйте дату й час у назві завдання. Застосунок запропонує термін, а прийняті фрази прибере з назви після збереження.</p>
-    <h3>Дата</h3>
-    <dl>
-      <div><dt>сьогодні, завтра, післязавтра</dt><dd>Сьогодні, через день або через два дні.</dd></div>
-      <div><dt>в середу, у п’ятницю, пн, чт</dt><dd>Найближчий майбутній день тижня.</dd></div>
-      <div><dt>25 грудня, 25 грудня 2027 року</dt><dd>Найближча така дата або дата в зазначеному році.</dd></div>
-      <div><dt>через три дні, через тиждень, через два місяці, через рік</dt><dd>Відповідна дата від сьогодні.</dd></div>
-    </dl>
-    <h3>Час</h3>
-    <dl>
-      <div><dt>о 15:30, о 9, о дев’ятій</dt><dd>15:30 або 09:00.</dd></div>
-      <div><dt>об одинадцятій вечора</dt><dd>23:00.</dd></div>
-      <div><dt>о дев’ятій годині тридцять хвилин</dt><dd>09:30.</dd></div>
-      <div><dt>о 12 ранку, о 12 ночі</dt><dd>12:00 або 00:00.</dd></div>
-    </dl>
-    <p>Якщо дату вже вибрано, фраза з часом збереже її. Інакше буде вибрано сьогодні, якщо час ще попереду, або завтра.</p>
-    <h3>Дата й час разом</h3>
-    <dl>
-      <div><dt>купити хліб завтра о 15:00</dt><dd>Завтра о 15:00.</dd></div>
-      <div><dt>о 15:00 купити хліб завтра</dt><dd>Також завтра о 15:00.</dd></div>
-      <div><dt>через 10 днів о 12:00</dt><dd>Через десять днів о 12:00.</dd></div>
-    </dl>
+    <details class="settings-group title-help-group">
+      <summary><h3>Дата</h3></summary>
+      <div class="title-help-content">
+        <p>Місяці — березень, вересень, грудень, жовтень, квітень, липень, листопад, лютий, серпень, січень, травень, червень. Підтримуються повні назви.</p>
+        <table class="title-help-table" aria-label="Дата">
+          <thead><tr><th scope="col">Що ввести</th><th scope="col">Результат</th></tr></thead>
+          <tbody>
+            <tr><td><span>25 грудня</span><span>25 грудня 2027</span><span>25 грудня 2027 року</span><span>до 25 грудня</span><span>на 25 грудня</span></td><td>Календарна дата. Без року — найближча така дата. День вводиться цифрами, місяць — словом.</td></tr>
+            <tr><td><span>в понеділок</span><span>до понеділка</span><span>на понеділок</span><span>у понеділок</span></td><td>Найближчий майбутній понеділок. Прийменник можна пропустити.</td></tr>
+            <tr><td><span>вівторок, вт</span><span>неділя, нд</span><span>п’ятниця, пт</span><span>понеділок, пн</span><span>середа, ср</span><span>субота, сб</span><span>четвер, чт</span></td><td>Найближчий майбутній день тижня. Якщо сьогодні такий день, буде вибрано наступний тиждень.</td></tr>
+            <tr><td><span>завтра</span></td><td>Наступний день.</td></tr>
+            <tr><td><span>післязавтра</span></td><td>Через два дні.</td></tr>
+            <tr><td><span>сьогодні</span></td><td>Поточна дата.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+    <details class="settings-group title-help-group">
+      <summary><h3>Відносна дата</h3></summary>
+      <div class="title-help-content">
+        <p>Після «через» можна вказати кількість цифрами або, для чисел від нуля до двадцяти, словами. Для одного дня, тижня, місяця або року число можна пропустити.</p>
+        <table class="title-help-table" aria-label="Відносна дата">
+          <thead><tr><th scope="col">Що ввести</th><th scope="col">Результат</th></tr></thead>
+          <tbody>
+            <tr><td><span>через 2 місяці</span><span>через два місяці</span><span>через місяць</span></td><td>Через зазначену кількість календарних місяців.</td></tr>
+            <tr><td><span>через 2 тижні</span><span>через два тижні</span><span>через тиждень</span></td><td>Через зазначену кількість тижнів.</td></tr>
+            <tr><td><span>через 3 роки</span><span>через рік</span><span>через три роки</span></td><td>Через зазначену кількість календарних років.</td></tr>
+            <tr><td><span>через 10 днів</span><span>через день</span><span>через три дні</span></td><td>Через зазначену кількість днів.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+    <details class="settings-group title-help-group">
+      <summary><h3>Точний час</h3></summary>
+      <div class="title-help-content">
+        <p>Години можна вказувати від 0 до 23, хвилини — від 0 до 59, цифрами або словами. Підтримуються уточнення «вечора», «дня», «ночі» та «ранку». Якщо дату вже вибрано, вона збережеться. Інакше час буде призначено на сьогодні, якщо він ще попереду, або на завтра.</p>
+        <table class="title-help-table" aria-label="Точний час">
+          <thead><tr><th scope="col">Що ввести</th><th scope="col">Результат</th></tr></thead>
+          <tbody>
+            <tr><td><span>15:30</span><span>о 15:30</span><span>об 15:30</span></td><td>15:30. Без «о» або «об» використовуйте час поруч із датою, частиною доби або окремо.</td></tr>
+            <tr><td><span>о 3 дня</span></td><td>15:00.</td></tr>
+            <tr><td><span>о 9</span><span>о 9 годині</span><span>о дев’ятій</span><span>о дев’ять</span></td><td>09:00.</td></tr>
+            <tr><td><span>о 9 05</span><span>о дев’ять нуль п’ять</span></td><td>09:05.</td></tr>
+            <tr><td><span>о 9 30</span><span>о 9 годині 30 хвилин</span><span>о дев’ятій годині тридцять хвилин</span><span>о дев’ятій тридцять</span><span>о дев’ять тридцять</span></td><td>09:30.</td></tr>
+            <tr><td><span>о 12 ночі</span></td><td>00:00.</td></tr>
+            <tr><td><span>о 12 ранку</span></td><td>12:00.</td></tr>
+            <tr><td><span>об одинадцятій вечора</span></td><td>23:00.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+    <details class="settings-group title-help-group">
+      <summary><h3>Відносний час</h3></summary>
+      <div class="title-help-content">
+        <p>«За» і «через» рівнозначні. Кількість можна вказувати цифрами або, для чисел від нуля до п’ятдесяти дев’яти, словами. Дата й час визначаються від поточного моменту, навіть якщо потрібно перейти на наступну дату.</p>
+        <table class="title-help-table" aria-label="Відносний час">
+          <thead><tr><th scope="col">Що ввести</th><th scope="col">Результат</th></tr></thead>
+          <tbody>
+            <tr><td><span>за 1 год</span><span>за 1 годину</span><span>за 8 год</span><span>за 8 годин</span><span>через 1 год</span><span>через 1 годину</span><span>через 8 год</span><span>через 8 годин</span><span>через одну годину</span></td><td>Через зазначену кількість годин.</td></tr>
+            <tr><td><span>за 1 год 30 хв</span><span>за 1 год і 30 хв</span><span>через 1 годину 30 хвилин</span><span>через одну годину тридцять хвилин</span></td><td>Через 90 хвилин. Години й хвилини додаються. Між ними також можна написати «і», «й» або «та».</td></tr>
+            <tr><td><span>за 15 хв</span><span>за 15 хвилин</span><span>через 15 хв</span><span>через 15 хвилин</span><span>через п’ятнадцять хвилин</span></td><td>Через 15 хвилин.</td></tr>
+            <tr><td><span>за годину</span><span>через годину</span></td><td>Через 60 хвилин.</td></tr>
+            <tr><td><span>за пів години</span><span>через пів години</span></td><td>Через 30 хвилин.</td></tr>
+            <tr><td><span>за півтори години</span><span>через півтори години</span></td><td>Через 90 хвилин.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+    <details class="settings-group title-help-group">
+      <summary><h3>Дата й час разом</h3></summary>
+      <div class="title-help-content">
+        <table class="title-help-table" aria-label="Дата й час разом">
+          <thead><tr><th scope="col">Що ввести</th><th scope="col">Результат</th></tr></thead>
+          <tbody>
+            <tr><td><span>в середу 12:00</span></td><td>У найближчу майбутню середу о 12:00.</td></tr>
+            <tr><td><span>завтра о 15:00</span><span>купити хліб завтра о 15:00</span><span>о 15:00 купити хліб завтра</span></td><td>Завтра о 15:00. Дату й час можна вказувати в різних місцях назви.</td></tr>
+            <tr><td><span>через 10 днів о 12:00</span></td><td>Через десять днів о 12:00.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
     <p>Якщо зазначено кілька суперечливих термінів, застосунок запропонує останній. Пропозицію можна відхилити та залишити початкову назву й термін.</p>
   </div>
 </dialog>
