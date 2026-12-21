@@ -30,7 +30,10 @@ function matchListKeywords(line, ignored, dates) {
     const pattern = new RegExp("(?<!" + word + ")" + phrase + "(?!" + word + ")", "giu");
     for (const { index: start, 0: text } of line.matchAll(pattern)) {
       const end = start + text.length;
-      if (ignored.some(span => span.destination && span.start === start && span.end === end)) continue;
+      // A dismissed date must stay literal even when it also matches a rule.
+      if (ignored.some(span => span.destination
+        ? span.start <= start && span.end >= end
+        : span.start < end && span.end > start)) continue;
       if (dates.some(span => span.start < end && span.end > start)) continue;
       matches.push({ start, end, text, destination });
     }
