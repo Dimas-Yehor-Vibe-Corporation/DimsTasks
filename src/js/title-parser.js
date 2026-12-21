@@ -56,14 +56,14 @@ function parseTitleDate(title, referenceDate, referenceTime = "00:00", ignored =
     }
   }
   const durationQuantity = "(?:\\d+|" + [...durationNumbers.keys()].sort((a, b) => b.length - a.length).join("|").replaceAll(" ", "\\s+") + ")";
-  const hourUnit = "(?:годину|години|годин|год)";
-  const minuteUnit = "(?:хвилину|хвилини|хвилин|хв)";
+  const hourUnit = "(?:годину|години|годин|год\\.?)";
+  const minuteUnit = "(?:хвилину|хвилини|хвилин|хв\\.?)";
   const durationPattern = "(?<duration>(?:через|за)\\s+(?:" +
-    "(?<naturalHour>півтори\\s+години|пів\\s+години|годину)|" +
-    "(?<durationHours>" + durationQuantity + ")\\s+" + hourUnit +
+    "(?:(?<naturalHour>півтори\\s+години|пів\\s+години|годину)|" +
+    "(?<durationHours>" + durationQuantity + ")\\s+" + hourUnit + ")" +
     "(?:\\s+(?:(?:і|й|та)\\s+)?(?<extraMinutes>" + durationQuantity + ")\\s+" + minuteUnit + ")?|" +
     "(?<durationMinutes>" + durationQuantity + ")\\s+" + minuteUnit + "))";
-  const unfinishedMinutes = new RegExp("^\\s+(?:(?:і|й|та)\\s+)?" + durationQuantity + "\\s*$", "iu");
+  const unfinishedMinutes = new RegExp("^\\s+(?:(?:і|й|та)\\s+)?" + durationQuantity + "[\\s\\p{P}]*$", "iu");
   const durationAmount = value => value === undefined ? 0 : /^\d+$/.test(value) ? Number(value) : durationNumbers.get(value.replace(/\s+/gu, " "));
   // A numeric token introducing another date or a time cannot be a year.
   const nextDateOrTime = "\\s+\\d+(?::\\d|\\s+(?:" + vocabulary(months) + ")(?!" + word + "))";
@@ -102,10 +102,10 @@ function parseTitleDate(title, referenceDate, referenceTime = "00:00", ignored =
     let date = null;
     let time = null;
     if (duration) {
-      if (durationHours && !extraMinutes && unfinishedMinutes.test(suffix)) continue;
+      if ((durationHours || naturalHour) && !extraMinutes && unfinishedMinutes.test(suffix)) continue;
       const natural = naturalHour?.replace(/\s+/gu, " ");
-      const minutes = natural ? { "годину": 60, "пів години": 30, "півтори години": 90 }[natural] :
-        durationAmount(durationHours) * 60 + durationAmount(extraMinutes) + durationAmount(durationMinutes);
+      const hourMinutes = natural ? { "годину": 60, "пів години": 30, "півтори години": 90 }[natural] : durationAmount(durationHours) * 60;
+      const minutes = hourMinutes + durationAmount(extraMinutes) + durationAmount(durationMinutes);
       if (!Number.isSafeInteger(minutes) || minutes < 0) continue;
       const target = new Date(new Date(`${referenceDate}T${referenceTime}:00`).getTime() + minutes * 60000);
       if (!Number.isFinite(target.getTime())) continue;

@@ -184,6 +184,9 @@ test("relative durations recognize both prepositions, numbers, dictated forms an
       ["15 хв", "10:15"], ["15 хвилин", "10:15"], ["одну годину", "11:00"],
       ["п’ятнадцять хвилин", "10:15"], ["дві години", "12:00"], ["сорок пʼять хвилин", "10:45"],
       ["1 годину 30 хвилин", "11:30"], ["1 год 30 хв", "11:30"],
+      ["1 год. 30 хв.", "11:30"], ["1 год. 30 хвилин", "11:30"],
+      ["годину 30 хвилин", "11:30"], ["годину і тридцять хвилин", "11:30"],
+      ["1 год.", "11:00"], ["15 хв.", "10:15"],
       ["одну годину тридцять хвилин", "11:30"], ["дві години і п’ять хвилин", "12:05"],
       ["годину", "11:00"], ["пів години", "10:30"], ["півтори години", "11:30"]
     ]) {
@@ -213,6 +216,15 @@ test("incomplete and unrelated quantities do not become relative durations", () 
     "через 1 годинник", "за 15 хвилинка", "за 1 год 30", "через 999999999999999999 годин", "через пів", "через хвилин"]) {
     assert.deepEqual(parse(phrase), { status: "none", date: null, time: null, spans: [] }, phrase);
   }
+});
+
+test("unfinished combined durations stay unrecognized before trailing punctuation", () => {
+  for (const preposition of ["за", "через"]) {
+    for (const phrase of ["1 год 30!", "1 год. 30?", "годину 30", "годину і тридцять…", "1 год 30."]) {
+      assert.deepEqual(parse(`Дія ${preposition} ${phrase}`), { status: "none", date: null, time: null, spans: [] }, phrase);
+    }
+  }
+  assert.equal(parse("Дія через 1 год 30 яблук").time, "11:00");
 });
 
 test("relative durations participate in conflict resolution and dismissal as one span", () => {
