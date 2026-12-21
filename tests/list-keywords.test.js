@@ -6,7 +6,7 @@ const path = require("node:path");
 
 function fixture() {
   const context = vm.createContext({
-    lists: [{ id: "work", title: "Робота" }],
+    lists: [{ id: "work", kind: "regular", title: "Робота" }],
     sections: [{ id: "calls", listId: "work", title: "Дзвінки" }],
     isListArchived: list => list.isListArchived,
     displayListTitle: list => list.title,
@@ -87,7 +87,7 @@ function titleField() {
   const mirror = { style: {}, append() {}, replaceChildren() {} };
   const dismiss = { addEventListener(name, callback) { this[name] = callback; } };
   const recognition = ctx.createTitleDateField(field, mirror, dismiss, () => {});
-  return { field, recognition, dismiss };
+  return { field, recognition, dismiss, ctx };
 }
 
 test("field keeps date and placement overrides independent through editing and saving", () => {
@@ -124,4 +124,32 @@ test("existing titles stay literal and pasted lines get separate destinations", 
   assert.equal(second.destination.sectionId, null);
   assert.equal(third.title, "Передзвонити клієнту");
   assert.equal(third.destination.sectionId, "calls");
+});
+
+test("dismissed dates stay literal even when a rule matches the same text", () => {
+  const { field, recognition, dismiss, ctx } = titleField();
+  ctx.rules[0].phrase = "завтра";
+  field.value = "Звіт завтра";
+  field.input();
+  assert.equal(recognition.prepare()[0].date, "2026-09-04");
+  dismiss.click();
+  field.value = "Новий " + field.value;
+  const [draft] = recognition.prepare();
+  assert.equal(draft.title, field.value);
+  assert.equal(draft.destination, undefined);
+  assert.equal(draft.date, null);
+  field.value += " робочі дзвінки";
+  assert.equal(recognition.prepare()[0].destination.sectionId, "calls");
+});
+
+test("longer phrase wins over its suffix and archived destinations revert to literal text", () => {
+  const { field, recognition, ctx } = titleField();
+  ctx.rules[0].phrase = "дзвінки";
+  field.value = "Запланувати робочі дзвінки";
+  field.input();
+  assert.equal(recognition.prepare()[0].destination.sectionId, "calls");
+  ctx.lists[0].isListArchived = true;
+  const [draft] = recognition.prepare();
+  assert.equal(draft.destination, undefined);
+  assert.equal(draft.title, field.value);
 });
