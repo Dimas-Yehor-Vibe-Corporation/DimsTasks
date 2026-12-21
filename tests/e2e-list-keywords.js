@@ -2,13 +2,15 @@ const assert = require("node:assert/strict");
 const { openTestApp } = require("./e2e-helper");
 
 (async () => {
-  const { browser, page, errors } = await openTestApp({ executablePath: null });
+  const { browser, page, errors } = await openTestApp();
   try {
     const { list, section } = await page.evaluate(async () => {
       const list = createList({ title: "Робота" });
       const section = createSection({ listId: list.id, title: "Дзвінки" });
       await listDb.put(list);
       await sectionDb.put(section);
+      await loadLists();
+      sections = await sectionDb.all();
       await refresh();
       return { list, section };
     });
@@ -57,6 +59,33 @@ const { openTestApp } = require("./e2e-helper");
     const call = await page.evaluate(async () => (await taskDb.all()).find(task => task.title === "Передзвонити офіс клієнту"));
     assert.equal(call.listId, list.id);
     assert.equal(call.sectionId, null);
+    const stored = await page.evaluate(async ({ list, section }) => {
+      const task = createTask({ title: "Тест", listId: list.id, sectionId: section.id });
+      await taskDb.put(task);
+      await refresh();
+      openTaskDetails(task);
+      els.input.value = "Тест офіс";
+      els.input.dispatchEvent(new Event("input"));
+      await moveOpenTaskImmediatelyToList(list.id);
+      await saveOpenTask();
+      return (await taskDb.all()).find(item => item.id === task.id);
+    }, { list, section });
+    assert.equal(stored.sectionId, null);
+    assert.equal(stored.title, "Тест офіс");
+    const lastListId = await page.evaluate(async () => {
+      const project = createProject({ title: "Проєкт", lastListId: INBOX_LIST_ID });
+      await projectDb.put(project);
+      projects = await projectDb.all();
+      const task = createTask({ title: "Крок", projectId: project.id, listId: INBOX_LIST_ID });
+      await taskDb.put(task);
+      await refresh();
+      openTaskDetails(task);
+      els.input.value = "Крок офіс";
+      els.input.dispatchEvent(new Event("input"));
+      await saveOpenTask();
+      return (await projectDb.all()).find(item => item.id === project.id).lastListId;
+    });
+    assert.equal(lastListId, list.id);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
