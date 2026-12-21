@@ -280,11 +280,10 @@ const scenarios = [
     await page.mouse.move(from.x, to.y + 5, { steps: 8 });
     await page.mouse.up();
     await page.waitForFunction(() => document.querySelector("#task-list .task-card")?.textContent.includes("Третє"));
-    // The list is redrawn before the new order is saved. Reloading earlier would drop the save.
-    await waitForTask(page, "Третє", { position: 0 });
     await reload(page);
     await page.click("#nav-today");
-    assert.deepEqual(await titles(page), ["Третє", "Перше", "Друге"]);
+    // «Сьогодні» first renders the default order, then applies the saved day plan once it is read.
+    await waitForTitles(page, ["Третє", "Перше", "Друге"]);
   }],
 
   ["Свайп: додати до «Сьогодні», видалити, скасувати", async ({ page }) => {
@@ -309,7 +308,7 @@ const scenarios = [
     await page.click('[data-date-shortcut="tomorrow"]');
     const save = page.locator("#date-picker-save");
     if (await save.isVisible()) await save.click();
-    await page.waitForFunction(async () =>
+    await waitInPage(page, async () =>
       (await taskDb.all()).filter(task => task.dueDate === nextLocalDate()).length === 2);
     const dates = await page.evaluate(async () =>
       Object.fromEntries((await taskDb.all()).map(task => [task.title, task.dueDate])));
@@ -393,10 +392,30 @@ async function seedTasks(page, names, { today = false } = {}) {
   await reload(page);
 }
 
+// page.waitForFunction does not await an async predicate: the returned promise is truthy,
+// so it resolves at once. Poll page.evaluate instead, which awaits the result.
+async function waitInPage(page, predicate, arg, timeout = 10000) {
+  const deadline = Date.now() + timeout;
+  while (!await page.evaluate(predicate, arg)) {
+    if (Date.now() > deadline) throw new Error(`Умова не виконалася за ${timeout / 1000} с: ${predicate}`);
+    await page.waitForTimeout(50);
+  }
+}
+
+async function waitForTitles(page, expected, timeout = 10000) {
+  const deadline = Date.now() + timeout;
+  let actual = await titles(page);
+  while (JSON.stringify(actual) !== JSON.stringify(expected) && Date.now() < deadline) {
+    await page.waitForTimeout(50);
+    actual = await titles(page);
+  }
+  assert.deepEqual(actual, expected);
+}
+
 async function waitForTask(page, title, expected) {
-  await page.waitForFunction(async ({ title, expected }) => {
+  await waitInPage(page, async ({ title, expected }) => {
     const task = (await taskDb.all()).find(task => task.title === title);
-    return task && Object.entries(expected).every(([key, value]) => task[key] === value);
+    return Boolean(task) && Object.entries(expected).every(([key, value]) => task[key] === value);
   }, { title, expected });
 }
 
