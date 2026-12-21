@@ -405,6 +405,7 @@ els.taskSectionOptions.addEventListener("click", async event => {
       const moved = { ...task, listId, sectionId, position: 0, updatedAt };
       try {
         await diagnostics.bind(diagnosticOp, taskDb.moveToFront)([moved], [task]);
+        if (task.listId !== listId) await rememberProjectLists([moved], listId, diagnosticOp);
         tasks = (await taskDb.all()).sort(compareTasks);
         renderCurrentTasks();
       } catch (_error) { diagnostics.error(diagnosticOp, _error); toast(_error instanceof DOMException ? "Не вдалося змінити секцію" : _error.message); return; }
