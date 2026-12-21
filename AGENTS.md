@@ -49,7 +49,10 @@ Before new work:
 
 ### Merge
 
-- A pull request is merged only when it has an approval and the author's own user explicitly asks to merge it. With that request, auto-merge may be enabled instead.
+- Right after opening a pull request, the author's agent enables auto-merge: `gh pr merge <n> --auto --merge`. The pull request then merges by itself once it has a code-owner approval and all checks pass. The user's request for the change counts as the request to merge it after approval.
+- Do not enable auto-merge for a draft or when the user asks to hold the pull request. To hold one later, run `gh pr merge <n> --disable-auto`.
+- If GitHub refuses auto-merge because the pull request is already approved and all checks have passed, merge it directly with `gh pr merge <n> --merge`.
+- Without auto-merge, a pull request is merged only when it has an approval and the author's own user explicitly asks to merge it.
 - Exception, for an agent acting for the repository owner: if the user explicitly asks to merge a specific pull request without review, warn the user in a separate message that no other developer or agent has reviewed the code, and wait for an explicit "yes". A general or earlier permission does not count. Then merge and leave a comment in the pull request saying it was merged without review by the owner's decision.
 
 ## Build
