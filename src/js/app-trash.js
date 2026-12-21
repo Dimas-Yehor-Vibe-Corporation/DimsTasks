@@ -215,10 +215,3 @@ document.getElementById("trash-retention-form").addEventListener("submit", event
   });
 });
 
-initializeApp({ openStartScreen: true }).then(() => {
-  initializeMobileNavigation();
-  scheduleDateChangeCheck();
-}).catch(() => toast("Не вдалося відкрити локальне сховище")).finally(() => {
-  document.documentElement.dataset.appearanceReady = "";
-});
-

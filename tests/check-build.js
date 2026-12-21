@@ -37,6 +37,9 @@ for (const name of sources) {
 for (const [name, files] of functionFiles) {
   if (files.length > 1) failures.push(`Duplicate top-level function ${name}: ${files.join(", ")}`);
 }
+// app-start.js starts the app, so every other file must be evaluated before it.
+const jsFiles = [...readFileSync(path.join(root, "scripts/build.py"), "utf8").matchAll(/ROOT \/ "src\/js\/([^"]+)"/g)].map(match => match[1]);
+if (jsFiles.at(-1) !== "app-start.js") failures.push(`scripts/build.py: JS_FILES must end with src/js/app-start.js, got ${jsFiles.at(-1)}`);
 
 const html = readFileSync(path.join(root, "dist/index.html"), "utf8");
 const open = html.lastIndexOf("\n<script>\n");
