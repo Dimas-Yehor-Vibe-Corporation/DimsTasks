@@ -1,3 +1,10 @@
+// Android Back traverses real views. Keep browser history limited to this session's UI states.
+let mobileNavSession = null;
+let mobileNavEntries = [];
+let mobileNavIndex = 0;
+let mobileNavApplying = false;
+let mobileNavTimer = null;
+
 function mobileNavigationEnabled() {
   return matchMedia("(max-width: 759px)").matches;
 }
@@ -251,15 +258,4 @@ window.addEventListener("popstate", event => {
   }
 });
 
-
-const trashScreen = document.getElementById("trash-screen");
-const trashConfirmDialog = document.getElementById("trash-confirm");
-const trashRetentionDialog = document.getElementById("trash-retention-dialog");
-const trashMenu = document.getElementById("trash-menu");
-const trashMenuTrigger = document.getElementById("trash-menu-trigger");
-const trashDateFormat = new Intl.DateTimeFormat("uk-UA", { dateStyle: "medium", timeStyle: "short" });
-let trashView = { days: DEFAULT_TRASH_RETENTION, entries: [] };
-let trashDetailId = null;
-let trashExpiryTimer;
-let trashBusy = false;
 

@@ -598,64 +598,6 @@ els.completedTaskRestore.addEventListener("click", async () => {
   } catch (_error) { diagnostics.error(diagnosticOp, _error); toast("Не вдалося повернути завдання"); }
   finally { els.completedTaskRestore.disabled = false; }
 });
-els.backupExport.addEventListener("click", async () => {
-  const diagnosticOp = diagnostics.start("backup.export");
-  if (backupBusy) return;
-  const useFolder = !!backupDirectoryHandle && typeof window.showDirectoryPicker === "function";
-  if (!useFolder && els.backupDownloadLink.href) {
-    els.backupDownloadLink.click();
-    clearPreparedBackupDownload();
-    els.backupStatus.textContent = "Завантаження бекапу повторено.";
-    return;
-  }
-  backupBusy = true;
-  els.backupStatus.textContent = "Підготовка копії…";
-  try {
-    const exportDirectory = useFolder ? await pickBackupDirectory("readwrite") : null;
-    const prefix = normalizeBackupPrefix(els.backupPrefix.value);
-    els.backupPrefix.value = prefix;
-    const version = backupNextVersion;
-    let counts;
-    let savedName;
-    if (useFolder) {
-      clearPreparedBackupDownload();
-      const prepared = await prepareBackup({ prefix, version });
-      savedName = await writeBackupToDirectory(exportDirectory, prepared.fileName, prepared.blob);
-      counts = prepared.counts;
-    } else {
-      counts = await downloadBackup(els.backupDownloadLink, { prefix, version });
-    }
-    diagnostics.capture("backup.prepared", diagnosticOp, { count: counts.tasks });
-    backupNextVersion = version + 1;
-    try { await diagnostics.bind(diagnosticOp, settingsDb.setBackupNaming)(prefix, backupNextVersion); } catch (_error) { diagnostics.error(diagnosticOp, _error);
-      // The file is ready; keep the next number for this session.
-    }
-    els.backupStatus.textContent = useFolder
-      ? `Бекап ${savedName} збережено в папці ${backupDirectoryHandle.name}: ${counts.tasks} завдань, ${counts.projects} проєктів, ${counts.lists} списків.`
-      : `Бекап підготовлено: ${counts.tasks} завдань, ${counts.projects} проєктів, ${counts.lists} списків. Якщо завантаження не почалося, натисніть «Експорт бекапу» ще раз.`;
-  } catch (error) { diagnostics.error(diagnosticOp, error);
-    els.backupStatus.textContent = error.name === "NotAllowedError"
-      ? "Не вдалося записати бекап у папку. Перевірте дозвіл Chrome або виберіть папку ще раз."
-      : error.message || "Не вдалося створити копію";
-  } finally { backupBusy = false; }
-});
-els.backupImportOpen.addEventListener("click", importFromBackupDirectory);
-els.backupFolderChoose.addEventListener("click", async () => {
-  if (backupBusy || backupImportPending) return;
-  els.backupStatus.textContent = "Відкриваємо вибір папки… Перевірте діалог браузера.";
-  try {
-    await pickBackupDirectory();
-    clearBackupSelection();
-    els.backupStatus.textContent = "Папку бекапів вибрано.";
-  } catch (error) {
-    els.backupStatus.textContent = error.name === "AbortError" ? "Вибір папки скасовано." : error.message || "Не вдалося вибрати папку.";
-  }
-});
-els.backupPrefix.addEventListener("input", clearPreparedBackupDownload);
-els.backupFile.addEventListener("change", () => chooseBackup(els.backupFile.files[0]));
-els.backupMerge.addEventListener("click", () => applyBackup("merge"));
-els.backupReplace.addEventListener("click", () => applyBackup("replace"));
-els.backupCancel.addEventListener("click", () => { diagnostics.capture("operation.cancelled", diagnostics.start("backup.import")); clearBackupSelection(); els.backupStatus.textContent = "Імпорт скасовано"; });
 els.listEditorOpen.addEventListener("click", openListEditor);
 els.currentListHeading.addEventListener("click", editListHeading);
 els.listEditorClose.addEventListener("click", saveActiveListName);
