@@ -298,6 +298,7 @@ function updateDesktopSaveState() {
   const hasTitle = Boolean(els.input.value.trim());
   const isDirty = els.editor.dataset.initialState !== editorState();
   els.desktopSaveTask.disabled = editing ? !isDirty : !hasTitle;
+  document.querySelector("#task-discard-edits").hidden = !editing || !isDirty;
 }
 
 const motionReduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -1933,6 +1934,7 @@ function openNewTaskEditor(listId, originListId = listId) {
   els.time.value = "";
   els.dateLabel.textContent = readableDueDate(els.date.value);
   applyDateTone(els.datePickerOpen, els.date.value, els.time.value);
+  resetTaskTitleRecognition();
   rememberEditorState();
   resizeDescription();
   showTaskEditor();
@@ -1999,10 +2001,12 @@ function openTaskDetails(task) {
   }
   els.taskConvertStepsCount.hidden = snapshot.length === 0;
   els.taskConvertStepsCount.textContent = snapshot.length ? `відновити ${snapshot.length} кроків` : "";
+  els.editor.dataset.dateChosen = "false";
   els.date.value = task.dueDate || "";
   els.time.value = task.dueDate ? (task.dueTime || "") : "";
   els.dateLabel.textContent = readableDueDate(task.dueDate, task.dueTime);
   applyDateTone(els.datePickerOpen, els.date.value, els.time.value);
+  resetTaskTitleRecognition({ literal: true });
   rememberEditorState();
   resizeDescription();
   showTaskEditor();

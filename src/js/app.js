@@ -2087,25 +2087,50 @@ function taskBatchLabel(count) {
   return `Додати ${count} ${form === "many" ? "завдань" : "завдання"}`;
 }
 
-for (const field of [els.input, els.quickTaskTitle]) {
-  field.addEventListener("paste", event => {
-    if (field === els.input && els.editor.dataset.taskId) return;
+let taskTitleBaseDate = "";
+let taskTitleBaseTime = "";
+const taskTitleRecognition = createTitleDateField(els.input, document.querySelector("#task-title-mirror"), document.querySelector("#task-date-dismiss"), date => {
+  els.date.value = date || taskTitleBaseDate;
+  els.time.value = els.date.value ? taskTitleBaseTime : "";
+  els.dateLabel.textContent = readableDueDate(els.date.value, els.time.value);
+  applyDateTone(els.datePickerOpen, els.date.value, els.time.value);
+  updateDesktopSaveState();
+});
+
+function resetTaskTitleRecognition(options = {}) {
+  taskTitleBaseDate = els.date.value;
+  taskTitleBaseTime = els.time.value;
+  taskTitleRecognition.reset(options);
+}
+
+function preparedTaskEditorTitle() {
+  const { text, spans } = taskTitleRecognition.snapshot();
+  const title = stripAcceptedTitleSpans(text, spans).trim();
+  if (!title) {
+    toast("Додайте назву завдання або залиште дату в назві");
+    els.input.focus();
+    return null;
+  }
+  return title;
+}
+els.input.addEventListener("paste", event => {
+    const field = els.input;
+    if (els.editor.dataset.taskId) return;
     const text = event.clipboardData?.getData("text/plain");
     if (!text || !/[\r\n]/.test(text)) return;
     event.preventDefault();
     field.dataset.multilinePaste = "true";
     field.setRangeText(text.replace(/\r\n?/g, "\n"), field.selectionStart, field.selectionEnd, "end");
     field.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-}
+});
 
 els.quickTaskTitle.addEventListener("input", () => {
   els.quickTaskTitle.rows = Math.min(5, els.quickTaskTitle.value.split("\n").length);
 });
 
-async function createFromTaskTitle(field, save) {
+async function createFromTaskTitle(field, save, preparedTitles = null) {
   if (taskCreationPending) return false;
-  const lines = field.value.split(/\r\n?|\n/).map(line => line.trim());
+  const lines = preparedTitles || field.value.split(/\r\n?|\n/).map(line => line.trim());
   const longLine = lines.findIndex(line => line.length > TASK_TITLE_LIMIT);
   if (longLine !== -1) {
     const label = lines.filter(Boolean).length > 1 ? `Рядок ${longLine + 1}` : "Назва";
@@ -2205,13 +2230,20 @@ function keepUpcomingTaskBlock(records, block, shifted) {
 }
 
 async function addTask({ deferUpcomingRender = false } = {}) {
+  const drafts = taskTitleRecognition.prepare();
+  if (drafts.some(draft => draft.empty)) {
+    toast("Додайте назву завдання або змініть дату в календарі");
+    els.input.focus();
+    return false;
+  }
+  const prepared = drafts.filter(draft => draft.title);
   return createFromTaskTitle(els.input, async titles => {
     const diagnosticOp = diagnostics.start("task.create");
     if (!ensureCurrentDay()) return false;
     const origin = els.editor.dataset.originListId;
     const todayDates = origin === TODAY_LIST_ID ? todayTaskDates(localDateValue(), todayTaskCreationMode) : null;
     const date = els.editor.dataset.dateChosen === "true" || !isDayList(origin)
-      ? els.date.value
+      ? taskTitleBaseDate
       : todayDates ? todayDates.dueDate : nextLocalDate();
     const projectId = els.editor.dataset.pendingProjectId;
     const selectedProject = projects.find(project => project.id === projectId && project.status === "active");
@@ -2224,6 +2256,10 @@ async function addTask({ deferUpcomingRender = false } = {}) {
     try {
       await diagnostics.bind(diagnosticOp, taskDb.insertBlock)((records, previous) => {
         const block = createTaskBlock(titles, fields, records);
+        block.forEach((item, index) => {
+          item.dueDate = prepared[index].date || date || null;
+          item.dueTime = item.dueDate ? taskTitleBaseTime || null : null;
+        });
         [task] = block;
         diagnostics.capture("task.prepared", diagnosticOp, { task: task.id, list: task.listId, project: task.projectId });
         const shifted = prependTaskBlock(records, block, item => selectedProject && item.projectId === projectId && item.status === "active");
@@ -2242,7 +2278,7 @@ async function addTask({ deferUpcomingRender = false } = {}) {
       catch (error) { diagnostics.error(diagnosticOp, error); }
     }
     return true;
-  });
+  }, prepared.map(draft => draft.title));
 }
 
 async function reorderSelectedTasks({ beforeType = "task", beforeId, groupId = null, sectionId = null, movedIds = null, dayGroupDrop = false, method }) {
@@ -2354,7 +2390,9 @@ async function reorderSelectedTasks({ beforeType = "task", beforeId, groupId = n
 }
 
 function openTaskTextEdits(initial = JSON.parse(els.editor.dataset.initialState || "{}")) {
-  const { title, description, dueDate, dueTime } = JSON.parse(editorState());
+  const title = preparedTaskEditorTitle();
+  if (title === null) return null;
+  const { description, dueDate, dueTime } = JSON.parse(editorState());
   return {
     ...(title.trim() && title !== initial.title && { title: title.trim() }),
     ...(description !== initial.description && { description: description.trim() }),
@@ -2375,7 +2413,9 @@ async function saveOpenTask() {
   const project = projects.find(item => item.id === task.projectId);
   const initial = JSON.parse(els.editor.dataset.initialState || "{}");
   const projectSectionId = els.taskProjectSectionSelect.value;
-  const updatedTask = { ...task, ...openTaskTextEdits(initial), updatedAt: new Date().toISOString() };
+  const changes = openTaskTextEdits(initial);
+  if (!changes) return false;
+  const updatedTask = { ...task, ...changes, updatedAt: new Date().toISOString() };
   if (projectSectionId !== initial.projectSectionId) {
     updatedTask.projectSectionId = project?.projectSections?.some(section => section.id === projectSectionId)
       ? projectSectionId : null;
@@ -2383,6 +2423,12 @@ async function saveOpenTask() {
   diagnostics.capture("task.prepared", diagnosticOp, { task: id, from: task.listId, to: task.listId, project: project?.id });
   await diagnostics.bind(diagnosticOp, taskDb.edit)(updatedTask, task);
   await refresh({ diagnosticOp, diagnosticTask: id });
+  if (els.editor.dataset.taskId === id) {
+    els.input.value = updatedTask.title;
+    resetTaskTitleRecognition({ literal: true });
+    rememberEditorState();
+    resizeTaskTitle();
+  }
   return true;
 }
 
@@ -2517,7 +2563,8 @@ function confirmTaskDetachChoice() {
     closeTaskDetachDialog();
     return;
   }
-  const title = els.input.value.trim();
+  const choice = els.taskDetachDialog.querySelector('input[name="task-detach-choice"]:checked').value;
+  const title = choice === "project" ? els.input.value.trim() : preparedTaskEditorTitle();
   if (!title) {
     closeTaskDetachDialog();
     toast("Введіть назву завдання");
@@ -2526,7 +2573,6 @@ function confirmTaskDetachChoice() {
   }
   const editedTask = { ...task, title, description: els.description.value.trim(),
     dueDate: els.date.value || null, dueTime: els.date.value && els.time.value ? els.time.value : null };
-  const choice = els.taskDetachDialog.querySelector('input[name="task-detach-choice"]:checked').value;
   if (choice === "project") {
     mobileNavApplying = true;
     clearTimeout(mobileNavTimer);
@@ -3762,8 +3808,10 @@ document.querySelector("#duplicate-selected-task").addEventListener("click", () 
 });
 document.querySelector("#duplicate-open-task").addEventListener("click", () => {
   closeTaskActionsMenu();
+  const title = preparedTaskEditorTitle();
+  if (title === null) return;
   openDuplicateTask(tasks.find(task => task.id === els.editor.dataset.taskId), els.taskActionsTrigger, {
-    title: els.input.value, description: els.description.value,
+    title, description: els.description.value,
     dueDate: els.date.value, dueTime: els.time.value
   });
 });
@@ -3932,6 +3980,14 @@ taskMerge.results.addEventListener("click", async event => {
     toast("Чекліст додано до завдання");
   } finally { button.disabled = false; }
 });
+document.querySelector("#task-discard-edits").addEventListener("click", () => {
+  if (taskCreationPending) return;
+  const origin = searchOriginForTask(els.editor.dataset.taskId);
+  closeTaskActionsMenu();
+  els.editor.dataset.taskId = "";
+  hideTaskEditor();
+  if (origin) reopenSearchAfterTask(origin);
+});
 els.taskDelete.addEventListener("click", async () => {
   if (taskCreationPending) return;
   const id = els.editor.dataset.taskId;
@@ -3972,6 +4028,9 @@ function closeDescriptionEdit({ discard = false } = {}) {
   if (restoreTitleSize) {
     els.input.value = descriptionEditSnapshot.title;
     els.description.value = descriptionEditSnapshot.description;
+    taskTitleBaseDate = descriptionEditSnapshot.baseDate;
+    taskTitleBaseTime = descriptionEditSnapshot.baseTime;
+    taskTitleRecognition.reset({ ignored: descriptionEditSnapshot.recognition.ignored });
     updateDesktopSaveState();
   }
   descriptionEditSnapshot = null;
@@ -4014,7 +4073,8 @@ async function saveDescriptionEdit() {
 function openDescriptionEdit() {
   if (els.editor.hidden || els.editor.classList.contains("description-edit-mode")) return;
   descriptionEditSession++;
-  descriptionEditSnapshot = { title: els.input.value, description: els.description.value };
+  descriptionEditSnapshot = { title: els.input.value, description: els.description.value, recognition: taskTitleRecognition.snapshot(),
+    baseDate: taskTitleBaseDate, baseTime: taskTitleBaseTime };
   const background = els.form.cloneNode(true);
   background.classList.add("description-edit-snapshot");
   background.removeAttribute("id");
@@ -4222,6 +4282,14 @@ enableDatePickerLongPress(els.calendarGrid, "button[data-date]", button => {
   openTimeDialog();
 });
 async function savePendingDateSelection() {
+  if (datePickerReturnFocus === quickTaskDate && quickTaskTarget) {
+    quickTaskBaseDate = pendingDateValue || "";
+    quickTaskBaseTime = pendingDateValue ? pendingTimeValue : "";
+    quickTaskManualDate = true;
+    quickTaskRecognition.override();
+    closeDatePicker();
+    return true;
+  }
   if (editingProjectDate) {
     editingProjectDate = false;
     document.querySelector("#project-date-countdown").dataset.committed = "true";
@@ -4240,9 +4308,10 @@ async function savePendingDateSelection() {
     await updateSelectedTaskDates(pendingDateValue, pendingTimeValue);
     return true;
   }
-  els.date.value = pendingDateValue;
+  taskTitleBaseDate = pendingDateValue || "";
+  taskTitleBaseTime = pendingDateValue ? pendingTimeValue : "";
   els.editor.dataset.dateChosen = "true";
-  els.time.value = pendingDateValue ? pendingTimeValue : "";
+  taskTitleRecognition.override();
   els.dateLabel.textContent = readableDueDate(pendingDateValue, pendingTimeValue);
   applyDateTone(els.datePickerOpen, pendingDateValue, pendingTimeValue);
   updateDesktopSaveState();
@@ -4376,6 +4445,37 @@ els.form.addEventListener("keydown", event => {
 });
 els.form.addEventListener("submit", event => { event.preventDefault(); saveAndLeaveTaskEditor(); });
 let quickTaskTarget = null;
+let quickTaskBaseDate = "";
+let quickTaskBaseTime = "";
+let quickTaskManualDate = false;
+const quickTaskDate = document.querySelector("#quick-task-date");
+const quickTaskDateError = document.querySelector("#quick-task-date-error");
+const quickTaskRecognition = createTitleDateField(els.quickTaskTitle, document.querySelector("#quick-task-title-mirror"), document.querySelector("#quick-task-date-dismiss"), date => {
+  const value = date || quickTaskBaseDate;
+  quickTaskDate.dataset.date = value;
+  quickTaskDate.textContent = value ? fullDateFormatter.format(dateFromValue(value)) + (quickTaskBaseTime ? ` · ${quickTaskBaseTime}` : "") : "Без дати";
+  quickTaskDateError.hidden = true;
+});
+quickTaskDate.addEventListener("click", () => {
+  editingProjectDate = editingSelectedTaskDates = false;
+  openDatePicker(quickTaskDate.dataset.date, quickTaskBaseTime);
+  datePickerReturnFocus = quickTaskDate;
+  if (quickTaskDate.dataset.date) showCalendarDate(quickTaskDate.dataset.date);
+});
+function quickTaskDrafts() {
+  const drafts = quickTaskRecognition.prepare();
+  if (drafts.some(draft => draft.empty)) {
+    quickTaskDateError.hidden = false;
+    els.quickTaskTitle.focus();
+    return null;
+  }
+  return drafts.filter(draft => draft.title);
+}
+function submitQuickTask(closeAfterSave = false) {
+  const drafts = quickTaskDrafts();
+  if (!drafts) return;
+  return createFromTaskTitle(els.quickTaskTitle, titles => saveQuickTasks(titles, { closeAfterSave, drafts }), drafts.map(draft => draft.title));
+}
 function syncQuickTaskViewport() {
   if (els.quickTaskBackdrop.hidden) return;
   const viewport = window.visualViewport;
@@ -4400,10 +4500,14 @@ function openQuickTask(target, title = "") {
   quickTaskTarget = target;
   els.quickTaskDetails.hidden = target.kind !== "inbox";
   els.quickTaskForm.reset();
-  delete els.quickTaskTitle.dataset.multilinePaste;
   els.quickTaskTitle.value = title;
   els.quickTaskTitle.rows = 1;
+  const fromDayPlan = target.kind === "today" || target.kind === "group";
+  quickTaskBaseDate = fromDayPlan ? (activeListId === TODAY_LIST_ID ? todayTaskDates(activePlanDate(), todayTaskCreationMode).dueDate || "" : activePlanDate()) : target.date || "";
+  quickTaskBaseTime = "";
+  quickTaskManualDate = false;
   els.quickTaskBackdrop.hidden = false;
+  quickTaskRecognition.reset();
   syncQuickTaskViewport();
   els.quickTaskTitle.focus();
 }
@@ -4411,15 +4515,25 @@ function closeQuickTask() {
   els.quickTaskBackdrop.hidden = true;
   quickTaskTarget = null;
   els.quickTaskForm.reset();
+  quickTaskBaseDate = "";
+  quickTaskBaseTime = "";
+  quickTaskManualDate = false;
+  quickTaskRecognition.reset();
 }
 els.quickTaskDetails.addEventListener("click", () => {
   if (taskCreationPending || quickTaskTarget?.kind !== "inbox") return;
+  const transfer = quickTaskRecognition.snapshot();
   const title = els.quickTaskTitle.value;
+  const baseDate = quickTaskBaseDate;
+  const time = quickTaskBaseTime;
   const description = els.quickTaskDescription.value;
   closeQuickTask();
   openNewTaskEditor(INBOX_LIST_ID);
   els.input.value = title;
   els.description.value = description;
+  els.date.value = baseDate;
+  els.time.value = time;
+  resetTaskTitleRecognition({ ignored: transfer.ignored });
   if (title.includes("\n")) els.input.dataset.multilinePaste = "true";
   updateDesktopSaveState();
 });
@@ -4435,13 +4549,14 @@ function requestCloseQuickTask() {
   }
   confirmEditorSave("Зберегти нове завдання?", () => {
     if (els.quickTaskForm.reportValidity()) {
-      createFromTaskTitle(els.quickTaskTitle, titles => saveQuickTasks(titles, { closeAfterSave: true }));
+      submitQuickTask(true);
     }
   }, discardQuickTask);
 }
 els.quickTaskCancel.addEventListener("click", requestCloseQuickTask);
 els.quickTaskBackdrop.addEventListener("click", event => { if (event.target === els.quickTaskBackdrop) requestCloseQuickTask(); });
 els.quickTaskForm.addEventListener("keydown", event => {
+  if (event.isComposing) return;
   if (event.key === "Escape") { event.preventDefault(); requestCloseQuickTask(); }
   if (event.key === "Enter" && !event.isComposing && event.target === els.quickTaskTitle) {
     if (event.shiftKey) return;
@@ -4453,10 +4568,10 @@ els.quickTaskForm.addEventListener("keydown", event => {
 });
 els.quickTaskForm.addEventListener("submit", event => {
   event.preventDefault();
-  createFromTaskTitle(els.quickTaskTitle, saveQuickTasks);
+  submitQuickTask();
 });
 
-async function saveQuickTasks(titles, { closeAfterSave = false } = {}) {
+async function saveQuickTasks(titles, { closeAfterSave = false, drafts = [] } = {}) {
   const diagnosticOp = diagnostics.start("task.quick_create");
   const target = quickTaskTarget;
   if (!target) return false;
@@ -4479,7 +4594,7 @@ async function saveQuickTasks(titles, { closeAfterSave = false } = {}) {
   submit.disabled = true;
   try {
     if (target.kind === "project-section") {
-      await addProjectSteps(titles, { sectionId: target.sectionId, description: els.quickTaskDescription.value.trim() });
+      await addProjectSteps(titles, { sectionId: target.sectionId, description: els.quickTaskDescription.value.trim(), dates: drafts.map(draft => draft.date || (quickTaskManualDate ? quickTaskBaseDate : null)), dueTime: quickTaskBaseTime });
     } else {
       const fromDayPlan = target.kind === "today" || target.kind === "group";
       const date = fromDayPlan ? activePlanDate() : target.date || null;
@@ -4491,12 +4606,20 @@ async function saveQuickTasks(titles, { closeAfterSave = false } = {}) {
       const grouped = target.kind === "group";
       await diagnostics.bind(diagnosticOp, taskDb.insertBlock)((records, previous) => {
         const block = createTaskBlock(titles, fields, records);
+        for (const [index, task] of block.entries()) {
+          const recognizedDate = drafts[index]?.date;
+          if (recognizedDate || quickTaskManualDate) {
+            task.dueDate = recognizedDate || quickTaskBaseDate || null;
+            task.dueTime = task.dueDate ? quickTaskBaseTime || null : null;
+          }
+        }
         const [task] = block;
         diagnostics.capture("task.prepared", diagnosticOp, { task: task.id, list: task.listId, section: task.sectionId });
         let layout;
         if (grouped) {
-          const visible = visibleTodayLayoutTasks(date, records);
-          layout = assignTodayGroupTasks(previous, visible.concat(block), date, target.id, block.map(task => task.id), true);
+          const visible = visibleTodayLayoutTasks(date, records.concat(block));
+          const selected = block.filter(task => isTaskInDayPlan(task, date, localDateValue()));
+          if (selected.length) layout = assignTodayGroupTasks(previous, visible, date, target.id, selected.map(task => task.id), true);
         } else if (fromDayPlan) {
           layout = updateDayPlanForTaskBlock(previous, date, records, block);
         }
@@ -4614,6 +4737,7 @@ els.detailToggle.addEventListener("click", async () => {
   const task = tasks.find(item => item.id === els.editor.dataset.taskId);
   if (!task) return;
   const changes = openTaskTextEdits();
+  if (!changes) return;
   const session = taskEditorSession;
   await completeTask(task, changes, els.detailToggle);
   if (session !== taskEditorSession) return;
