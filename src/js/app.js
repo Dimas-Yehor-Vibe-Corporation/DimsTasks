@@ -2095,7 +2095,7 @@ const taskTitleRecognition = createTitleDateField(els.input, document.querySelec
   els.dateLabel.textContent = readableDueDate(els.date.value, els.time.value);
   applyDateTone(els.datePickerOpen, els.date.value, els.time.value);
   updateDesktopSaveState();
-});
+}, () => taskTitleBaseDate);
 
 function resetTaskTitleRecognition(options = {}) {
   taskTitleBaseDate = els.date.value;
@@ -4456,7 +4456,7 @@ const quickTaskRecognition = createTitleDateField(els.quickTaskTitle, document.q
   quickTaskDate.dataset.time = value ? time || quickTaskBaseTime : "";
   quickTaskDate.textContent = value ? fullDateFormatter.format(dateFromValue(value)) + (quickTaskDate.dataset.time ? ` · ${quickTaskDate.dataset.time}` : "") : "Без дати";
   quickTaskDateError.hidden = true;
-});
+}, () => quickTaskBaseDate);
 quickTaskDate.addEventListener("click", () => {
   editingProjectDate = editingSelectedTaskDates = false;
   openDatePicker(quickTaskDate.dataset.date, quickTaskDate.dataset.time);

@@ -46,13 +46,13 @@ function prepareTitleDateDrafts(value, accepted) {
       .map(span => ({ ...span, start: span.start - offset, end: span.end - offset }));
     offset += title.length + 1;
     const cleaned = stripAcceptedTitleSpans(title, spans).trim();
-    return { title: cleaned, date: spans.at(-1)?.date || null, time: spans.at(-1)?.time || null, empty: spans.length > 0 && !cleaned };
+    return { title: cleaned, date: spans.at(-1)?.date || null, time: spans.findLast(span => span.time)?.time || null, empty: spans.length > 0 && !cleaned };
   });
 }
 
 // Keep the native textarea as the only editable surface. The mirror is used
 // solely for painting and hit testing, so editing and composition stay native.
-function createTitleDateField(field, mirror, dismissButton, onChange) {
+function createTitleDateField(field, mirror, dismissButton, onChange, getBaseDate = () => null) {
   let previous = "";
   let dismissed = [];
   let accepted = [];
@@ -66,7 +66,7 @@ function createTitleDateField(field, mirror, dismissButton, onChange) {
     return value.split("\n").map(line => {
       const ignored = dismissed.filter(span => span.start >= offset && span.end <= offset + line.length)
         .map(span => ({ ...span, start: span.start - offset, end: span.end - offset }));
-      const parsed = parseTitleDate(line, localDateValue(now), localTimeValue(now), ignored);
+      const parsed = parseTitleDate(line, localDateValue(now), localTimeValue(now), ignored, getBaseDate());
       const spans = parsed.spans.map(span => ({ ...span, start: span.start + offset, end: span.end + offset }));
       offset += line.length + 1;
       return { ...parsed, spans };
@@ -104,7 +104,7 @@ function createTitleDateField(field, mirror, dismissButton, onChange) {
     const lines = parseLines(next);
     candidates = lines.flatMap(line => line.spans);
     accepted = composing ? [] : lines.flatMap(line => line.spans.filter(span => span.date === line.date && (!span.time || span.time === line.time)));
-    const last = accepted.at(-1);
+    const last = composing ? null : lines.findLast(line => line.date);
     render();
     onChange(last?.date || null, last?.time || null);
   }

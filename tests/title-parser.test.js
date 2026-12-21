@@ -142,3 +142,37 @@ test("invalid clocks, ordinary numbers and unsupported dates are not partial tim
   assert.equal(parse("25 грудня 2026").time, null);
   assert.equal(parse("о 9 грудня").date, "2027-12-09");
 });
+
+test("time-only recognition preserves the assigned date", () => {
+  for (const date of ["2026-12-22", "2026-12-25", "2026-12-30"]) {
+    for (const time of ["о 09:00", "о 15:00"]) {
+      const result = context.parseTitleDate(time, "2026-12-21", "10:00", [], date);
+      assert.equal(result.date, date);
+    }
+  }
+  assert.equal(context.parseTitleDate("завтра о 09:00", "2026-12-21", "10:00", [], "2026-12-30").date, "2026-12-22");
+});
+
+test("separated date and time are recognized in either order", () => {
+  for (const title of ["о 15:00 купити хліб завтра", "купити хліб завтра о 15:00"]) {
+    const result = parse(title);
+    assert.equal(result.date, "2026-12-22");
+    assert.equal(result.time, "15:00");
+    assert.equal(result.spans.length, title.startsWith("о") ? 2 : 1);
+    assert.ok(result.spans.every(span => span.date === result.date));
+  }
+});
+
+test("ordinary ratios, scores and quantities are not clocks", () => {
+  for (const title of ["масштаб 1:10", "рахунок 2:30", "о 5 яблук"]) {
+    assert.equal(parse(title).status, "none", title);
+  }
+  for (const title of ["1:10", "о 1:10", "завтра 1:10", "о 5", "о 5 ранку"]) {
+    assert.equal(parse(title).status, "matched", title);
+  }
+});
+
+test("twelve in the morning is not midnight", () => {
+  assert.equal(parse("о 12 ранку").time, "12:00");
+  assert.equal(parse("о 12 ночі").time, "00:00");
+});

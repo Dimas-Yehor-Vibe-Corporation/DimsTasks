@@ -95,6 +95,24 @@ const { openTestApp } = require("./e2e-helper");
     assert.equal(await page.evaluate(async () => (await taskDb.all()).length), 7);
     await record("Зустріч!", tomorrow, "14:00");
 
+    await open();
+    await date.click();
+    await page.click('[data-date-shortcut="tomorrow"]');
+    await page.click("#date-picker-close");
+    await title.fill("Ручний час о 15:00");
+    assert.equal(await date.getAttribute("data-date"), tomorrow);
+    await save();
+    await record("Ручний час", tomorrow, "15:00");
+
+    for (const [text, cleaned] of [["о 15:00 купити хліб завтра", "купити хліб"], ["купити молоко завтра о 15:00", "купити молоко"]]) {
+      await open();
+      await title.fill(text);
+      assert.equal(await marks.count(), text.startsWith("о") ? 2 : 1);
+      assert.equal(await date.getAttribute("data-time"), "15:00");
+      await save();
+      await record(cleaned, tomorrow, "15:00");
+    }
+
     // Another quick-create entry point starts with a date supplied by its context.
     await page.click("#nav-upcoming");
     const selectedDate = await page.evaluate(() => upcomingAdvance(localDateValue(), 3));
@@ -109,6 +127,13 @@ const { openTestApp } = require("./e2e-helper");
     assert.equal(await date.getAttribute("data-date"), initial);
     await save();
     await record("Контекст завтра", initial || null);
+    await page.evaluate(date => { selectUpcomingDate(date, { animate: false }); showGlobalSearch({ reset: true, mode: "upcoming" }); }, selectedDate);
+    await page.fill("#global-search-input", "Контекст о 15:00");
+    await page.click("#global-search-create-task");
+    await title.waitFor();
+    assert.equal(await date.getAttribute("data-date"), selectedDate);
+    await save();
+    await record("Контекст", selectedDate, "15:00");
     await page.evaluate(async () => {
       const project = createProject({ title: "Тестовий проєкт" });
       await projectDb.put(project);

@@ -2,7 +2,7 @@
  * Recognize calendar dates and times using an explicit local date and time.
  * Spans have original UTF-16 offsets (start inclusive, end exclusive).
  */
-function parseTitleDate(title, referenceDate, referenceTime = "00:00", ignored = []) {
+function parseTitleDate(title, referenceDate, referenceTime = "00:00", ignored = [], baseDate = null) {
   const reference = new Date(referenceDate + "T12:00:00");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(referenceDate) ||
       formatLocalDate(reference) !== referenceDate) {
@@ -123,7 +123,7 @@ function parseTitleDate(title, referenceDate, referenceTime = "00:00", ignored =
   }
   const eligible = span => !ignored.some(item => span.start >= item.start && span.end <= item.end);
   const dates = spans.filter(eligible);
-  const times = parseTitleTimes(title, normalized).filter(span => eligible(span) &&
+  const times = parseTitleTimes(title, normalized, dates).filter(span => eligible(span) &&
     !dateMatches.some(match => {
       const end = match.index + match[0].length;
       return (span.start < end && span.end > match.index) ||
@@ -144,21 +144,22 @@ function parseTitleDate(title, referenceDate, referenceTime = "00:00", ignored =
     }
   }
   let explicitDate = null;
+  const firstDate = expressions.find(span => span.date)?.date;
   for (const span of expressions) {
     if (span.date) explicitDate = span.date;
-    else span.date = explicitDate || (span.time > referenceTime ? referenceDate : upcomingAdvance(referenceDate, 1));
+    else span.date = explicitDate || firstDate || baseDate || (span.time > referenceTime ? referenceDate : upcomingAdvance(referenceDate, 1));
   }
   const candidates = expressions.filter(span => eligible(span) && /^\d{4}-\d{2}-\d{2}$/.test(span.date));
   const last = candidates.at(-1);
   return {
     status: last ? "matched" : "none",
     date: last?.date || null,
-    time: last?.time || null,
+    time: candidates.findLast(span => span.date === last?.date && span.time)?.time || null,
     spans: candidates
   };
 }
 
-function parseTitleTimes(title, normalized) {
+function parseTitleTimes(title, normalized, dates) {
   const ordinalHours = ["нульовій", "першій", "другій", "третій", "четвертій", "п'ятій", "шостій", "сьомій", "восьмій", "дев'ятій",
     "десятій", "одинадцятій", "дванадцятій", "тринадцятій", "чотирнадцятій", "п'ятнадцятій", "шістнадцятій", "сімнадцятій",
     "вісімнадцятій", "дев'ятнадцятій", "двадцятій", "двадцять першій", "двадцять другій", "двадцять третій"];
@@ -188,12 +189,19 @@ function parseTitleTimes(title, normalized) {
     const start = match.index;
     const end = start + match[0].length;
     if (/[\d:+-]$/u.test(normalized.slice(0, start)) || /^[:.,]\d/u.test(normalized.slice(end))) continue;
+    const adjacentDate = dates.some(date =>
+      (date.end <= start && /^\s*,?\s*$/u.test(title.slice(date.end, start))) ||
+      (end <= date.start && /^\s*,?\s*$/u.test(title.slice(end, date.start))));
+    const prefixed = /^(?:о|об)\s/iu.test(match[0]);
+    if (numeric !== undefined && !prefixed && !period && !adjacentDate && title.trim() !== match[0]) continue;
+    if (hour && /^\d+$/.test(hour) && !minute && !period &&
+        !/годин/iu.test(match[0]) && !adjacentDate && /^\s+\p{L}/u.test(title.slice(end))) continue;
     const value = hour?.toLowerCase().replace(/\s+/gu, " ");
     const minuteValue = minute?.toLowerCase().replace(/\s+/gu, " ");
     let h = numeric !== undefined ? Number(numeric) : /^\d+$/.test(value) ? Number(value) : hours.get(value);
     const m = digits !== undefined ? Number(digits) : minuteValue === undefined ? 0 : /^\d+$/.test(minuteValue) ? Number(minuteValue) : minuteValues.get(minuteValue);
     if (!Number.isInteger(h) || h < 0 || h > 23 || !Number.isInteger(m) || m < 0 || m > 59) continue;
-    if (period && h >= 1 && h <= 12) {
+    if (period && h >= 1 && h <= 12 && !(h === 12 && period.toLowerCase() === "ранку")) {
       h = h % 12 + (["дня", "вечора"].includes(period.toLowerCase()) ? 12 : 0);
     }
     spans.push({ start, end, text: title.slice(start, end), time: `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}` });

@@ -53,6 +53,11 @@ const { openTestApp, seedProjectSections } = require("./e2e-helper");
     }
 
     await open(task.id);
+    await append(" о 15:00");
+    assert.equal(await date.inputValue(), tomorrow);
+    assert.equal(await page.locator("#task-time").inputValue(), "15:00");
+    await page.click("#task-date-dismiss");
+    await title.fill(rescheduled.title);
     await append(" післязавтра о 18:30");
     assert.equal(await date.inputValue(), later);
     assert.equal(await page.locator("#task-time").inputValue(), "18:30");
@@ -109,11 +114,15 @@ const { openTestApp, seedProjectSections } = require("./e2e-helper");
     await append(" післязавтра о 15:00");
     assert.equal(await date.inputValue(), later);
     await save();
+    await open(step.id);
+    await append(" о 16:00");
+    assert.equal(await date.inputValue(), later);
+    await save();
     await page.reload({ waitUntil: "networkidle" });
     const persisted = await stored(step.id);
     assert.equal(persisted.title, "Крок");
     assert.equal(persisted.dueDate, later);
-    assert.equal(persisted.dueTime, "15:00");
+    assert.equal(persisted.dueTime, "16:00");
     for (const field of ["projectId", "projectSectionId", "projectPosition", "listId", "sectionId", "position"]) {
       assert.equal(persisted[field], step[field], field);
     }

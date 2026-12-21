@@ -43,3 +43,15 @@ test("batch drafts remove each accepted schedule and preserve individual times",
     { title: "Подзвонити", date: null, time: null, empty: false }
   ]);
 });
+
+test("draft retains time when the date is the final accepted span", () => {
+  const title = "о 15:00 купити хліб завтра";
+  const date = "2026-12-22";
+  const spans = [
+    { start: 0, end: 7, text: "о 15:00", date, time: "15:00" },
+    { start: title.indexOf("завтра"), end: title.length, text: "завтра", date }
+  ];
+  assert.deepEqual(plain(context.prepareTitleDateDrafts(title, spans)), [
+    { title: "купити хліб", date, time: "15:00", empty: false }
+  ]);
+});
