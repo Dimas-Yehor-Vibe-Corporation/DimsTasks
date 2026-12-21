@@ -188,7 +188,7 @@ async function moveOpenTaskImmediatelyToList(listId) {
   const diagnosticOp = diagnostics.start("task.move_editor", { to: listId });
   const task = tasks.find(item => item.id === els.editor.dataset.taskId);
   try {
-    if (task && (task.listId !== listId || !(await appDb.get("lists", listId)))) await diagnostics.bind(diagnosticOp, persistTaskListMove)(task, listId);
+    if (task && (task.listId !== listId || task.sectionId != null || !(await appDb.get("lists", listId)))) await diagnostics.bind(diagnosticOp, persistTaskListMove)(task, listId);
     else diagnostics.capture("operation.rejected", diagnosticOp);
     setTaskEditorListUI(listId);
     overrideEditorPlacement();
@@ -625,6 +625,7 @@ async function saveOpenTask() {
   if (updatedTask.listId !== task.listId || updatedTask.sectionId !== task.sectionId) {
     updatedTask.position = 0;
     await diagnostics.bind(diagnosticOp, taskDb.moveToFront)([updatedTask], [task]);
+    if (updatedTask.listId !== task.listId) await rememberProjectLists([updatedTask], updatedTask.listId, diagnosticOp);
   } else await diagnostics.bind(diagnosticOp, taskDb.edit)(updatedTask, task);
   await refresh({ diagnosticOp, diagnosticTask: id });
   if (els.editor.dataset.taskId === id) {
