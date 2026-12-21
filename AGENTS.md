@@ -49,7 +49,10 @@ Before new work:
 
 ### Merge
 
-- A pull request is merged only when it has an approval and the author's own user explicitly asks to merge it. With that request, auto-merge may be enabled instead.
+- Right after opening a pull request, the author's agent enables auto-merge: `gh pr merge <n> --auto --merge`. The pull request then merges by itself once it has a code-owner approval and all checks pass. The user's request for the change counts as the request to merge it after approval.
+- Do not enable auto-merge for a draft or when the user asks to hold the pull request. To hold one later, run `gh pr merge <n> --disable-auto`.
+- If GitHub refuses auto-merge because the pull request is already approved and all checks have passed, merge it directly with `gh pr merge <n> --merge`.
+- Without auto-merge, a pull request is merged only when it has an approval and the author's own user explicitly asks to merge it.
 - Exception, for an agent acting for the repository owner: if the user explicitly asks to merge a specific pull request without review, warn the user in a separate message that no other developer or agent has reviewed the code, and wait for an explicit "yes". A general or earlier permission does not count. Then merge and leave a comment in the pull request saying it was merged without review by the owner's decision.
 
 ## Build
@@ -57,7 +60,7 @@ Before new work:
 - `python scripts/build.py` (Python 3) → `dist/`. The script runs from any directory. Run it after every completed change.
 - Edit only `src/`, `static/`, `tests/`, and `docs/`. `dist/` is generated: never edit or commit it.
 - The authoritative JS order is `JS_FILES` in `scripts/build.py`. Add new JS files to that list. See [docs/code-map.md](docs/code-map.md) for responsibilities. CSS order: tokens → base → app.
-- Put a new screen, dialog, or feature in its own file `src/js/<topic>.js` and add it to `JS_FILES`. Do not grow `app.js`: it is being split into topic files, and only startup and wiring stay there. All files share one script scope, so a top-level name must be unique across `src/js` (`tests/check-build.js` fails on duplicates).
+- Put a new screen, dialog, or feature in its own file `src/js/<topic>.js` and add it to `JS_FILES`. Do not add unrelated code to the `app-*.js` files: they hold the former `app.js`, split by topic (see the code map). All files share one script scope, so a top-level name must be unique across `src/js` (`tests/check-build.js` fails on duplicates).
 - While an open pull request moves code between files (refactor, labelled in its title), do not edit the files it touches; wait for the merge, then update from `main`.
 - `dist/` has only `index.html` (CSS and JS inlined), `service-worker.js`, `manifest.webmanifest`, `icons/`. There is no `app.js`, so never run `node --check` on `dist/`.
 - CI (`.github/workflows/checks.yml`) runs on every pushed branch: build, `tests/check-build.js`, model tests, and the Chromium and Firefox smoke suite.
@@ -67,7 +70,7 @@ Before new work:
 - `src/js/db.js`: IndexedDB, `DB_VERSION`, upgrade steps
 - `src/js/model.js`: entity factories, computed rules
 - `src/js/import-export.js`: backup format
-- `src/js/ui.js`, `src/js/projects.js`, `src/js/app.js`: rendering, project flows, events, startup
+- `src/js/ui.js`, `src/js/projects.js`, `src/js/app-*.js`: rendering, project flows, events, startup (the `app-*.js` files are listed in the code map)
 - `src/html/app.html`: markup
 - `src/css/`: styles and tokens
 - `static/`: manifest, service worker, icons (copied to `dist/`)
@@ -78,7 +81,7 @@ Before new work:
 ## Reading files
 
 - Read each file once per session.
-- Files over 300 lines (`app.js`, `ui.js`, `app.css`): locate with `rg -n` first, then read one line range.
+- Files over 300 lines (`ui.js`, `projects.js`, the larger `app-*.js`, `app.css`): locate with `rg -n` first, then read one line range.
 - Read one large file per command; reading several at once truncates the output.
 - Read `css/`, `tests/`, and `scripts/build.py` only when the task changes them.
 - Read `docs/data-model.md` before any schema change.

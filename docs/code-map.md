@@ -14,15 +14,28 @@
 - `src/js/date-picker.js` — стан і відображення календаря та діалогу вибору часу.
 - `src/js/projects.js` — екрани проєктів, редактор і дії з проєктами.
 - `src/js/upcoming.js` — стан екрана «Скоро», стрічка, календар, виділення й жести. Використовує функції дат із `ui.js` і `date-picker.js`, а в обробниках подій звертається до спільного стану завдань, виділення й дій із `app.js`.
-- `src/js/app.js` — запуск застосунку, обробники подій, дії із завданнями та списками; застосування вибраної дати до завдань і проєктів.
+- `src/js/app-*.js` — колишній `app.js`, розрізаний на теми без зміни порядку коду (у `JS_FILES` вони стоять поспіль, у тому самому порядку):
+  - `app-state.js` — спільний стан застосунку й видимість секцій ГМ;
+  - `app-core.js` — ЗЗ, вигляд, відображення поточного списку, `refresh`, синхронізація КоГр, `initializeApp`;
+  - `app-backup.js` — резервні копії;
+  - `app-day-change.js` — прострочені завдання й зміна дня;
+  - `app-lists.js` — відкриття, створення, конвертація, секції, редактор і виділення списків;
+  - `app-today-groups.js` — виділення завдань і КоГр (назва, колір, злиття, порядок);
+  - `app-task-actions.js` — видалення й відновлення, перенесення, створення, порядок, збереження ЕЗ, конвертація, завершення;
+  - `app-shell.js` — швидкий чекліст, FAB, десктопна навігація, гарячі клавіші, очищення даних, колонки ВС, свайпи, більшість обробників ГМ і НаГ (зокрема кнопки резервних копій);
+  - `app-task-menus.js` — МеДО, копіювання, дублювання, злиття завдань;
+  - `app-editors.js` — редактор опису, вибір дати й часу, ПаВи списку завдань, швидке створення;
+  - `app-task-project.js` — прив'язка завдання до проєкту, жести завдань, оновлення застосунку, service worker;
+  - `app-mobile-nav.js` — кнопка «назад» на мобільному;
+  - `app-trash.js` — кошик, запуск застосунку (`initializeApp`), обране.
 
-Для роботи із завданнями й списками шукайте правила в `model.js`, відображення в `ui.js`, а обробники дій в `app.js`. Для проєктів дивіться `projects.js`; для жестів — `gestures.js`; для календаря й часу — `date-picker.js` (їхні обробники подій залишаються в `app.js`).
+Для роботи із завданнями й списками шукайте правила в `model.js`, відображення в `ui.js`, а обробники дій у `app-*.js`. Для проєктів дивіться `projects.js`; для жестів — `gestures.js`; для календаря й часу — `date-picker.js` (їхні обробники подій лежать у `app-*.js`).
 
 Порядок об’єднання файлів задає `JS_FILES` у `scripts/build.py`. Файли поки не є ES-модулями: їхній код виконується в одному вбудованому скрипті та використовує спільну область видимості.
 
 ## Adding code
 
-New screens, dialogs, and features go into their own file in `src/js` and into `JS_FILES`. `app.js` is being split into topic files (`app-*.js`); do not add new code to it.
+New screens, dialogs, and features go into their own file in `src/js` and into `JS_FILES`. Do not add unrelated code to the `app-*.js` files: they hold the former `app.js`, split by topic.
 
 ## Де шукати код за назвою екрана або елемента
 
@@ -30,12 +43,12 @@ New screens, dialogs, and features go into their own file in `src/js` and into `
 | --- | --- | --- | --- |
 | ГПо | Глобальний пошук із ГМ | `src/js/search-dialog.js` — `showGlobalSearch` (режим `global`), `openGlobalSearchResult` | `tests/e2e-global-search.js` — відкриття з ГМ, перехід до результату й повернення |
 | МоПо | Швидкий пошук завдань зі «Сьогодні» | `src/js/search-dialog.js` — `showGlobalSearch` (режим `today`), `renderSearchResult` | `tests/e2e-global-search.js` — додавання знайденого завдання до «Сьогодні» |
-| КоГр | Кольорові групи у «Сьогодні» й «Завтра» | `src/js/ui.js` — `renderTasks` (відображення), `src/js/app.js` — `changeTodayLayout` (застосування змін до груп) | `tests/e2e-today-groups-ui.js` — створення та згортання групи у «Сьогодні», `tests/e2e-day-plans.js` — створення групи у «Завтра» та її збереження |
+| КоГр | Кольорові групи у «Сьогодні» й «Завтра» | `src/js/ui.js` — `renderTasks` (відображення), `src/js/app-core.js` — `changeTodayLayout` (застосування змін до груп) | `tests/e2e-today-groups-ui.js` — створення та згортання групи у «Сьогодні», `tests/e2e-day-plans.js` — створення групи у «Завтра» та її збереження |
 | ПаВи | КП, видимі дії з вибраними завданнями | `src/js/projects.js` — `projectEls.dateSelected.addEventListener` і `projectEls.listSelected.addEventListener` | `tests/e2e-projects.js` — зміна дати з панелі виділення |
-| ПаВи | Список задач, видимі дії з вибраними завданнями | `src/js/app.js` — `els.dateSelected.addEventListener` і `els.listSelected.addEventListener` | `tests/e2e-list-search.js` — пошук списку через дію перенесення |
+| ПаВи | Список задач, видимі дії з вибраними завданнями | `src/js/app-editors.js` — `els.dateSelected.addEventListener` і `els.listSelected.addEventListener` | `tests/e2e-list-search.js` — пошук списку через дію перенесення |
 | МеДО | КП, меню за трьома крапками для вибраних завдань | `src/js/projects.js` — `projectEls.selectionMoreTrigger.addEventListener` і `closeProjectSelectionMore` | `tests/e2e-project-bulk-detach.js` — відкріплення вибраних завдань через меню |
-| МеДО | Список задач, меню за трьома крапками для вибраних завдань | `src/js/app.js` — `taskSelectionMoreTrigger.addEventListener` і `closeTaskSelectionMore` | `tests/e2e-duplicate-task.js` — дублювання завдання через меню |
-| Кошик | НаГ → «Кошик» | `src/js/app.js` — `openTrash`, підтвердження й дії, `src/js/model.js` — `planTrashRestore` і `trashExpiresAt`, `src/js/db.js` — `moveToTrash` і `trashDb` | [Модель](../tests/model-trash.test.js) · [Браузерний сценарій](../tests/e2e-trash.js) |
+| МеДО | Список задач, меню за трьома крапками для вибраних завдань | `src/js/app-task-menus.js` — `taskSelectionMoreTrigger.addEventListener` і `closeTaskSelectionMore` | `tests/e2e-duplicate-task.js` — дублювання завдання через меню |
+| Кошик | НаГ → «Кошик» | `src/js/app-trash.js` — `openTrash`, підтвердження й дії, `src/js/model.js` — `planTrashRestore` і `trashExpiresAt`, `src/js/db.js` — `moveToTrash` і `trashDb` | [Модель](../tests/model-trash.test.js) · [Браузерний сценарій](../tests/e2e-trash.js) |
 
 Пріоритет активних списків застосовується до результатів завдань у спільному пошуку. [Ранжування](../src/js/search.js) · [Сценарій трьох режимів](../tests/e2e-search-list-priority.js).
 
