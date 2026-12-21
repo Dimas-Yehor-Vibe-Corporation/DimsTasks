@@ -662,3 +662,19 @@ async function reorderTaskLists({ selectedIds, beforeId, method, sourceArchived,
   }
 }
 
+els.listEditorOpen.addEventListener("click", openListEditor);
+els.currentListHeading.addEventListener("click", editListHeading);
+els.listEditorClose.addEventListener("click", saveActiveListName);
+els.listEditorForm.addEventListener("submit", saveActiveListName);
+els.listEditorName.addEventListener("input", () => showListEditorError());
+els.listDeleteOpen.addEventListener("click", () => {
+  els.listDeleteOpen.hidden = true;
+  els.listDeleteConfirm.hidden = false;
+  els.listDeleteCancel.focus();
+});
+els.listDeleteCancel.addEventListener("click", () => {
+  els.listDeleteConfirm.hidden = true;
+  els.listDeleteOpen.hidden = false;
+  els.listDeleteOpen.focus();
+});
+els.listDeleteConfirmButton.addEventListener("click", deleteActiveList);
