@@ -155,8 +155,9 @@
         <textarea id="quick-task-title" rows="1" autocomplete="off" inputmode="text" enterkeyhint="done" required></textarea>
       </div>
       <button id="quick-task-date" type="button" aria-label="Вибрати дату" data-date="">Без дати</button>
+      <span id="quick-keyword-place" role="status" hidden></span>
       <button id="quick-task-date-dismiss" type="button" hidden>Залишити дату й час у назві</button>
-      <p id="quick-task-date-error" role="alert" hidden>Додайте назву завдання або залиште дату й час у назві.</p>
+      <p id="quick-task-date-error" role="alert" hidden>Додайте назву завдання або залиште підсвічений текст у назві.</p>
       <label for="quick-task-description">Опис</label>
       <textarea id="quick-task-description" rows="3"></textarea>
       <div class="quick-task-actions"><button id="quick-task-details" type="button" hidden>Деталі</button><button type="submit">Додати</button></div>
@@ -399,6 +400,7 @@
               <option value="1-week">1 тиждень</option>
             </select>
           </label>
+          <button id="list-keywords-open" class="settings-row" type="button" data-settings-keywords="правила фрази секції розпізнавання" aria-haspopup="dialog" aria-controls="list-keywords"><span aria-hidden="true">#</span><span class="settings-copy"><strong>Кодові слова для списків</strong><small>Вибір списку й секції за фразою в назві</small></span><span aria-hidden="true">›</span></button>
           <button id="title-help-open" class="settings-row" data-settings-keywords="голос диктування розпізнавання дата час приклади" type="button" aria-haspopup="dialog" aria-controls="title-help-dialog"><span class="calendar-icon" aria-hidden="true"></span><span class="settings-copy"><strong>Підказки</strong><small>Розпізнавання дати й часу в назві завдання</small></span><span aria-hidden="true">›</span></button>
           <button id="completed-tasks-open" class="settings-row" data-settings-keywords="виконані закінчені" type="button" aria-controls="completed-tasks-screen"><span class="completed-tasks-icon" aria-hidden="true">✓</span><span class="settings-copy"><strong>Завершені завдання</strong><small>Історія виконання за тижнями</small></span><span aria-hidden="true">›</span></button>
           <button id="trash-open" class="settings-row" data-settings-keywords="смітник відновлення" type="button" aria-controls="trash-screen"><span class="trash-icon" aria-hidden="true"></span><span class="settings-copy"><strong>Кошик</strong><small>Видалені завдання й проєкти</small></span><span aria-hidden="true">›</span></button>
@@ -482,6 +484,23 @@
     <p class="settings-version"><span>Версія 0.47.3 · 21 грудня 2026</span><button id="check-app-update" type="button" data-settings-keywords="нова версія">Перевірити оновлення</button></p>
   </div>
 </section>
+<dialog id="list-keywords" class="title-help-dialog" aria-labelledby="keyword-heading">
+  <div class="settings-panel title-help-panel">
+    <header class="settings-header">
+      <button class="settings-close" type="button" aria-label="Повернутися до налаштувань"><span aria-hidden="true"></span></button>
+      <h2 id="keyword-heading">Кодові слова для списків</h2>
+    </header>
+    <p>Додайте слово або фразу до назви завдання, щоб вибрати список. Під час збереження фраза зникне з назви. Торкніться підсвіченої фрази, щоб залишити її.</p>
+    <form>
+      <label>Слово або фраза<input name="phrase" placeholder="Наприклад, робочі дзвінки" required autocomplete="off"></label>
+      <label>Список<select name="listId" required></select></label>
+      <label>Секція<select name="sectionId"></select></label>
+      <div><button type="submit">Додати правило</button> <button type="reset" hidden>Скасувати</button></div>
+    </form>
+    <p role="alert" hidden></p>
+    <div id="keyword-rules"></div>
+  </div>
+</dialog>
 <dialog id="title-help-dialog" class="title-help-dialog" aria-labelledby="title-help-heading">
   <div class="settings-panel title-help-panel">
     <header class="settings-header"><button id="title-help-close" class="settings-close" type="button" aria-label="Повернутися до налаштувань"><span aria-hidden="true"></span></button><h2 id="title-help-heading">Підказки</h2></header>

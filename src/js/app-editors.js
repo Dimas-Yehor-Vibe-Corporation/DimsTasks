@@ -384,6 +384,7 @@ els.taskListOptions.addEventListener("click", async event => {
   if (els.editor.dataset.taskId) await moveOpenTaskImmediatelyToList(option.dataset.listId);
   else {
     setTaskEditorListUI(option.dataset.listId);
+    overrideEditorPlacement();
     updateDesktopSaveState();
   }
   if (!els.taskSectionRow.hidden) openTaskSectionDropdown();
@@ -397,11 +398,11 @@ els.taskSectionOptions.addEventListener("click", async event => {
   if (sectionId && !sections.some(section => section.id === sectionId && section.listId === listId)) return;
   if (els.editor.dataset.taskId) {
     const task = tasks.find(item => item.id === els.editor.dataset.taskId);
-    if (!task || task.listId !== listId) return;
-    if (task.sectionId !== sectionId) {
+    if (!task) return;
+    if (task.listId !== listId || task.sectionId !== sectionId) {
       const diagnosticOp = diagnostics.start("task.move_section", { task: task.id, list: listId, section: sectionId });
       const updatedAt = new Date().toISOString();
-      const moved = { ...task, sectionId, position: 0, updatedAt };
+      const moved = { ...task, listId, sectionId, position: 0, updatedAt };
       try {
         await diagnostics.bind(diagnosticOp, taskDb.moveToFront)([moved], [task]);
         tasks = (await taskDb.all()).sort(compareTasks);
@@ -410,6 +411,7 @@ els.taskSectionOptions.addEventListener("click", async event => {
     }
   }
   setTaskEditorSectionUI(listId, sectionId);
+  overrideEditorPlacement();
   closeTaskSectionDropdown({ returnFocus: true });
   updateDesktopSaveState();
 });
@@ -443,7 +445,10 @@ let quickTaskBaseTime = "";
 let quickTaskManualDate = false;
 const quickTaskDate = document.querySelector("#quick-task-date");
 const quickTaskDateError = document.querySelector("#quick-task-date-error");
-const quickTaskRecognition = createTitleDateField(els.quickTaskTitle, document.querySelector("#quick-task-title-mirror"), document.querySelector("#quick-task-date-dismiss"), (date, time) => {
+const quickTaskRecognition = createTitleDateField(els.quickTaskTitle, document.querySelector("#quick-task-title-mirror"), document.querySelector("#quick-task-date-dismiss"), (date, time, destination) => {
+  const preview = document.querySelector("#quick-keyword-place");
+  preview.hidden = !destination;
+  preview.textContent = destination ? keywordLabel(destination) : "";
   const value = date || quickTaskBaseDate;
   quickTaskDate.dataset.date = value;
   quickTaskDate.dataset.time = value ? time || quickTaskBaseTime : "";
@@ -588,7 +593,7 @@ async function saveQuickTasks(titles, { closeAfterSave = false, drafts = [] } = 
   submit.disabled = true;
   try {
     if (target.kind === "project-section") {
-      await addProjectSteps(titles, { sectionId: target.sectionId, description: els.quickTaskDescription.value.trim(), dates: drafts.map(draft => draft.date || (quickTaskManualDate ? quickTaskBaseDate : null)), times: drafts.map(draft => draft.time || quickTaskBaseTime) });
+      await addProjectSteps(titles, { drafts, sectionId: target.sectionId, description: els.quickTaskDescription.value.trim(), dates: drafts.map(draft => draft.date || (quickTaskManualDate ? quickTaskBaseDate : null)), times: drafts.map(draft => draft.time || quickTaskBaseTime) });
     } else {
       const fromDayPlan = target.kind === "today" || target.kind === "group";
       const date = fromDayPlan ? activePlanDate() : target.date || null;
@@ -601,6 +606,7 @@ async function saveQuickTasks(titles, { closeAfterSave = false, drafts = [] } = 
       await diagnostics.bind(diagnosticOp, taskDb.insertBlock)((records, previous) => {
         const block = createTaskBlock(titles, fields, records);
         for (const [index, task] of block.entries()) {
+          Object.assign(task, drafts[index]?.destination);
           const recognizedDate = drafts[index]?.date;
           if (recognizedDate || quickTaskManualDate) {
             task.dueDate = recognizedDate || quickTaskBaseDate || null;

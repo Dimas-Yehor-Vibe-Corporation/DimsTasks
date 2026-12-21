@@ -1190,7 +1190,7 @@ async function addProject(title) {
   openProject(project.id);
 }
 
-async function addProjectSteps(titles, { sectionId: projectSectionId = null, description = "", dates = [], times = [] } = {}) {
+async function addProjectSteps(titles, { sectionId: projectSectionId = null, description = "", dates = [], times = [], drafts = [] } = {}) {
   const diagnosticOp = diagnostics.start("project.add_step");
   const project = projects.find(item => item.id === activeProjectId);
   if (!project) throw new Error("Проєкт не знайдено");
@@ -1198,16 +1198,23 @@ async function addProjectSteps(titles, { sectionId: projectSectionId = null, des
   const addFirst = project.addNewTasksFirst === true;
   await diagnostics.bind(diagnosticOp, taskDb.insertBlock)(records => {
     const inProject = task => task.projectId === project.id;
-    let position = 0;
+    const nextPositions = new Map();
     let projectPosition = 0;
     if (!addFirst) {
       for (const task of records) {
-        if (taskOrderScope(task) === taskOrderScope(placement)) position = Math.max(position, (task.position || 0) + 1);
+        const scope = taskOrderScope(task);
+        nextPositions.set(scope, Math.max(nextPositions.get(scope) || 0, (task.position || 0) + 1));
         if (inProject(task)) projectPosition = Math.max(projectPosition, (task.projectPosition ?? -1) + 1);
       }
     }
-    const block = createTaskBlock(titles, { description, ...placement, position, projectId: project.id, projectSectionId, projectPosition }, records);
+    const block = createTaskBlock(titles, { description, ...placement, position: 0, projectId: project.id, projectSectionId, projectPosition }, records);
     block.forEach((task, index) => {
+      Object.assign(task, drafts[index]?.destination);
+      if (!addFirst) {
+        const scope = taskOrderScope(task);
+        task.position = nextPositions.get(scope) || 0;
+        nextPositions.set(scope, task.position + 1);
+      }
       task.dueDate = dates[index] || null;
       task.dueTime = task.dueDate ? times[index] || null : null;
     });

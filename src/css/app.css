@@ -1931,3 +1931,15 @@ body.project-editor-open .projects-overview { visibility:hidden; }
   .all-lists-split > p { grid-column:1 / -1; }
   body:has(.all-lists.is-open) .desktop-list-selection { display:none; }
 }
+
+#list-keywords form, #list-keywords label, #keyword-rules { display:grid; gap:10px; }
+#list-keywords form, #keyword-rules article { padding:14px; border:1px solid var(--line); border-radius:14px; }
+#list-keywords :is(input, select, form button, article button) {
+  width:100%; min-width:0; min-height:44px; font:inherit; padding:8px; color:var(--text);
+  background:var(--bg); border:1px solid var(--line); border-radius:10px;
+}
+#list-keywords :is(form,article) button { width:auto; color:var(--accent); }
+#list-keywords form button[type=submit] { background:var(--accent); color:white; }
+#keyword-rules article, #quick-keyword-place { overflow-wrap:anywhere; }
+#keyword-rules p { margin:4px 0 10px; }
+#quick-keyword-place { color:var(--accent); font-weight:600; }
