@@ -46,7 +46,8 @@ function prepareTitleDateDrafts(value, accepted) {
       .map(span => ({ ...span, start: span.start - offset, end: span.end - offset }));
     offset += title.length + 1;
     const cleaned = stripAcceptedTitleSpans(title, spans).trim();
-    return { title: cleaned, date: spans.at(-1)?.date || null, time: spans.findLast(span => span.time)?.time || null, empty: spans.length > 0 && !cleaned };
+    const destination = spans.findLast(span => span.destination)?.destination;
+    return { title: cleaned, ...(destination && { destination }), date: spans.findLast(span => span.date)?.date || null, time: spans.findLast(span => span.time)?.time || null, empty: spans.length > 0 && !cleaned };
   });
 }
 
@@ -66,10 +67,12 @@ function createTitleDateField(field, mirror, dismissButton, onChange, getBaseDat
     return value.split("\n").map(line => {
       const ignored = dismissed.filter(span => span.start >= offset && span.end <= offset + line.length)
         .map(span => ({ ...span, start: span.start - offset, end: span.end - offset }));
-      const parsed = parseTitleDate(line, localDateValue(now), localTimeValue(now), ignored, getBaseDate());
+      const parsed = parseTitleDate(line, localDateValue(now), localTimeValue(now), ignored.filter(span => !span.destination), getBaseDate());
+      const places = matchListKeywords(line, ignored, parsed.spans);
+      parsed.spans.push(...places);
       const spans = parsed.spans.map(span => ({ ...span, start: span.start + offset, end: span.end + offset }));
       offset += line.length + 1;
-      return { ...parsed, spans };
+      return { ...parsed, spans, place: spans.findLast(span => span.destination) };
     });
   }
   function syncScroll() {
@@ -95,6 +98,7 @@ function createTitleDateField(field, mirror, dismissButton, onChange, getBaseDat
     mirror.append(field.value.slice(cursor), "\n");
     syncScroll();
     dismissButton.hidden = !accepted.length;
+    dismissButton.textContent = accepted.some(span => span.destination) ? "Залишити все в назві" : "Залишити дату й час у назві";
   }
   function update() {
     const next = field.value;
@@ -103,10 +107,12 @@ function createTitleDateField(field, mirror, dismissButton, onChange, getBaseDat
     previous = next;
     const lines = parseLines(next);
     candidates = lines.flatMap(line => line.spans);
-    accepted = composing ? [] : lines.flatMap(line => line.spans.filter(span => span.date === line.date && (!span.time || span.time === line.time)));
+    accepted = composing ? [] : lines.flatMap(line => line.spans.filter(span => span.destination
+      ? span === line.place : span.date === line.date && (!span.time || span.time === line.time))
+      .sort((a, b) => a.start - b.start));
     const last = composing ? null : lines.findLast(line => line.date);
     render();
-    onChange(last?.date || null, last?.time || null);
+    onChange(last?.date || null, last?.time || null, accepted.findLast(span => span.destination)?.destination);
   }
   function dismiss(span) {
     dismissed.push(...(span ? [span] : candidates));
@@ -145,7 +151,11 @@ function createTitleDateField(field, mirror, dismissButton, onChange, getBaseDat
       accepted = []; candidates = []; composing = false; press = null; edit = null;
       update();
     },
-    override() { dismissed.push(...parseLines(field.value).flatMap(line => line.spans)); update(); },
+    override(placement = false) {
+      const spans = parseLines(field.value).flatMap(line => line.spans);
+      dismissed.push(...spans.filter(span => Boolean(span.destination) === placement));
+      update();
+    },
     snapshot() { update(); return { text: field.value, spans: [...accepted], ignored: [...dismissed] }; },
     prepare() { update(); return prepareTitleDateDrafts(field.value, accepted); }
   };
