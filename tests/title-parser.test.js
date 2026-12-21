@@ -220,11 +220,16 @@ test("incomplete and unrelated quantities do not become relative durations", () 
 
 test("unfinished combined durations stay unrecognized before trailing punctuation", () => {
   for (const preposition of ["за", "через"]) {
-    for (const phrase of ["1 год 30!", "1 год. 30?", "годину 30", "годину і тридцять…", "1 год 30."]) {
+    for (const phrase of ["1 год 30!", "1 год. 30?", "годину 30", "годину і тридцять…", "1 год 30.",
+      "1 год і", "годину й?", "півтори години та", "1 год 30 х", "1 год 30 хви",
+      "годину і тридцять хвил", "1 год. 30 хвили…"]) {
       assert.deepEqual(parse(`Дія ${preposition} ${phrase}`), { status: "none", date: null, time: null, spans: [] }, phrase);
     }
   }
   assert.equal(parse("Дія через 1 год 30 яблук").time, "11:00");
+  assert.equal(parse("Дія через 1 год і купити хліб").time, "11:00");
+  assert.equal(parse("Дія за 1 год 30 хв").time, "11:30");
+  assert.equal(parse("Дія через годину і тридцять хвилин").time, "11:30");
 });
 
 test("relative durations participate in conflict resolution and dismissal as one span", () => {

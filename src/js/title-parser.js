@@ -63,7 +63,9 @@ function parseTitleDate(title, referenceDate, referenceTime = "00:00", ignored =
     "(?<durationHours>" + durationQuantity + ")\\s+" + hourUnit + ")" +
     "(?:\\s+(?:(?:і|й|та)\\s+)?(?<extraMinutes>" + durationQuantity + ")\\s+" + minuteUnit + ")?|" +
     "(?<durationMinutes>" + durationQuantity + ")\\s+" + minuteUnit + "))";
-  const unfinishedMinutes = new RegExp("^\\s+(?:(?:і|й|та)\\s+)?" + durationQuantity + "[\\s\\p{P}]*$", "iu");
+  const partialMinuteUnit = "х(?:в(?:и(?:л(?:и)?)?)?)?";
+  const unfinishedMinutes = new RegExp("^\\s+(?:(?:і|й|та)|(?:(?:і|й|та)\\s+)?" +
+    durationQuantity + "(?:\\s+" + partialMinuteUnit + ")?)[\\s\\p{P}]*$", "iu");
   const durationAmount = value => value === undefined ? 0 : /^\d+$/.test(value) ? Number(value) : durationNumbers.get(value.replace(/\s+/gu, " "));
   // A numeric token introducing another date or a time cannot be a year.
   const nextDateOrTime = "\\s+\\d+(?::\\d|\\s+(?:" + vocabulary(months) + ")(?!" + word + "))";
