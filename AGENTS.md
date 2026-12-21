@@ -59,7 +59,7 @@ Before new work:
 
 - `python scripts/build.py` (Python 3) → `dist/`. The script runs from any directory. Run it after every completed change.
 - Edit only `src/`, `static/`, `tests/`, and `docs/`. `dist/` is generated: never edit or commit it.
-- The authoritative JS order is `JS_FILES` in `scripts/build.py`. Add new JS files to that list. See [docs/code-map.md](docs/code-map.md) for responsibilities. CSS order: tokens → base → app.
+- The authoritative JS order is `JS_FILES` in `scripts/build.py`. Add new JS files to that list before `src/js/app-start.js`, which starts the app and must stay last (`tests/check-build.js` checks it). See [docs/code-map.md](docs/code-map.md) for responsibilities. CSS order: tokens → base → app.
 - Put a new screen, dialog, or feature in its own file `src/js/<topic>.js` and add it to `JS_FILES`. Do not add unrelated code to the `app-*.js` files: they hold the former `app.js`, split by topic (see the code map). All files share one script scope, so a top-level name must be unique across `src/js` (`tests/check-build.js` fails on duplicates).
 - While an open pull request moves code between files (refactor, labelled in its title), do not edit the files it touches; wait for the merge, then update from `main`.
 - `dist/` has only `index.html` (CSS and JS inlined), `service-worker.js`, `manifest.webmanifest`, `icons/`. There is no `app.js`, so never run `node --check` on `dist/`.
