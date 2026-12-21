@@ -46,21 +46,32 @@ function prepareTitleDateDrafts(value, accepted) {
       .map(span => ({ ...span, start: span.start - offset, end: span.end - offset }));
     offset += title.length + 1;
     const cleaned = stripAcceptedTitleSpans(title, spans).trim();
-    return { title: cleaned, date: spans[0]?.date || null, empty: spans.length > 0 && !cleaned };
+    return { title: cleaned, date: spans.at(-1)?.date || null, time: spans.findLast(span => span.time)?.time || null, empty: spans.length > 0 && !cleaned };
   });
 }
 
 // Keep the native textarea as the only editable surface. The mirror is used
 // solely for painting and hit testing, so editing and composition stay native.
-function createTitleDateField(field, mirror, dismissButton, onChange) {
+function createTitleDateField(field, mirror, dismissButton, onChange, getBaseDate = () => null) {
   let previous = "";
   let dismissed = [];
   let accepted = [];
-  let date = null;
+  let candidates = [];
   let composing = false;
   let press = null;
   let edit = null;
-  const sameSpan = (a, b) => a.start === b.start && a.end === b.end && a.text === b.text;
+  function parseLines(value) {
+    const now = new Date();
+    let offset = 0;
+    return value.split("\n").map(line => {
+      const ignored = dismissed.filter(span => span.start >= offset && span.end <= offset + line.length)
+        .map(span => ({ ...span, start: span.start - offset, end: span.end - offset }));
+      const parsed = parseTitleDate(line, localDateValue(now), localTimeValue(now), ignored, getBaseDate());
+      const spans = parsed.spans.map(span => ({ ...span, start: span.start + offset, end: span.end + offset }));
+      offset += line.length + 1;
+      return { ...parsed, spans };
+    });
+  }
   function syncScroll() {
     mirror.scrollTop = field.scrollTop;
     mirror.scrollLeft = field.scrollLeft;
@@ -90,16 +101,15 @@ function createTitleDateField(field, mirror, dismissButton, onChange) {
     dismissed = shiftDismissedTitleSpans(previous, next, dismissed, edit);
     edit = null;
     previous = next;
-    const parsed = parseTitleDate(next.replace(/\n/g, ";"), localDateValue());
-    const candidates = parsed.spans.filter(span => !dismissed.some(item => sameSpan(item, span)));
-    const dates = new Set(candidates.map(span => span.date));
-    accepted = composing || dates.size !== 1 ? [] : candidates;
-    date = accepted[0]?.date || null;
+    const lines = parseLines(next);
+    candidates = lines.flatMap(line => line.spans);
+    accepted = composing ? [] : lines.flatMap(line => line.spans.filter(span => span.date === line.date && (!span.time || span.time === line.time)));
+    const last = composing ? null : lines.findLast(line => line.date);
     render();
-    onChange(date);
+    onChange(last?.date || null, last?.time || null);
   }
   function dismiss(span) {
-    dismissed.push(...(span ? [span] : accepted));
+    dismissed.push(...(span ? [span] : candidates));
     update();
   }
   field.addEventListener("beforeinput", event => {
@@ -130,11 +140,12 @@ function createTitleDateField(field, mirror, dismissButton, onChange) {
   return {
     reset({ literal = false, ignored = [] } = {}) {
       previous = field.value;
-      dismissed = literal ? parseTitleDate(previous.replace(/\n/g, ";"), localDateValue()).spans : [...ignored];
-      accepted = []; date = null; composing = false; press = null; edit = null;
+      dismissed = [...ignored];
+      if (literal) dismissed = parseLines(previous).flatMap(line => line.spans);
+      accepted = []; candidates = []; composing = false; press = null; edit = null;
       update();
     },
-    override() { dismissed = parseTitleDate(field.value.replace(/\n/g, ";"), localDateValue()).spans; update(); },
+    override() { dismissed.push(...parseLines(field.value).flatMap(line => line.spans)); update(); },
     snapshot() { update(); return { text: field.value, spans: [...accepted], ignored: [...dismissed] }; },
     prepare() { update(); return prepareTitleDateDrafts(field.value, accepted); }
   };

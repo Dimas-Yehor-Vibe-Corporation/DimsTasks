@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const { openTestApp } = require("./e2e-helper");
 
 (async () => {
-  const { browser, page, errors } = await openTestApp();
+  const { browser, page, errors } = await openTestApp({ executablePath: null, fixedTime: new Date().setHours(10, 0, 0, 0) });
   const title = page.locator("#quick-task-title");
   const date = page.locator("#quick-task-date");
   const modal = page.locator("#quick-task-backdrop");
@@ -11,8 +11,8 @@ const { openTestApp } = require("./e2e-helper");
   const tomorrow = await page.evaluate(() => nextLocalDate());
   const open = async () => { await page.click("#add-task-btn"); await title.waitFor(); };
   const save = async () => { await title.press("Enter"); await modal.waitFor({ state: "hidden" }); };
-  const record = async (text, dueDate) => {
-    await page.waitForFunction(async ({ text, dueDate }) => (await taskDb.all()).some(task => task.title === text && task.dueDate === dueDate), { text, dueDate });
+  const record = async (text, dueDate, dueTime = null) => {
+    await page.waitForFunction(async ({ text, dueDate, dueTime }) => (await taskDb.all()).some(task => task.title === text && task.dueDate === dueDate && task.dueTime === dueTime), { text, dueDate, dueTime });
   };
   try {
     await page.click("#nav-inbox");
@@ -21,11 +21,12 @@ const { openTestApp } = require("./e2e-helper");
     await title.press("Control+z");
     assert.equal(await title.inputValue(), "");
     await title.press("Control+y");
-    assert.equal(await marks.textContent(), "завтра");
+    assert.equal(await marks.textContent(), "завтра, о 14:00");
     assert.equal(await date.getAttribute("data-date"), tomorrow);
+    assert.equal(await date.getAttribute("data-time"), "14:00");
     assert.equal(await title.inputValue(), "Зустріч завтра, о 14:00!");
     await save();
-    await record("Зустріч, о 14:00!", tomorrow);
+    await record("Зустріч!", tomorrow, "14:00");
 
     await open();
     const prefix = "Довга назва завдання для перенесення на другий рядок ";
@@ -53,30 +54,37 @@ const { openTestApp } = require("./e2e-helper");
     await record("завтра", null);
 
     await open();
-    await title.fill("Купити сьогодні або завтра");
-    assert.equal(await marks.count(), 0);
+    await title.fill("Дзвінок о дев’ятій");
+    assert.equal(await marks.textContent(), "о дев’ятій");
+    assert.equal(await date.getAttribute("data-date"), tomorrow);
     await save();
-    await record("Купити сьогодні або завтра", null);
+    await record("Дзвінок", tomorrow, "09:00");
 
     await open();
-    await title.fill("Ручна дата завтра");
+    await title.fill("Купити сьогодні о 09:00 або завтра о 12:00");
+    assert.equal(await marks.textContent(), "завтра о 12:00");
+    await save();
+    await record("Купити сьогодні о 09:00 або", tomorrow, "12:00");
+
+    await open();
+    await title.fill("Ручна дата завтра о 09:00");
     await date.click();
     await page.click('[data-date-shortcut="today"]');
     await page.click("#date-picker-close");
     assert.equal(await date.getAttribute("data-date"), today);
     assert.equal(await marks.count(), 0);
     await save();
-    await record("Ручна дата завтра", today);
+    await record("Ручна дата завтра о 09:00", today, "09:00");
 
     await open();
-    await title.fill("Деталі завтра");
+    await title.fill("Деталі завтра о дев’ятій");
     await page.click("#quick-task-details");
     await page.locator("#task-editor").waitFor();
-    assert.equal(await page.locator("#task-title").inputValue(), "Деталі завтра");
+    assert.equal(await page.locator("#task-title").inputValue(), "Деталі завтра о дев’ятій");
     assert.equal(await page.locator("#task-date").inputValue(), tomorrow);
     await page.locator("#task-title").press("Enter");
     await page.locator("#task-editor").waitFor({ state: "hidden" });
-    await record("Деталі", tomorrow);
+    await record("Деталі", tomorrow, "09:00");
 
     await open();
     await title.fill("Не зберігати завтра");
@@ -84,8 +92,26 @@ const { openTestApp } = require("./e2e-helper");
     await page.locator('#editor-save-confirm [value="discard"]').click();
     await modal.waitFor({ state: "hidden" });
     await page.reload({ waitUntil: "networkidle" });
-    assert.equal(await page.evaluate(async () => (await taskDb.all()).length), 6);
-    await record("Зустріч, о 14:00!", tomorrow);
+    assert.equal(await page.evaluate(async () => (await taskDb.all()).length), 7);
+    await record("Зустріч!", tomorrow, "14:00");
+
+    await open();
+    await date.click();
+    await page.click('[data-date-shortcut="tomorrow"]');
+    await page.click("#date-picker-close");
+    await title.fill("Ручний час о 15:00");
+    assert.equal(await date.getAttribute("data-date"), tomorrow);
+    await save();
+    await record("Ручний час", tomorrow, "15:00");
+
+    for (const [text, cleaned] of [["о 15:00 купити хліб завтра", "купити хліб"], ["купити молоко завтра о 15:00", "купити молоко"]]) {
+      await open();
+      await title.fill(text);
+      assert.equal(await marks.count(), text.startsWith("о") ? 2 : 1);
+      assert.equal(await date.getAttribute("data-time"), "15:00");
+      await save();
+      await record(cleaned, tomorrow, "15:00");
+    }
 
     // Another quick-create entry point starts with a date supplied by its context.
     await page.click("#nav-upcoming");
@@ -101,6 +127,13 @@ const { openTestApp } = require("./e2e-helper");
     assert.equal(await date.getAttribute("data-date"), initial);
     await save();
     await record("Контекст завтра", initial || null);
+    await page.evaluate(date => { selectUpcomingDate(date, { animate: false }); showGlobalSearch({ reset: true, mode: "upcoming" }); }, selectedDate);
+    await page.fill("#global-search-input", "Контекст о 15:00");
+    await page.click("#global-search-create-task");
+    await title.waitFor();
+    assert.equal(await date.getAttribute("data-date"), selectedDate);
+    await save();
+    await record("Контекст", selectedDate, "15:00");
     await page.evaluate(async () => {
       const project = createProject({ title: "Тестовий проєкт" });
       await projectDb.put(project);
@@ -109,9 +142,9 @@ const { openTestApp } = require("./e2e-helper");
       openProject(project.id);
     });
     await page.locator(".project-root-heading .list-section-add").click();
-    await title.fill("Крок проєкту завтра");
+    await title.fill("Крок проєкту завтра о 19:30");
     await save();
-    await record("Крок проєкту", tomorrow);
+    await record("Крок проєкту", tomorrow, "19:30");
     assert.ok(await page.evaluate(async () => (await taskDb.all()).find(task => task.title === "Крок проєкту").projectId));
     await page.click("#project-back");
     await page.locator("#project-screen").waitFor({ state: "hidden" });

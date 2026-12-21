@@ -1,9 +1,8 @@
 /**
- * Recognize calendar dates in a title using an explicit YYYY-MM-DD local date.
- * Returns { status, date, spans } where spans have original UTF-16 offsets
- * (start inclusive, end exclusive), text and date. The title is never edited.
+ * Recognize calendar dates and times using an explicit local date and time.
+ * Spans have original UTF-16 offsets (start inclusive, end exclusive).
  */
-function parseTitleDate(title, referenceDate) {
+function parseTitleDate(title, referenceDate, referenceTime = "00:00", ignored = [], baseDate = null) {
   const reference = new Date(referenceDate + "T12:00:00");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(referenceDate) ||
       formatLocalDate(reference) !== referenceDate) {
@@ -66,7 +65,8 @@ function parseTitleDate(title, referenceDate) {
   const followingDateOrTime = new RegExp("^" + nextDateOrTime, "iu");
   const spans = [];
   let recurringWeekdayEnd = -1;
-  for (const match of normalized.matchAll(pattern)) {
+  const dateMatches = [...normalized.matchAll(pattern)];
+  for (const match of dateMatches) {
     const { relative, quantity, unit, absolute, day, month, year, weekday, weekdayName, simple } = Object.fromEntries(Object.entries(match.groups).map(([key, value]) => [key, value?.toLowerCase()]));
     const prefix = normalized.slice(0, match.index);
     const suffix = normalized.slice(match.index + match[0].length);
@@ -121,10 +121,90 @@ function parseTitleDate(title, referenceDate) {
     const end = start + match[0].length;
     spans.push({ start, end, text: title.slice(start, end), date });
   }
-  const dates = new Set(spans.map(span => span.date));
+  const eligible = span => !ignored.some(item => span.start >= item.start && span.end <= item.end);
+  const dates = spans.filter(eligible);
+  const times = parseTitleTimes(title, normalized, dates).filter(span => eligible(span) &&
+    !dateMatches.some(match => {
+      const end = match.index + match[0].length;
+      return (span.start < end && span.end > match.index) ||
+        (end <= span.start && /^\s*,?\s*$/u.test(title.slice(end, span.start)) && !spans.some(date => date.start === match.index));
+    }));
+  const expressions = [];
+  for (const span of [...dates, ...times].sort((a, b) => a.start - b.start)) {
+    const previous = expressions.at(-1);
+    if (previous && span.start < previous.end) continue;
+    const gap = previous ? title.slice(previous.end, span.start) : "";
+    if (previous && /^\s*,?\s*$/u.test(gap) && Boolean(previous.date) !== Boolean(span.date) && Boolean(previous.time) !== Boolean(span.time)) {
+      previous.end = span.end;
+      previous.text = title.slice(previous.start, span.end);
+      previous.date = previous.date || span.date;
+      previous.time = previous.time || span.time;
+    } else {
+      expressions.push({ ...span });
+    }
+  }
+  let explicitDate = null;
+  const firstDate = expressions.find(span => span.date)?.date;
+  for (const span of expressions) {
+    if (span.date) explicitDate = span.date;
+    else span.date = explicitDate || firstDate || baseDate || (span.time > referenceTime ? referenceDate : upcomingAdvance(referenceDate, 1));
+  }
+  const candidates = expressions.filter(span => eligible(span) && /^\d{4}-\d{2}-\d{2}$/.test(span.date));
+  const last = candidates.at(-1);
   return {
-    status: dates.size > 1 ? "ambiguous" : dates.size === 1 ? "matched" : "none",
-    date: dates.size === 1 ? spans[0].date : null,
-    spans
+    status: last ? "matched" : "none",
+    date: last?.date || null,
+    time: candidates.findLast(span => span.date === last?.date && span.time)?.time || null,
+    spans: candidates
   };
+}
+
+function parseTitleTimes(title, normalized, dates) {
+  const ordinalHours = ["нульовій", "першій", "другій", "третій", "четвертій", "п'ятій", "шостій", "сьомій", "восьмій", "дев'ятій",
+    "десятій", "одинадцятій", "дванадцятій", "тринадцятій", "чотирнадцятій", "п'ятнадцятій", "шістнадцятій", "сімнадцятій",
+    "вісімнадцятій", "дев'ятнадцятій", "двадцятій", "двадцять першій", "двадцять другій", "двадцять третій"];
+  const cardinal = ["нуль", "одна", "дві", "три", "чотири", "п'ять", "шість", "сім", "вісім", "дев'ять", "десять", "одинадцять",
+    "дванадцять", "тринадцять", "чотирнадцять", "п'ятнадцять", "шістнадцять", "сімнадцять", "вісімнадцять", "дев'ятнадцять"];
+  const minutes = [...cardinal];
+  for (const tens of ["двадцять", "тридцять", "сорок", "п'ятдесят"]) {
+    minutes.push(tens, ...cardinal.slice(1, 10).map(unit => `${tens} ${unit}`));
+  }
+  const hours = new Map();
+  ordinalHours.forEach((word, hour) => hours.set(word, hour));
+  minutes.slice(0, 24).forEach((word, hour) => hours.set(word, hour));
+  const minuteValues = new Map(minutes.map((word, minute) => [word, minute]));
+  for (const [word, minute] of [["один", 1], ["два", 2], ["двадцять один", 21], ["двадцять два", 22]]) {
+    hours.set(word, minute);
+    minuteValues.set(word, minute);
+  }
+  for (let minute = 0; minute < 10; minute++) minuteValues.set(`нуль ${cardinal[minute]}`, minute);
+  const alternatives = words => [...words].sort((a, b) => b.length - a.length).join("|").replaceAll(" ", "\\s+");
+  const word = "[\\p{L}\\p{M}\\p{N}_']";
+  const pattern = new RegExp("(?<!" + word + ")(?:(?:(?:о|об)\\s+)?(?<numeric>\\d{1,2}):(?<digits>\\d{2})|" +
+    "(?:о|об)\\s+(?<hour>" + alternatives(hours.keys()) + "|\\d{1,2})(?:\\s+годин(?:і|а|и)?)?(?:\\s+(?<minute>" + alternatives(minuteValues.keys()) + "|\\d{1,2})(?:\\s+хвилин(?:а|и)?)?)?)" +
+    "(?:\\s+(?<period>ранку|дня|вечора|ночі))?(?!" + word + "|:\\d)", "giu");
+  const spans = [];
+  for (const match of normalized.matchAll(pattern)) {
+    const { numeric, digits, hour, minute, period } = match.groups;
+    const start = match.index;
+    const end = start + match[0].length;
+    if (/[\d:+-]$/u.test(normalized.slice(0, start)) || /^[:.,]\d/u.test(normalized.slice(end))) continue;
+    const adjacentDate = dates.some(date =>
+      (date.end <= start && /^\s*,?\s*$/u.test(title.slice(date.end, start))) ||
+      (end <= date.start && /^\s*,?\s*$/u.test(title.slice(end, date.start))));
+    const prefixed = /^(?:о|об)\s/iu.test(match[0]);
+    if (numeric !== undefined && !prefixed && !period && !adjacentDate && title.trim() !== match[0]) continue;
+    if (hour && /^\d+$/.test(hour) && !minute && !period &&
+        !/годин/iu.test(match[0]) && !adjacentDate && /^\s+\p{L}/u.test(title.slice(end))) continue;
+    const value = hour?.toLowerCase().replace(/\s+/gu, " ");
+    const minuteValue = minute?.toLowerCase().replace(/\s+/gu, " ");
+    let h = numeric !== undefined ? Number(numeric) : /^\d+$/.test(value) ? Number(value) : hours.get(value);
+    const m = digits !== undefined ? Number(digits) : minuteValue === undefined ? 0 : /^\d+$/.test(minuteValue) ? Number(minuteValue) : minuteValues.get(minuteValue);
+    if (!Number.isInteger(h) || h < 0 || h > 23 || !Number.isInteger(m) || m < 0 || m > 59) continue;
+    if (period && h >= 1 && h <= 12 && !(h === 12 && period.toLowerCase() === "ранку")) {
+      h = h % 12 + (["дня", "вечора"].includes(period.toLowerCase()) ? 12 : 0);
+    }
+    spans.push({ start, end, text: title.slice(start, end), time: `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}` });
+  }
+  return spans;
 }

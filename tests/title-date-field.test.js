@@ -29,3 +29,29 @@ test("remove accepted spans and adjacent redundant spaces only", () => {
   assert.equal(strip("Дія (завтра)", "завтра"), "Дія ()");
   assert.equal(strip("завтра", "завтра"), "");
 });
+
+test("batch drafts remove each accepted schedule and preserve individual times", () => {
+  const title = "Звіт завтра о 09:00\nЗустріч в середу о 15:00\nПодзвонити";
+  const first = "завтра о 09:00";
+  const second = "в середу о 15:00";
+  const spans = [[first, "2026-12-22", "09:00"], [second, "2026-12-23", "15:00"]].map(([text, date, time]) => ({
+    start: title.indexOf(text), end: title.indexOf(text) + text.length, text, date, time
+  }));
+  assert.deepEqual(plain(context.prepareTitleDateDrafts(title, spans)), [
+    { title: "Звіт", date: "2026-12-22", time: "09:00", empty: false },
+    { title: "Зустріч", date: "2026-12-23", time: "15:00", empty: false },
+    { title: "Подзвонити", date: null, time: null, empty: false }
+  ]);
+});
+
+test("draft retains time when the date is the final accepted span", () => {
+  const title = "о 15:00 купити хліб завтра";
+  const date = "2026-12-22";
+  const spans = [
+    { start: 0, end: 7, text: "о 15:00", date, time: "15:00" },
+    { start: title.indexOf("завтра"), end: title.length, text: "завтра", date }
+  ];
+  assert.deepEqual(plain(context.prepareTitleDateDrafts(title, spans)), [
+    { title: "купити хліб", date, time: "15:00", empty: false }
+  ]);
+});

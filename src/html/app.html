@@ -155,8 +155,8 @@
         <textarea id="quick-task-title" rows="1" autocomplete="off" inputmode="text" enterkeyhint="done" required></textarea>
       </div>
       <button id="quick-task-date" type="button" aria-label="Вибрати дату" data-date="">Без дати</button>
-      <button id="quick-task-date-dismiss" type="button" hidden>Залишити дату в назві</button>
-      <p id="quick-task-date-error" role="alert" hidden>Додайте назву завдання або залиште дату в назві.</p>
+      <button id="quick-task-date-dismiss" type="button" hidden>Залишити дату й час у назві</button>
+      <p id="quick-task-date-error" role="alert" hidden>Додайте назву завдання або залиште дату й час у назві.</p>
       <label for="quick-task-description">Опис</label>
       <textarea id="quick-task-description" rows="3"></textarea>
       <div class="quick-task-actions"><button id="quick-task-details" type="button" hidden>Деталі</button><button type="submit">Додати</button></div>
@@ -478,7 +478,7 @@
         </div>
       </details>
     </div>
-    <p class="settings-version"><span>Версія 0.47 · 21 грудня 2026</span><button id="check-app-update" type="button" data-settings-keywords="нова версія">Перевірити оновлення</button></p>
+    <p class="settings-version"><span>Версія 0.47.1 · 21 грудня 2026</span><button id="check-app-update" type="button" data-settings-keywords="нова версія">Перевірити оновлення</button></p>
   </div>
 </section>
 <dialog id="clear-data-dialog" class="clear-data-dialog" aria-labelledby="clear-data-title">
@@ -694,7 +694,7 @@
         <div id="task-title-mirror" class="title-date-mirror" aria-hidden="true"></div>
         <textarea id="task-title" name="title" rows="1" placeholder="Назва завдання" required></textarea>
       </div>
-      <button id="task-date-dismiss" type="button" hidden>Залишити дату в назві</button>
+      <button id="task-date-dismiss" type="button" hidden>Залишити дату й час у назві</button>
     </div>
     <div class="detail-fields" hidden>
       <div class="task-description-controls">

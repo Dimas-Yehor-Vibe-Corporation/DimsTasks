@@ -261,13 +261,13 @@ function taskBatchLabel(count) {
 
 let taskTitleBaseDate = "";
 let taskTitleBaseTime = "";
-const taskTitleRecognition = createTitleDateField(els.input, document.querySelector("#task-title-mirror"), document.querySelector("#task-date-dismiss"), date => {
+const taskTitleRecognition = createTitleDateField(els.input, document.querySelector("#task-title-mirror"), document.querySelector("#task-date-dismiss"), (date, time) => {
   els.date.value = date || taskTitleBaseDate;
-  els.time.value = els.date.value ? taskTitleBaseTime : "";
+  els.time.value = els.date.value ? time || taskTitleBaseTime : "";
   els.dateLabel.textContent = readableDueDate(els.date.value, els.time.value);
   applyDateTone(els.datePickerOpen, els.date.value, els.time.value);
   updateDesktopSaveState();
-});
+}, () => taskTitleBaseDate);
 
 function resetTaskTitleRecognition(options = {}) {
   taskTitleBaseDate = els.date.value;
@@ -279,7 +279,7 @@ function preparedTaskEditorTitle() {
   const { text, spans } = taskTitleRecognition.snapshot();
   const title = stripAcceptedTitleSpans(text, spans).trim();
   if (!title) {
-    toast("Додайте назву завдання або залиште дату в назві");
+    toast("Додайте назву завдання або залиште дату й час у назві");
     els.input.focus();
     return null;
   }
@@ -430,7 +430,7 @@ async function addTask({ deferUpcomingRender = false } = {}) {
         const block = createTaskBlock(titles, fields, records);
         block.forEach((item, index) => {
           item.dueDate = prepared[index].date || date || null;
-          item.dueTime = item.dueDate ? taskTitleBaseTime || null : null;
+          item.dueTime = item.dueDate ? prepared[index].time || taskTitleBaseTime || null : null;
         });
         [task] = block;
         diagnostics.capture("task.prepared", diagnosticOp, { task: task.id, list: task.listId, project: task.projectId });
