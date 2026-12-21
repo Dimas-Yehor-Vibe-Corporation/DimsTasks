@@ -1,3 +1,7 @@
+const descriptionEditOverlay = document.querySelector("#description-edit-overlay");
+const descriptionSaveConfirm = document.querySelector("#description-save-confirm");
+let descriptionEditSnapshot = null;
+let descriptionEditSession = 0;
 function syncDescriptionViewport() {
   if (!els.editor.classList.contains("description-edit-mode")) return;
   const viewport = window.visualViewport;

@@ -355,7 +355,3 @@ els.taskActionsMenu.parentElement.addEventListener("keydown", event => {
 document.addEventListener("pointerdown", event => {
   if (!els.taskActionsMenu.hidden && !event.target.closest("#task-actions-menu,#task-actions-trigger")) closeTaskActionsMenu();
 });
-const descriptionEditOverlay = document.querySelector("#description-edit-overlay");
-const descriptionSaveConfirm = document.querySelector("#description-save-confirm");
-let descriptionEditSnapshot = null;
-let descriptionEditSession = 0;
