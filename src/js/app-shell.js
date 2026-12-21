@@ -567,6 +567,12 @@ els.newListTitle.addEventListener("keydown", event => {
 });
 els.settingsOpen.addEventListener("click", openSettings);
 els.settingsClose.addEventListener("click", () => closeSettings());
+const titleHelpDialog = document.querySelector("#title-help-dialog");
+document.querySelector("#title-help-open").addEventListener("click", () => titleHelpDialog.showModal());
+document.querySelector("#title-help-close").addEventListener("click", () => titleHelpDialog.close());
+titleHelpDialog.addEventListener("keydown", event => {
+  if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); titleHelpDialog.close(); }
+});
 els.completedTasksOpen.addEventListener("click", openCompletedTasks);
 els.completedTasksClose.addEventListener("click", () => closeCompletedTasks());
 els.completedTasksOlder.addEventListener("click", () => { completedWeekOffset++; renderCompletedTasks(); });

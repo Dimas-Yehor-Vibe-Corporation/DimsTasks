@@ -399,6 +399,7 @@
               <option value="1-week">1 тиждень</option>
             </select>
           </label>
+          <button id="title-help-open" class="settings-row" data-settings-keywords="голос диктування розпізнавання дата час приклади" type="button" aria-haspopup="dialog" aria-controls="title-help-dialog"><span class="calendar-icon" aria-hidden="true"></span><span class="settings-copy"><strong>Підказки</strong><small>Розпізнавання дати й часу в назві завдання</small></span><span aria-hidden="true">›</span></button>
           <button id="completed-tasks-open" class="settings-row" data-settings-keywords="виконані закінчені" type="button" aria-controls="completed-tasks-screen"><span class="completed-tasks-icon" aria-hidden="true">✓</span><span class="settings-copy"><strong>Завершені завдання</strong><small>Історія виконання за тижнями</small></span><span aria-hidden="true">›</span></button>
           <button id="trash-open" class="settings-row" data-settings-keywords="смітник відновлення" type="button" aria-controls="trash-screen"><span class="trash-icon" aria-hidden="true"></span><span class="settings-copy"><strong>Кошик</strong><small>Видалені завдання й проєкти</small></span><span aria-hidden="true">›</span></button>
         </div>
@@ -481,6 +482,35 @@
     <p class="settings-version"><span>Версія 0.47.1 · 21 грудня 2026</span><button id="check-app-update" type="button" data-settings-keywords="нова версія">Перевірити оновлення</button></p>
   </div>
 </section>
+<dialog id="title-help-dialog" class="title-help-dialog" aria-labelledby="title-help-heading">
+  <div class="settings-panel title-help-panel">
+    <header class="settings-header"><button id="title-help-close" class="settings-close" type="button" aria-label="Повернутися до налаштувань"><span aria-hidden="true"></span></button><h2 id="title-help-heading">Підказки</h2></header>
+    <p>Введіть або продиктуйте дату й час у назві завдання. Застосунок запропонує термін, а прийняті фрази прибере з назви після збереження.</p>
+    <h3>Дата</h3>
+    <dl>
+      <div><dt>сьогодні, завтра, післязавтра</dt><dd>Сьогодні, через день або через два дні.</dd></div>
+      <div><dt>в середу, у п’ятницю, пн, чт</dt><dd>Найближчий майбутній день тижня.</dd></div>
+      <div><dt>25 грудня, 25 грудня 2027 року</dt><dd>Найближча така дата або дата в зазначеному році.</dd></div>
+      <div><dt>через три дні, через тиждень, через два місяці, через рік</dt><dd>Відповідна дата від сьогодні.</dd></div>
+    </dl>
+    <h3>Час</h3>
+    <dl>
+      <div><dt>о 15:30, о 9, о дев’ятій</dt><dd>15:30 або 09:00.</dd></div>
+      <div><dt>об одинадцятій вечора</dt><dd>23:00.</dd></div>
+      <div><dt>о дев’ятій годині тридцять хвилин</dt><dd>09:30.</dd></div>
+      <div><dt>о 12 ранку, о 12 ночі</dt><dd>12:00 або 00:00.</dd></div>
+    </dl>
+    <p>Якщо дату вже вибрано, фраза з часом збереже її. Інакше буде вибрано сьогодні, якщо час ще попереду, або завтра.</p>
+    <h3>Дата й час разом</h3>
+    <dl>
+      <div><dt>купити хліб завтра о 15:00</dt><dd>Завтра о 15:00.</dd></div>
+      <div><dt>о 15:00 купити хліб завтра</dt><dd>Також завтра о 15:00.</dd></div>
+      <div><dt>через 10 днів о 12:00</dt><dd>Через десять днів о 12:00.</dd></div>
+    </dl>
+    <p>Якщо зазначено кілька суперечливих термінів, застосунок запропонує останній. Пропозицію можна відхилити та залишити початкову назву й термін.</p>
+  </div>
+</dialog>
+
 <dialog id="clear-data-dialog" class="clear-data-dialog" aria-labelledby="clear-data-title">
   <form id="clear-data-form" method="dialog">
     <h2 id="clear-data-title">Очистити дані</h2>

@@ -478,6 +478,15 @@ body:has(#quick-task-backdrop:not([hidden])) #time-dialog-backdrop { z-index:67;
 .settings-header h2 { font-size:1.45rem; letter-spacing:-.025em; }
 .settings-close { width:48px; height:48px; display:grid; place-items:center; border:0; border-radius:15px; background:transparent; color:var(--text); }
 .settings-close span { width:18px; height:18px; border-left:2px solid currentColor; border-bottom:2px solid currentColor; transform:rotate(45deg); translate:4px 0; }
+.title-help-dialog { position:fixed; inset:0; width:100%; height:100dvh; max-width:none; max-height:none; margin:0; border:0; padding:0; background:var(--bg); color:var(--text); overflow-y:auto; }
+.title-help-panel { gap:12px; line-height:1.5; }
+.title-help-panel .settings-header { margin-bottom:0; }
+.title-help-panel h3,.title-help-panel p,.title-help-panel dl { margin:0; }
+.title-help-panel dl { padding:0 14px; border-radius:var(--op-radius-control); background:var(--surface); }
+.title-help-panel dl div { padding:12px 0; }
+.title-help-panel dl div + div { border-top:1px solid var(--line); }
+.title-help-panel dt { font-weight:700; }
+.title-help-panel dd { margin:4px 0 0; color:var(--muted); }
 .settings-search-field { position:relative; margin-bottom:18px; }
 #settings-search-clear { position:absolute; inset:0 0 0 auto; }
 #settings-search-results { display:grid; gap:8px; padding:0; margin:0; list-style:none; }
