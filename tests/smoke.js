@@ -280,6 +280,8 @@ const scenarios = [
     await page.mouse.move(from.x, to.y + 5, { steps: 8 });
     await page.mouse.up();
     await page.waitForFunction(() => document.querySelector("#task-list .task-card")?.textContent.includes("Третє"));
+    // The list is redrawn before the new order is saved. Reloading earlier would drop the save.
+    await waitForTask(page, "Третє", { position: 0 });
     await reload(page);
     await page.click("#nav-today");
     assert.deepEqual(await titles(page), ["Третє", "Перше", "Друге"]);
