@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const { openTestApp, seedProjectSections } = require("./e2e-helper");
 
 (async () => {
-  const { browser, page, errors } = await openTestApp();
+  const { browser, page, errors } = await openTestApp({ executablePath: null });
   const title = page.locator("#task-title");
   const marks = page.locator("#task-title-mirror mark");
   const date = page.locator("#task-date");
@@ -53,13 +53,15 @@ const { openTestApp, seedProjectSections } = require("./e2e-helper");
     }
 
     await open(task.id);
-    await append(" післязавтра");
+    await append(" післязавтра о 18:30");
     assert.equal(await date.inputValue(), later);
+    assert.equal(await page.locator("#task-time").inputValue(), "18:30");
     await page.click("#task-date-dismiss");
     assert.equal(await marks.count(), 0);
     assert.equal(await date.inputValue(), tomorrow);
+    assert.equal(await page.locator("#task-time").inputValue(), "14:20");
     await save();
-    assert.equal((await stored(task.id)).title, "Зустріч у понеділок! післязавтра");
+    assert.equal((await stored(task.id)).title, "Зустріч у понеділок! післязавтра о 18:30");
     assert.equal((await stored(task.id)).dueDate, tomorrow);
 
     await open(task.id);
@@ -69,7 +71,7 @@ const { openTestApp, seedProjectSections } = require("./e2e-helper");
     await page.click("#task-discard-edits");
     await editor.waitFor({ state: "hidden" });
     assert.equal((await stored(task.id)).dueDate, tomorrow);
-    assert.equal((await stored(task.id)).title, "Зустріч у понеділок! післязавтра");
+    assert.equal((await stored(task.id)).title, "Зустріч у понеділок! післязавтра о 18:30");
 
     await open(task.id);
     await append(" сьогодні");
@@ -79,16 +81,16 @@ const { openTestApp, seedProjectSections } = require("./e2e-helper");
     assert.equal(await date.inputValue(), tomorrow);
     assert.equal(await marks.count(), 0);
     await save();
-    assert.equal((await stored(task.id)).title, "Зустріч у понеділок! післязавтра сьогодні");
+    assert.equal((await stored(task.id)).title, "Зустріч у понеділок! післязавтра о 18:30 сьогодні");
     assert.equal((await stored(task.id)).dueTime, "14:20");
 
     await page.click("#nav-today");
     await page.click("#add-task-btn");
     await title.waitFor();
-    await title.fill("Звіт післязавтра");
+    await title.fill("Звіт післязавтра о десятій тридцять");
     assert.equal(await date.inputValue(), later);
     await save();
-    await page.waitForFunction(async later => (await taskDb.all()).some(task => task.title === "Звіт" && task.dueDate === later), later);
+    await page.waitForFunction(async later => (await taskDb.all()).some(task => task.title === "Звіт" && task.dueDate === later && task.dueTime === "10:30"), later);
 
     const project = await page.evaluate(async () => {
       const project = createProject({ title: "Проєкт завтра" });
@@ -104,13 +106,14 @@ const { openTestApp, seedProjectSections } = require("./e2e-helper");
     assert.equal(step.dueDate, tomorrow);
     assert.equal(step.projectSectionId, sectionId);
     await open(step.id);
-    await append(" післязавтра");
+    await append(" післязавтра о 15:00");
     assert.equal(await date.inputValue(), later);
     await save();
     await page.reload({ waitUntil: "networkidle" });
     const persisted = await stored(step.id);
     assert.equal(persisted.title, "Крок");
     assert.equal(persisted.dueDate, later);
+    assert.equal(persisted.dueTime, "15:00");
     for (const field of ["projectId", "projectSectionId", "projectPosition", "listId", "sectionId", "position"]) {
       assert.equal(persisted[field], step[field], field);
     }

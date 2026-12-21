@@ -8,7 +8,7 @@ const context = vm.createContext({ crypto: { randomUUID: () => "id" }, INBOX_LIS
 for (const file of ["model.js", "title-parser.js"]) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, "../src/js", file), "utf8"), context);
 }
-const parse = (title, date = "2026-12-21") => JSON.parse(JSON.stringify(context.parseTitleDate(title, date)));
+const parse = (title, date = "2026-12-21", time = "10:00") => JSON.parse(JSON.stringify(context.parseTitleDate(title, date, time)));
 
 test("relative day words and strictly future weekday forms", () => {
   for (const [title, date] of [
@@ -52,32 +52,33 @@ test("relative quantities and local calendar boundaries", () => {
   ]) assert.equal(parse(title, reference).date, expected, title);
 });
 
-test("original spans include relevant prepositions and exclude punctuation and times", () => {
+test("original spans include date and time with relevant prepositions and preserve offsets", () => {
   const title = "📝 Зустріч (У П’ЯТНИЦЮ), о 14:00";
   const result = parse(title);
   const text = "У П’ЯТНИЦЮ";
   const start = title.indexOf(text);
-  assert.deepEqual(result, { status: "matched", date: "2026-12-25",
-    spans: [{ start, end: start + text.length, text, date: "2026-12-25" }] });
-  assert.equal(parse("завтра о 14:00").spans[0].text, "завтра");
-  assert.equal(parse("3 січня 14:00").spans[0].text, "3 січня");
+  assert.deepEqual(result, { status: "matched", date: "2026-12-25", time: "14:00",
+    spans: [{ start, end: start + text.length, text, date: "2026-12-25" },
+      { start: title.indexOf("о 14:00"), end: title.indexOf("о 14:00") + 7, text: "о 14:00", date: "2026-12-25", time: "14:00" }] });
+  assert.equal(parse("завтра о 14:00").spans[0].text, "завтра о 14:00");
+  assert.equal(parse("3 січня 14:00").spans[0].text, "3 січня 14:00");
   assert.equal(parse("на 3 січня").spans[0].text, "на 3 січня");
   assert.equal(parse("‘завтра’").spans[0].text, "завтра");
   assert.equal(parse("İ завтра").spans[0].start, 2);
   assert.equal(title, "📝 Зустріч (У П’ЯТНИЦЮ), о 14:00");
 });
 
-test("distinct dates are ambiguous and equivalent dates retain every span", () => {
+test("the last distinct date wins and equivalent dates retain every span", () => {
   const title = "завтра або в середу";
   const result = parse(title);
-  assert.equal(result.status, "ambiguous");
-  assert.equal(result.date, null);
+  assert.equal(result.status, "matched");
+  assert.equal(result.date, "2026-12-23");
   assert.deepEqual(result.spans.map(span => title.slice(span.start, span.end)), ["завтра", "в середу"]);
   const equivalent = parse("завтра, у вівторок");
   assert.equal(equivalent.status, "matched");
   assert.equal(equivalent.spans.length, 2);
   const adjacentDates = parse("3 січня 4 лютого");
-  assert.equal(adjacentDates.status, "ambiguous");
+  assert.equal(adjacentDates.date, "2027-02-04");
   assert.deepEqual(adjacentDates.spans.map(span => span.text), ["3 січня", "4 лютого"]);
 });
 
@@ -85,7 +86,59 @@ test("unsupported, recurring, partial and incomplete expressions are ignored", (
   for (const title of ["кожного понеділка", "кожну п’ятницю", "щопонеділка",
     "наступного понеділка", "кожного другого понеділка", "кожного понеділка і середу", "через дві неділі", "позавтра", "пн123", "передзавтра", "через", "через три",
     "березня", "через місяців", "через 999999999999999999 днів", "", "через три з половиною дні"]) {
-    assert.deepEqual(parse(title), { status: "none", date: null, spans: [] }, title);
+    assert.deepEqual(parse(title), { status: "none", date: null, time: null, spans: [] }, title);
   }
   assert.throws(() => parse("завтра", "2025-02-29"), /valid local reference date/);
+});
+
+test("date and time expressions stay together, including Ukrainian dictated hours", () => {
+  for (const [text, date, time] of [
+    ["в середу 12:00", "2026-12-23", "12:00"],
+    ["завтра о дев'ятій", "2026-12-22", "09:00"],
+    ["через 10 днів о 12:00", "2026-12-31", "12:00"],
+    ["25 грудня о 18:00", "2026-12-25", "18:00"],
+    ["о дев’ятій годині тридцять хвилин завтра", "2026-12-22", "09:30"],
+    ["завтра об одинадцятій вечора", "2026-12-22", "23:00"],
+    ["завтра о дев'ять нуль п'ять", "2026-12-22", "09:05"],
+    ["25 грудня о двадцять два", "2026-12-25", "22:00"],
+    ["вівторок о 15:00", "2026-12-22", "15:00"],
+    ["25 грудня 2027 року о 18:00", "2027-12-25", "18:00"]
+  ]) {
+    const result = parse(`Завдання ${text}!`);
+    assert.equal(result.date, date, text);
+    assert.equal(result.time, time, text);
+    assert.deepEqual(result.spans, [{ start: 9, end: 9 + text.length, text, date, time }]);
+  }
+});
+
+test("time alone rolls over to the next day only when the time is no longer ahead", () => {
+  for (const [text, date, time] of [
+    ["12:00", "2026-12-21", "12:00"], ["9:05", "2026-12-22", "09:05"],
+    ["о десятій", "2026-12-22", "10:00"], ["сьогодні о 09:00", "2026-12-21", "09:00"],
+    ["о двадцять третій п'ятдесят дев'ять", "2026-12-21", "23:59"]
+  ]) {
+    assert.equal(parse(text).date, date, text);
+    assert.equal(parse(text).time, time, text);
+  }
+  assert.equal(parse("00:00", "2026-12-31", "23:59").date, "2027-01-01");
+});
+
+test("the last paired expression or time wins", () => {
+  for (const [text, date, time] of [
+    ["завтра о 09:00, в середу о 15:00", "2026-12-23", "15:00"],
+    ["о 09:00 або о 12:00", "2026-12-21", "12:00"],
+    ["завтра о 09:00 або о 12:00", "2026-12-22", "12:00"],
+    ["завтра о 09:00 або в середу", "2026-12-23", null]
+  ]) {
+    assert.equal(parse(text).date, date, text);
+    assert.equal(parse(text).time, time, text);
+  }
+});
+
+test("invalid clocks, ordinary numbers and unsupported dates are not partial times", () => {
+  for (const text of ["Купити 12 яблук", "24:00", "09:60", "12:00:30", "123:00", "о 99", "31 квітня о 12:00", "кожного понеділка о 12:00"]) {
+    assert.equal(parse(text).status, "none", text);
+  }
+  assert.equal(parse("25 грудня 2026").time, null);
+  assert.equal(parse("о 9 грудня").date, "2027-12-09");
 });

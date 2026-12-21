@@ -1190,7 +1190,7 @@ async function addProject(title) {
   openProject(project.id);
 }
 
-async function addProjectSteps(titles, { sectionId: projectSectionId = null, description = "", dates = [], dueTime = "" } = {}) {
+async function addProjectSteps(titles, { sectionId: projectSectionId = null, description = "", dates = [], times = [] } = {}) {
   const diagnosticOp = diagnostics.start("project.add_step");
   const project = projects.find(item => item.id === activeProjectId);
   if (!project) throw new Error("Проєкт не знайдено");
@@ -1209,7 +1209,7 @@ async function addProjectSteps(titles, { sectionId: projectSectionId = null, des
     const block = createTaskBlock(titles, { description, ...placement, position, projectId: project.id, projectSectionId, projectPosition }, records);
     block.forEach((task, index) => {
       task.dueDate = dates[index] || null;
-      task.dueTime = task.dueDate ? dueTime || null : null;
+      task.dueTime = task.dueDate ? times[index] || null : null;
     });
     const shifted = addFirst ? prependTaskBlock(records, block, inProject)
       .map(task => ({ ...task, updatedAt: block[0].updatedAt })) : [];

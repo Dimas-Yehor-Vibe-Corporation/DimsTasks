@@ -2089,9 +2089,9 @@ function taskBatchLabel(count) {
 
 let taskTitleBaseDate = "";
 let taskTitleBaseTime = "";
-const taskTitleRecognition = createTitleDateField(els.input, document.querySelector("#task-title-mirror"), document.querySelector("#task-date-dismiss"), date => {
+const taskTitleRecognition = createTitleDateField(els.input, document.querySelector("#task-title-mirror"), document.querySelector("#task-date-dismiss"), (date, time) => {
   els.date.value = date || taskTitleBaseDate;
-  els.time.value = els.date.value ? taskTitleBaseTime : "";
+  els.time.value = els.date.value ? time || taskTitleBaseTime : "";
   els.dateLabel.textContent = readableDueDate(els.date.value, els.time.value);
   applyDateTone(els.datePickerOpen, els.date.value, els.time.value);
   updateDesktopSaveState();
@@ -2107,7 +2107,7 @@ function preparedTaskEditorTitle() {
   const { text, spans } = taskTitleRecognition.snapshot();
   const title = stripAcceptedTitleSpans(text, spans).trim();
   if (!title) {
-    toast("Додайте назву завдання або залиште дату в назві");
+    toast("Додайте назву завдання або залиште дату й час у назві");
     els.input.focus();
     return null;
   }
@@ -2258,7 +2258,7 @@ async function addTask({ deferUpcomingRender = false } = {}) {
         const block = createTaskBlock(titles, fields, records);
         block.forEach((item, index) => {
           item.dueDate = prepared[index].date || date || null;
-          item.dueTime = item.dueDate ? taskTitleBaseTime || null : null;
+          item.dueTime = item.dueDate ? prepared[index].time || taskTitleBaseTime || null : null;
         });
         [task] = block;
         diagnostics.capture("task.prepared", diagnosticOp, { task: task.id, list: task.listId, project: task.projectId });
@@ -4450,15 +4450,16 @@ let quickTaskBaseTime = "";
 let quickTaskManualDate = false;
 const quickTaskDate = document.querySelector("#quick-task-date");
 const quickTaskDateError = document.querySelector("#quick-task-date-error");
-const quickTaskRecognition = createTitleDateField(els.quickTaskTitle, document.querySelector("#quick-task-title-mirror"), document.querySelector("#quick-task-date-dismiss"), date => {
+const quickTaskRecognition = createTitleDateField(els.quickTaskTitle, document.querySelector("#quick-task-title-mirror"), document.querySelector("#quick-task-date-dismiss"), (date, time) => {
   const value = date || quickTaskBaseDate;
   quickTaskDate.dataset.date = value;
-  quickTaskDate.textContent = value ? fullDateFormatter.format(dateFromValue(value)) + (quickTaskBaseTime ? ` · ${quickTaskBaseTime}` : "") : "Без дати";
+  quickTaskDate.dataset.time = value ? time || quickTaskBaseTime : "";
+  quickTaskDate.textContent = value ? fullDateFormatter.format(dateFromValue(value)) + (quickTaskDate.dataset.time ? ` · ${quickTaskDate.dataset.time}` : "") : "Без дати";
   quickTaskDateError.hidden = true;
 });
 quickTaskDate.addEventListener("click", () => {
   editingProjectDate = editingSelectedTaskDates = false;
-  openDatePicker(quickTaskDate.dataset.date, quickTaskBaseTime);
+  openDatePicker(quickTaskDate.dataset.date, quickTaskDate.dataset.time);
   datePickerReturnFocus = quickTaskDate;
   if (quickTaskDate.dataset.date) showCalendarDate(quickTaskDate.dataset.date);
 });
@@ -4594,7 +4595,7 @@ async function saveQuickTasks(titles, { closeAfterSave = false, drafts = [] } = 
   submit.disabled = true;
   try {
     if (target.kind === "project-section") {
-      await addProjectSteps(titles, { sectionId: target.sectionId, description: els.quickTaskDescription.value.trim(), dates: drafts.map(draft => draft.date || (quickTaskManualDate ? quickTaskBaseDate : null)), dueTime: quickTaskBaseTime });
+      await addProjectSteps(titles, { sectionId: target.sectionId, description: els.quickTaskDescription.value.trim(), dates: drafts.map(draft => draft.date || (quickTaskManualDate ? quickTaskBaseDate : null)), times: drafts.map(draft => draft.time || quickTaskBaseTime) });
     } else {
       const fromDayPlan = target.kind === "today" || target.kind === "group";
       const date = fromDayPlan ? activePlanDate() : target.date || null;
@@ -4610,7 +4611,7 @@ async function saveQuickTasks(titles, { closeAfterSave = false, drafts = [] } = 
           const recognizedDate = drafts[index]?.date;
           if (recognizedDate || quickTaskManualDate) {
             task.dueDate = recognizedDate || quickTaskBaseDate || null;
-            task.dueTime = task.dueDate ? quickTaskBaseTime || null : null;
+            task.dueTime = task.dueDate ? drafts[index].time || quickTaskBaseTime || null : null;
           }
         }
         const [task] = block;
