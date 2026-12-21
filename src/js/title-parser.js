@@ -48,10 +48,28 @@ function parseTitleDate(title, referenceDate, referenceTime = "00:00", ignored =
   // Replace apostrophes without changing the original character offsets.
   const normalized = title.replace(/[’ʼ‘]/g, "'");
   const word = "[\\p{L}\\p{M}\\p{N}_]";
+  const durationNumbers = new Map(numbers.flatMap((forms, amount) => forms.split(" ").map(form => [form, amount])));
+  for (const [tens, value] of [["двадцять", 20], ["тридцять", 30], ["сорок", 40], ["п'ятдесят", 50]]) {
+    durationNumbers.set(tens, value);
+    for (const [form, amount] of [...durationNumbers]) {
+      if (amount > 0 && amount < 10) durationNumbers.set(`${tens} ${form}`, value + amount);
+    }
+  }
+  const durationQuantity = "(?:\\d+|" + [...durationNumbers.keys()].sort((a, b) => b.length - a.length).join("|").replaceAll(" ", "\\s+") + ")";
+  const hourUnit = "(?:годину|години|годин|год)";
+  const minuteUnit = "(?:хвилину|хвилини|хвилин|хв)";
+  const durationPattern = "(?<duration>(?:через|за)\\s+(?:" +
+    "(?<naturalHour>півтори\\s+години|пів\\s+години|годину)|" +
+    "(?<durationHours>" + durationQuantity + ")\\s+" + hourUnit +
+    "(?:\\s+(?:(?:і|й|та)\\s+)?(?<extraMinutes>" + durationQuantity + ")\\s+" + minuteUnit + ")?|" +
+    "(?<durationMinutes>" + durationQuantity + ")\\s+" + minuteUnit + "))";
+  const unfinishedMinutes = new RegExp("^\\s+(?:(?:і|й|та)\\s+)?" + durationQuantity + "\\s*$", "iu");
+  const durationAmount = value => value === undefined ? 0 : /^\d+$/.test(value) ? Number(value) : durationNumbers.get(value.replace(/\s+/gu, " "));
   // A numeric token introducing another date or a time cannot be a year.
   const nextDateOrTime = "\\s+\\d+(?::\\d|\\s+(?:" + vocabulary(months) + ")(?!" + word + "))";
   const pattern = new RegExp(
     "(?<!" + word + ")(?:" +
+    durationPattern + "|" +
     "(?<relative>через\\s+(?:(?<quantity>\\d+|" + vocabulary(numbers) + ")\\s+)?(?<unit>" + vocabulary(units) + "))|" +
     "(?<absolute>(?:(?:на|до)\\s+)?(?<day>\\d+)\\s+(?<month>" + vocabulary(months) + ")(?:(?!(?:" + nextDateOrTime + "))\\s+(?<year>\\d+)(?:\\s+року)?)?)|" +
     "(?<weekday>(?:(?:у|в|на|до)\\s+)?(?<weekdayName>" + vocabulary(weekdays) + "))|" +
@@ -67,7 +85,7 @@ function parseTitleDate(title, referenceDate, referenceTime = "00:00", ignored =
   let recurringWeekdayEnd = -1;
   const dateMatches = [...normalized.matchAll(pattern)];
   for (const match of dateMatches) {
-    const { relative, quantity, unit, absolute, day, month, year, weekday, weekdayName, simple } = Object.fromEntries(Object.entries(match.groups).map(([key, value]) => [key, value?.toLowerCase()]));
+    const { duration, naturalHour, durationHours, extraMinutes, durationMinutes, relative, quantity, unit, absolute, day, month, year, weekday, weekdayName, simple } = Object.fromEntries(Object.entries(match.groups).map(([key, value]) => [key, value?.toLowerCase()]));
     const prefix = normalized.slice(0, match.index);
     const suffix = normalized.slice(match.index + match[0].length);
     if (/[\p{L}\p{M}\p{N}_]'$/u.test(prefix) || /^'[\p{L}\p{M}\p{N}_]/u.test(suffix)) continue;
@@ -82,7 +100,18 @@ function parseTitleDate(title, referenceDate, referenceTime = "00:00", ignored =
     if (recurring || /(?:^|[^\p{L}\p{M}])(?:наступн\p{L}*|минул\p{L}*|цього|цієї|через)\s*$/iu.test(prefix)) continue;
     if (weekday && unsupportedWeekdayPrefix.test(prefix)) continue;
     let date = null;
-    if (relative) {
+    let time = null;
+    if (duration) {
+      if (durationHours && !extraMinutes && unfinishedMinutes.test(suffix)) continue;
+      const natural = naturalHour?.replace(/\s+/gu, " ");
+      const minutes = natural ? { "годину": 60, "пів години": 30, "півтори години": 90 }[natural] :
+        durationAmount(durationHours) * 60 + durationAmount(extraMinutes) + durationAmount(durationMinutes);
+      if (!Number.isSafeInteger(minutes) || minutes < 0) continue;
+      const target = new Date(new Date(`${referenceDate}T${referenceTime}:00`).getTime() + minutes * 60000);
+      if (!Number.isFinite(target.getTime())) continue;
+      date = formatLocalDate(target);
+      time = `${String(target.getHours()).padStart(2, "0")}:${String(target.getMinutes()).padStart(2, "0")}`;
+    } else if (relative) {
       const amount = quantity === undefined ? 1 :
         /^\d+$/.test(quantity) ? Number(quantity) : indexOfWord(numbers, quantity);
       const unitIndex = indexOfWord(units, unit);
@@ -119,7 +148,7 @@ function parseTitleDate(title, referenceDate, referenceTime = "00:00", ignored =
     if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
     const start = match.index;
     const end = start + match[0].length;
-    spans.push({ start, end, text: title.slice(start, end), date });
+    spans.push({ start, end, text: title.slice(start, end), date, ...(time ? { time } : {}) });
   }
   const eligible = span => !ignored.some(item => span.start >= item.start && span.end <= item.end);
   const dates = spans.filter(eligible);

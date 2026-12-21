@@ -176,3 +176,54 @@ test("twelve in the morning is not midnight", () => {
   assert.equal(parse("о 12 ранку").time, "12:00");
   assert.equal(parse("о 12 ночі").time, "00:00");
 });
+
+test("relative durations recognize both prepositions, numbers, dictated forms and full spans", () => {
+  for (const preposition of ["за", "через"]) {
+    for (const [phrase, time] of [
+      ["1 год", "11:00"], ["8 год", "18:00"], ["1 годину", "11:00"], ["8 годин", "18:00"],
+      ["15 хв", "10:15"], ["15 хвилин", "10:15"], ["одну годину", "11:00"],
+      ["п’ятнадцять хвилин", "10:15"], ["дві години", "12:00"], ["сорок пʼять хвилин", "10:45"],
+      ["1 годину 30 хвилин", "11:30"], ["1 год 30 хв", "11:30"],
+      ["одну годину тридцять хвилин", "11:30"], ["дві години і п’ять хвилин", "12:05"],
+      ["годину", "11:00"], ["пів години", "10:30"], ["півтори години", "11:30"]
+    ]) {
+      const text = `${preposition} ${phrase}`;
+      const result = parse(`📝 Дія ${text}!`);
+      const date = "2026-12-21";
+      assert.deepEqual(result, { status: "matched", date, time, spans: [{ start: 7, end: 7 + text.length, text, date, time }] });
+    }
+  }
+});
+
+test("relative durations roll over midnight, month and year and use the actual reference date", () => {
+  for (const [phrase, date, time, expectedDate, expectedTime] of [
+    ["за 15 хв", "2026-12-21", "23:50", "2026-12-22", "00:05"],
+    ["через одну годину тридцять хвилин", "2024-02-29", "23:15", "2024-03-01", "00:45"],
+    ["за півтори години", "2026-12-31", "23:00", "2027-01-01", "00:30"],
+    ["через 48 годин", "2026-12-31", "10:00", "2027-01-02", "10:00"]
+  ]) {
+    const result = context.parseTitleDate(phrase, date, time, [], "2027-06-01");
+    assert.equal(result.date, expectedDate, phrase);
+    assert.equal(result.time, expectedTime, phrase);
+  }
+});
+
+test("incomplete and unrelated quantities do not become relative durations", () => {
+  for (const phrase of ["за 1", "через 15", "за 15 яблук", "1 годину", "через 1.5 год", "через -1 годину",
+    "через 1 годинник", "за 15 хвилинка", "за 1 год 30", "через 999999999999999999 годин", "через пів", "через хвилин"]) {
+    assert.deepEqual(parse(phrase), { status: "none", date: null, time: null, spans: [] }, phrase);
+  }
+});
+
+test("relative durations participate in conflict resolution and dismissal as one span", () => {
+  const title = "Дія через 1 год 30 хв або завтра о 15:00";
+  const result = parse(title);
+  assert.equal(result.date, "2026-12-22");
+  assert.equal(result.time, "15:00");
+  assert.equal(result.spans[0].text, "через 1 год 30 хв");
+  const dismissed = context.parseTitleDate(title, "2026-12-21", "10:00", [result.spans[0]]);
+  assert.equal(dismissed.spans.length, 1);
+  assert.equal(dismissed.spans[0].text, "завтра о 15:00");
+  assert.equal(parse("завтра о 15:00 або через 1 год 30 хв").time, "11:30");
+  assert.equal(parse("через 1 год або за 15 хв").time, "10:15");
+});
