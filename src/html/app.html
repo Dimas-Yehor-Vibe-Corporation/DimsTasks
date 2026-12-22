@@ -484,6 +484,7 @@
     <p class="settings-version"><span>Версія 0.48 · 21 грудня 2026</span><button id="check-app-update" type="button" data-settings-keywords="нова версія">Перевірити оновлення</button></p>
   </div>
 </section>
+<dialog id="keyword-picker" class="list-dropdown-options list-picker-sheet" hidden></dialog>
 <dialog id="list-keywords" class="title-help-dialog" aria-labelledby="keyword-heading">
   <div class="settings-panel title-help-panel">
     <header class="settings-header">
@@ -493,7 +494,7 @@
     <p>Додайте слово або фразу до назви завдання, щоб вибрати список. Під час збереження фраза зникне з назви. Торкніться підсвіченої фрази, щоб залишити її.</p>
     <form>
       <label>Слово або фраза<input name="phrase" placeholder="Наприклад, робочі дзвінки" required autocomplete="off"></label>
-      <label>Список<select name="listId" required></select></label>
+      <label>Список<button name="listId" id="keyword-trigger" type="button" class="list-dropdown-trigger" aria-haspopup="dialog" aria-controls="keyword-picker" aria-expanded="false"><span></span><span class="dropdown-chevron"></span></button></label>
       <label>Секція<select name="sectionId"></select></label>
       <div><button type="submit">Додати правило</button> <button type="reset" hidden>Скасувати</button></div>
     </form>

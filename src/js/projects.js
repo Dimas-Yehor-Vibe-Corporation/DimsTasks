@@ -1196,7 +1196,10 @@ async function addProjectSteps(titles, { sectionId: projectSectionId = null, des
   if (!project) throw new Error("Проєкт не знайдено");
   const placement = projectStepListPlacement(project, lists, sections);
   const addFirst = project.addNewTasksFirst === true;
-  await diagnostics.bind(diagnosticOp, taskDb.insertBlock)(records => {
+  let lastListId = placement.listId;
+  await diagnostics.bind(diagnosticOp, taskDb.insertBlock)((records, previous, data) => {
+    const archivedMoves = [];
+    const appended = new Map();
     const inProject = task => task.projectId === project.id;
     const nextPositions = new Map();
     let projectPosition = 0;
@@ -1209,8 +1212,14 @@ async function addProjectSteps(titles, { sectionId: projectSectionId = null, des
     }
     const block = createTaskBlock(titles, { description, ...placement, position: 0, projectId: project.id, projectSectionId, projectPosition }, records);
     block.forEach((task, index) => {
-      Object.assign(task, drafts[index]?.destination);
-      if (!addFirst) {
+      const destination = applyKeywordDraft(task, drafts[index], data);
+      const archivedMove = destination &&
+        data.lists.some(list => list.id === task.listId && isListArchived(list));
+      if (archivedMove) {
+        archivedMoves.push(task);
+        lastListId = task.listId;
+      } else if (!addFirst) {
+        appended.set(task.id, task);
         const scope = taskOrderScope(task);
         task.position = nextPositions.get(scope) || 0;
         nextPositions.set(scope, task.position + 1);
@@ -1218,11 +1227,18 @@ async function addProjectSteps(titles, { sectionId: projectSectionId = null, des
       task.dueDate = dates[index] || null;
       task.dueTime = task.dueDate ? times[index] || null : null;
     });
+    // Keep project order independent of list placement for mixed multiline input.
     const shifted = addFirst ? prependTaskBlock(records, block, inProject)
       .map(task => ({ ...task, updatedAt: block[0].updatedAt })) : [];
+    if (!addFirst && archivedMoves.length) {
+      for (const item of prependTaskBlock([...records, ...appended.values()], archivedMoves)) {
+        if (appended.has(item.id)) appended.get(item.id).position = item.position;
+        else shifted.push(item);
+      }
+    }
     return { tasks: [...block, ...shifted] };
   });
-  await rememberProjectList(project.id, placement.listId);
+  await rememberProjectList(project.id, lastListId);
 }
 
 async function toggleProjectStatus() {

@@ -453,10 +453,10 @@ async function addTask({ deferUpcomingRender = false } = {}) {
     const planDate = isDayList(origin) ? activePlanDate(origin) : null;
     let task;
     try {
-      await diagnostics.bind(diagnosticOp, taskDb.insertBlock)((records, previous) => {
+      await diagnostics.bind(diagnosticOp, taskDb.insertBlock)((records, previous, data) => {
         const block = createTaskBlock(titles, fields, records);
         block.forEach((item, index) => {
-          Object.assign(item, prepared[index].destination);
+          applyKeywordDraft(item, prepared[index], data);
           item.dueDate = prepared[index].date || date || null;
           item.dueTime = item.dueDate ? prepared[index].time || taskTitleBaseTime || null : null;
         });
@@ -624,7 +624,14 @@ async function saveOpenTask() {
   diagnostics.capture("task.prepared", diagnosticOp, { task: id, from: task.listId, to: updatedTask.listId, project: project?.id });
   if (updatedTask.listId !== task.listId || updatedTask.sectionId !== task.sectionId) {
     updatedTask.position = 0;
-    await diagnostics.bind(diagnosticOp, taskDb.moveToFront)([updatedTask], [task]);
+    const { text, spans } = taskTitleRecognition.snapshot();
+    const fallbackTitle = editorPlacementBeforeKeyword && stripAcceptedTitleSpans(text, spans.filter(span => !span.destination)).trim();
+    const fallback = await diagnostics.bind(diagnosticOp, taskDb.moveToFront)([updatedTask], [task], fallbackTitle);
+    if (fallback) {
+      Object.assign(updatedTask, fallback);
+      setTaskEditorListUI(fallback.listId);
+      setTaskEditorSectionUI(fallback.listId, fallback.sectionId);
+    }
     if (updatedTask.listId !== task.listId) await rememberProjectLists([updatedTask], updatedTask.listId, diagnosticOp);
   } else await diagnostics.bind(diagnosticOp, taskDb.edit)(updatedTask, task);
   await refresh({ diagnosticOp, diagnosticTask: id });

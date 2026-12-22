@@ -604,10 +604,10 @@ async function saveQuickTasks(titles, { closeAfterSave = false, drafts = [] } = 
         ...(fromDayPlan && activeListId === TODAY_LIST_ID ? todayTaskDates(date, todayTaskCreationMode) : { dueDate: date }),
         position: 0 };
       const grouped = target.kind === "group";
-      await diagnostics.bind(diagnosticOp, taskDb.insertBlock)((records, previous) => {
+      await diagnostics.bind(diagnosticOp, taskDb.insertBlock)((records, previous, data) => {
         const block = createTaskBlock(titles, fields, records);
         for (const [index, task] of block.entries()) {
-          Object.assign(task, drafts[index]?.destination);
+          applyKeywordDraft(task, drafts[index], data);
           const recognizedDate = drafts[index]?.date;
           if (recognizedDate || quickTaskManualDate) {
             task.dueDate = recognizedDate || quickTaskBaseDate || null;
