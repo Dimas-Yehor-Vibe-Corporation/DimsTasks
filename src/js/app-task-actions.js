@@ -188,9 +188,10 @@ async function moveOpenTaskImmediatelyToList(listId) {
   const diagnosticOp = diagnostics.start("task.move_editor", { to: listId });
   const task = tasks.find(item => item.id === els.editor.dataset.taskId);
   try {
-    if (task && (task.listId !== listId || !(await appDb.get("lists", listId)))) await diagnostics.bind(diagnosticOp, persistTaskListMove)(task, listId);
+    if (task && (task.listId !== listId || task.sectionId != null || !(await appDb.get("lists", listId)))) await diagnostics.bind(diagnosticOp, persistTaskListMove)(task, listId);
     else diagnostics.capture("operation.rejected", diagnosticOp);
     setTaskEditorListUI(listId);
+    overrideEditorPlacement();
     updateDesktopSaveState();
     const rendered = diagnostics.observe(diagnosticOp, renderCurrentTasks);
     if (task) diagnostics.capture("view.observed", diagnosticOp,
@@ -213,6 +214,7 @@ async function createListFromDropdown(container) {
   if (els.editor.dataset.taskId) await moveOpenTaskImmediatelyToList(list.id);
   else {
     setTaskEditorListUI(list.id);
+    overrideEditorPlacement();
     updateDesktopSaveState();
   }
   closeTaskListDropdown({ returnFocus: true });
@@ -261,7 +263,26 @@ function taskBatchLabel(count) {
 
 let taskTitleBaseDate = "";
 let taskTitleBaseTime = "";
-const taskTitleRecognition = createTitleDateField(els.input, document.querySelector("#task-title-mirror"), document.querySelector("#task-date-dismiss"), (date, time) => {
+let editorPlacementBeforeKeyword = null;
+
+function currentEditorPlacement() {
+  return { listId: els.taskListSelect.value || INBOX_LIST_ID, sectionId: els.taskSectionSelect.value || null };
+}
+
+function overrideEditorPlacement() {
+  editorPlacementBeforeKeyword = null;
+  taskTitleRecognition.override(true);
+}
+
+const taskTitleRecognition = createTitleDateField(els.input, document.querySelector("#task-title-mirror"), document.querySelector("#task-date-dismiss"), (date, time, destination) => {
+  if (destination || editorPlacementBeforeKeyword) {
+    const current = currentEditorPlacement();
+    editorPlacementBeforeKeyword ??= current;
+    const next = destination || editorPlacementBeforeKeyword;
+    if (current.listId !== next.listId) setTaskEditorListUI(next.listId);
+    if (current.listId !== next.listId || current.sectionId !== next.sectionId) setTaskEditorSectionUI(next.listId, next.sectionId);
+    if (!destination) editorPlacementBeforeKeyword = null;
+  }
   els.date.value = date || taskTitleBaseDate;
   els.time.value = els.date.value ? time || taskTitleBaseTime : "";
   els.dateLabel.textContent = readableDueDate(els.date.value, els.time.value);
@@ -270,6 +291,7 @@ const taskTitleRecognition = createTitleDateField(els.input, document.querySelec
 }, () => taskTitleBaseDate);
 
 function resetTaskTitleRecognition(options = {}) {
+  editorPlacementBeforeKeyword = null;
   taskTitleBaseDate = els.date.value;
   taskTitleBaseTime = els.time.value;
   taskTitleRecognition.reset(options);
@@ -279,7 +301,7 @@ function preparedTaskEditorTitle() {
   const { text, spans } = taskTitleRecognition.snapshot();
   const title = stripAcceptedTitleSpans(text, spans).trim();
   if (!title) {
-    toast("Додайте назву завдання або залиште дату й час у назві");
+    toast("Додайте назву завдання або залиште підсвічений текст у назві");
     els.input.focus();
     return null;
   }
@@ -367,13 +389,18 @@ function createTaskBlock(titles, fields, records) {
 }
 
 function prependTaskBlock(records, block, bumpProjectStep = () => false) {
-  const scope = taskOrderScope(block[0]);
+  const counts = new Map();
+  for (const task of block) {
+    const scope = taskOrderScope(task);
+    task.position = counts.get(scope) || 0;
+    counts.set(scope, task.position + 1);
+  }
   return records.flatMap(item => {
-    const inList = taskOrderScope(item) === scope;
+    const inList = counts.get(taskOrderScope(item));
     const inProject = bumpProjectStep(item);
     if (!inList && !inProject) return [];
     return [{ ...item,
-      position: inList ? (item.position ?? 0) + block.length : item.position,
+      position: inList ? (item.position ?? 0) + inList : item.position,
       projectPosition: inProject ? (item.projectPosition ?? 0) + block.length : item.projectPosition
     }];
   });
@@ -404,7 +431,7 @@ function keepUpcomingTaskBlock(records, block, shifted) {
 async function addTask({ deferUpcomingRender = false } = {}) {
   const drafts = taskTitleRecognition.prepare();
   if (drafts.some(draft => draft.empty)) {
-    toast("Додайте назву завдання або змініть дату в календарі");
+    toast("Додайте назву завдання або залиште підсвічений текст у назві");
     els.input.focus();
     return false;
   }
@@ -419,16 +446,17 @@ async function addTask({ deferUpcomingRender = false } = {}) {
       : todayDates ? todayDates.dueDate : nextLocalDate();
     const projectId = els.editor.dataset.pendingProjectId;
     const selectedProject = projects.find(project => project.id === projectId && project.status === "active");
-    const fields = { listId: els.taskListSelect.value || INBOX_LIST_ID, sectionId: els.taskSectionSelect.value || null,
+    const fields = { ...(editorPlacementBeforeKeyword || currentEditorPlacement()),
       projectId: selectedProject?.id || null, projectPosition: selectedProject ? 0 : null,
       description: els.description.value.trim(), dueDate: date || null,
       dueTime: date && els.time.value ? els.time.value : null, addedToTodayDate: todayDates?.addedToTodayDate, position: 0 };
     const planDate = isDayList(origin) ? activePlanDate(origin) : null;
     let task;
     try {
-      await diagnostics.bind(diagnosticOp, taskDb.insertBlock)((records, previous) => {
+      await diagnostics.bind(diagnosticOp, taskDb.insertBlock)((records, previous, data) => {
         const block = createTaskBlock(titles, fields, records);
         block.forEach((item, index) => {
+          applyKeywordDraft(item, prepared[index], data);
           item.dueDate = prepared[index].date || date || null;
           item.dueTime = item.dueDate ? prepared[index].time || taskTitleBaseTime || null : null;
         });
@@ -566,6 +594,7 @@ function openTaskTextEdits(initial = JSON.parse(els.editor.dataset.initialState 
   if (title === null) return null;
   const { description, dueDate, dueTime } = JSON.parse(editorState());
   return {
+    ...(editorPlacementBeforeKeyword && currentEditorPlacement()),
     ...(title.trim() && title !== initial.title && { title: title.trim() }),
     ...(description !== initial.description && { description: description.trim() }),
     ...(dueDate !== initial.dueDate && { dueDate: dueDate || null }),
@@ -592,8 +621,19 @@ async function saveOpenTask() {
     updatedTask.projectSectionId = project?.projectSections?.some(section => section.id === projectSectionId)
       ? projectSectionId : null;
   }
-  diagnostics.capture("task.prepared", diagnosticOp, { task: id, from: task.listId, to: task.listId, project: project?.id });
-  await diagnostics.bind(diagnosticOp, taskDb.edit)(updatedTask, task);
+  diagnostics.capture("task.prepared", diagnosticOp, { task: id, from: task.listId, to: updatedTask.listId, project: project?.id });
+  if (updatedTask.listId !== task.listId || updatedTask.sectionId !== task.sectionId) {
+    updatedTask.position = 0;
+    const { text, spans } = taskTitleRecognition.snapshot();
+    const fallbackTitle = editorPlacementBeforeKeyword && stripAcceptedTitleSpans(text, spans.filter(span => !span.destination)).trim();
+    const fallback = await diagnostics.bind(diagnosticOp, taskDb.moveToFront)([updatedTask], [task], fallbackTitle);
+    if (fallback) {
+      Object.assign(updatedTask, fallback);
+      setTaskEditorListUI(fallback.listId);
+      setTaskEditorSectionUI(fallback.listId, fallback.sectionId);
+    }
+    if (updatedTask.listId !== task.listId) await rememberProjectLists([updatedTask], updatedTask.listId, diagnosticOp);
+  } else await diagnostics.bind(diagnosticOp, taskDb.edit)(updatedTask, task);
   await refresh({ diagnosticOp, diagnosticTask: id });
   if (els.editor.dataset.taskId === id) {
     els.input.value = updatedTask.title;

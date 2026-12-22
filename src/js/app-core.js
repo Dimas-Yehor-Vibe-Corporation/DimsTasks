@@ -411,6 +411,7 @@ async function initializeApp({ openStartScreen = false } = {}) {
   await settingsDb.migrateTodayLayout();
   await settingsDb.migrateTodayOrder();
   await loadAppearanceSettings();
+  listKeywordSettings = await appDb.get("settings", "list-keywords");
   todayDefaultListId = await settingsDb.todayListId() || INBOX_LIST_ID;
   returnOverdueToInbox = await settingsDb.returnOverdueToInbox();
   projectPreview = await settingsDb.projectPreview();

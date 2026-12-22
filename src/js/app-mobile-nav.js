@@ -35,7 +35,7 @@ function mobileNavigationState() {
     taskEditor: !els.editor.hidden && !els.editor.classList.contains("is-closing")
       ? (els.editor.dataset.taskId || "new") : null,
     taskListId: !els.editor.hidden && !els.editor.classList.contains("is-closing")
-      ? els.taskListSelect.value : null,
+      ? (editorPlacementBeforeKeyword?.listId || els.taskListSelect.value) : null,
     datePicker: !els.datePickerBackdrop.hidden,
     upcomingCalendar: !upcoming.backdrop.hidden,
     timeDialog: !els.timeDialogBackdrop.hidden,

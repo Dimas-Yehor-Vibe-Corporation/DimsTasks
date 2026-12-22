@@ -1,3 +1,4 @@
+setupListKeywords();
 initializeApp({ openStartScreen: true }).then(() => {
   initializeMobileNavigation();
   scheduleDateChangeCheck();
