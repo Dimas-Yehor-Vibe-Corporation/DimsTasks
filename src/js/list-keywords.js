@@ -65,6 +65,43 @@ function keywordGroups() {
   return result.concat([...groups.values()]);
 }
 
+function addKeywordPreview(option, rules) {
+  const row = document.createElement("div");
+  row.className = "keyword-choice";
+  const preview = document.createElement("ul");
+  preview.hidden = true;
+  preview.id = "keyword-preview-" + option.dataset.listId;
+  for (const rule of rules) {
+    const item = document.createElement("li");
+    item.textContent = rule.phrase;
+    if (rule.sectionId !== null) {
+      const section = sections.find(item => item.id === rule.sectionId && item.listId === rule.listId);
+      const label = document.createElement("span");
+      label.textContent = " · " + (section?.title || "Секція недоступна");
+      item.append(label);
+    }
+    preview.append(item);
+  }
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = "keyword-disclosure";
+  toggle.setAttribute("aria-label", "Кодові фрази списку «" + option.textContent + "» — " + rules.length);
+  toggle.setAttribute("aria-expanded", "false");
+  toggle.setAttribute("aria-controls", preview.id);
+  toggle.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/></svg>';
+  const arrow = document.createElement("span");
+  arrow.className = "dropdown-chevron";
+  toggle.append(String(rules.length), arrow);
+  toggle.onclick = event => {
+    event.stopPropagation();
+    preview.hidden = !preview.hidden;
+    toggle.setAttribute("aria-expanded", String(!preview.hidden));
+    if (!preview.hidden) preview.firstElementChild.scrollIntoView({ block: "nearest" });
+  };
+  option.replaceWith(row);
+  row.append(option, toggle, preview);
+}
+
 function setupListKeywords() {
   const dialog = document.querySelector("#list-keywords");
   const form = dialog.querySelector("form");
@@ -81,7 +118,52 @@ function setupListKeywords() {
     error.hidden = !message;
   }
 
+  const trigger = dialog.querySelector("#keyword-trigger");
+  const picker = document.querySelector("#keyword-picker");
+  picker.addEventListener("close", () => {
+    picker.hidden = true;
+    trigger.setAttribute("aria-expanded", "false");
+    trigger.focus({ preventScroll: true });
+  });
+  picker.addEventListener("keydown", event => {
+    if (event.key === "Escape") event.stopPropagation();
+  });
+  picker.onclick = event => {
+    if (event.target !== picker) return;
+    const rect = picker.getBoundingClientRect();
+    if (event.clientY < rect.top || event.clientX < rect.left || event.clientX > rect.right) picker.close();
+  };
+  trigger.onclick = () => {
+    const active = lists.filter(list => !isListArchived(list));
+    renderSelectedListOptions(active, listId.value, picker, false, () => picker.close());
+    picker.removeAttribute("role");
+    picker.setAttribute("aria-label", "Вибрати список");
+    const rules = availableKeywordRules();
+    for (const option of picker.querySelectorAll("[data-list-id]")) {
+      const id = option.dataset.listId;
+      option.removeAttribute("role");
+      option.setAttribute("aria-pressed", option.getAttribute("aria-selected"));
+      option.removeAttribute("aria-selected");
+      option.onclick = () => {
+        if (listId.value !== id) {
+          listId.value = id;
+          fillSections();
+        }
+        picker.close();
+      };
+      const phrases = rules.filter(rule => rule.listId === id);
+      if (phrases.length) addKeywordPreview(option, phrases);
+    }
+    syncListPickerViewport(picker);
+    picker.hidden = false;
+    picker.showModal();
+    picker.scrollTop = 0;
+    trigger.setAttribute("aria-expanded", "true");
+  };
+
   function fillSections() {
+    const selected = lists.find(item => item.id === listId.value);
+    trigger.firstElementChild.textContent = selected ? displayListTitle(selected) : "Виберіть список";
     sectionId.replaceChildren(new Option("Без секції", ""),
       ...listSections(listId.value).map(item => new Option(item.title, item.id)));
   }
@@ -91,8 +173,7 @@ function setupListKeywords() {
     showError("");
     phrase.value = rule?.phrase || "";
     const active = lists.filter(item => !isListArchived(item));
-    listId.replaceChildren(...active.map(item => new Option(displayListTitle(item), item.id)));
-    if (target) listId.value = target.listId;
+    listId.value = target ? active.find(item => item.id === target.listId)?.id || "" : active[0]?.id || "";
     fillSections();
     sectionId.value = target?.sectionId || "";
     cancel.hidden = !target;
@@ -183,7 +264,6 @@ function setupListKeywords() {
   dialog.addEventListener("keydown", event => {
     if (event.key === "Escape") event.stopPropagation();
   });
-  listId.onchange = fillSections;
   form.onreset = event => { event.preventDefault(); edit(); };
   form.onsubmit = event => {
     event.preventDefault();

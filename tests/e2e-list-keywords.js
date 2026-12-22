@@ -22,7 +22,8 @@ const { openTestApp } = require("./e2e-helper");
     const rows = page.locator("#keyword-rules");
     async function add(phrase, sectionId) {
       await form.locator("input").fill(phrase);
-      await form.locator("[name=listId]").selectOption(list.id);
+      await page.click("#keyword-trigger");
+      await page.locator(`#keyword-picker [data-list-id="${list.id}"]`).click();
       await form.locator("[name=sectionId]").selectOption(sectionId);
       await form.locator("[type=submit]").click();
       await rows.getByText(phrase, { exact: true }).waitFor();

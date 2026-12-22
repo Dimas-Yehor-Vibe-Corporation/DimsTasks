@@ -1704,7 +1704,7 @@ body.project-editor-open .projects-overview { visibility:hidden; }
 :is(#task-list-options, #selected-list-options, #project-list-options, #upcoming-list-options)[hidden],
 #global-search-destination:not(:popover-open) { opacity:0; transform:translateY(12px); pointer-events:none; }
 
-:is(#task-list-options, #selected-list-options, #project-list-options, #upcoming-list-options, #global-search-destination, #project-default-list-options):is(.list-picker-sheet, .move-section-picker) {
+:is(#task-list-options, #selected-list-options, #project-list-options, #upcoming-list-options, #global-search-destination, #project-default-list-options, #keyword-picker):is(.list-picker-sheet, .move-section-picker) {
   position:fixed;
   inset:auto 0 var(--list-picker-viewport-bottom,0px);
   z-index:42;
@@ -1959,3 +1959,15 @@ body.project-editor-open .projects-overview { visibility:hidden; }
   #keyword-rules strong { flex-basis:100%; padding-top:6px; }
   #list-keywords .keyword-phrase button { padding-inline:0; margin-right:18px; }
 }
+
+#list-keywords #keyword-trigger { width:100%; color:var(--text); overflow-wrap:anywhere; }
+#keyword-picker::backdrop { background:var(--overlay); }
+#keyword-picker { grid-template-columns:minmax(0,1fr); }
+.keyword-choice { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; }
+.keyword-choice:has(> button[hidden]) { display:none; }
+.keyword-disclosure { display:flex; align-items:center; justify-content:center; gap:5px; min-height:44px; padding:0 9px; color:var(--muted); border:0; background:none; border-radius:10px; font:600 .9rem system-ui; }
+.keyword-disclosure .dropdown-chevron { margin-left:6px; }
+.keyword-disclosure[aria-expanded=true] { color:var(--accent); background:var(--selected); }
+.keyword-disclosure[aria-expanded=true] .dropdown-chevron { transform:rotate(225deg); }
+.keyword-choice ul { grid-column:1/-1; margin:0; padding:0 10px 8px 44px; color:var(--muted); list-style:none; font:400 .85rem/1.6 system-ui; overflow-wrap:anywhere; }
+.keyword-choice li span { font-style:italic; }

@@ -28,7 +28,8 @@ const { openTestApp } = require("./e2e-helper");
     }
     async function saveRule(input, phrase, sectionId) {
       await form.locator("[name=phrase]").fill(input);
-      await form.locator("[name=listId]").selectOption(work.id);
+      await page.click("#keyword-trigger");
+      await page.locator(`#keyword-picker [data-list-id="${work.id}"]`).click();
       await form.locator("[name=sectionId]").selectOption(sectionId || "");
       await form.locator("[type=submit]").click();
       await row(phrase).waitFor();
