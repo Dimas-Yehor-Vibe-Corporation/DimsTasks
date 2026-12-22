@@ -41,6 +41,30 @@ function matchListKeywords(line, ignored, dates) {
   return matches.sort((a, b) => a.end - b.end || b.start - a.start);
 }
 
+function normalizeKeywordPhrase(value) {
+  return value.trim().replace(/\s+/gu, " ");
+}
+
+function keywordGroups() {
+  const groups = new Map();
+  for (const rule of availableKeywordRules()) {
+    const key = JSON.stringify([rule.listId, rule.sectionId]);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(rule);
+  }
+  const ordered = [...lists].sort((a, b) =>
+    Number(isListArchived(a)) - Number(isListArchived(b)) || compareLists(a, b));
+  const result = [];
+  for (const list of ordered) {
+    for (const id of [null, ...listSections(list.id).map(section => section.id)]) {
+      const key = JSON.stringify([list.id, id]);
+      if (groups.has(key)) result.push(groups.get(key));
+      groups.delete(key);
+    }
+  }
+  return result.concat([...groups.values()]);
+}
+
 function setupListKeywords() {
   const dialog = document.querySelector("#list-keywords");
   const form = dialog.querySelector("form");
@@ -62,36 +86,73 @@ function setupListKeywords() {
       ...listSections(listId.value).map(item => new Option(item.title, item.id)));
   }
 
-  function edit(rule = null) {
+  function edit(rule = null, target = rule) {
     editing = rule;
     showError("");
     phrase.value = rule?.phrase || "";
     const active = lists.filter(item => !isListArchived(item));
     listId.replaceChildren(...active.map(item => new Option(displayListTitle(item), item.id)));
-    if (rule) listId.value = rule.listId;
+    if (target) listId.value = target.listId;
     fillSections();
-    sectionId.value = rule?.sectionId || "";
-    cancel.hidden = !rule;
+    sectionId.value = target?.sectionId || "";
+    cancel.hidden = !target;
     submit.textContent = rule ? "Зберегти зміни" : "Додати правило";
-    if (rule) phrase.focus();
+    if (target) {
+      form.scrollIntoView({ block: "center" });
+      phrase.focus();
+    }
+  }
+
+  function ruleRow(rule) {
+    const row = document.createElement("div");
+    row.className = "keyword-phrase";
+    const title = document.createElement("strong");
+    title.textContent = rule.phrase;
+    const modify = document.createElement("button");
+    modify.textContent = "Редагувати";
+    modify.onclick = () => edit(rule);
+    const remove = document.createElement("button");
+    remove.textContent = "Видалити";
+    remove.onclick = async () => {
+      if (await confirmTrashAction("Видалити кодову фразу?", rule.phrase, "Видалити")) {
+        save(listKeywordSettings.rules.filter(item => item !== rule));
+      }
+    };
+    row.append(title, modify, remove);
+    return row;
   }
 
   function renderRules() {
     rows.replaceChildren();
-    for (const rule of availableKeywordRules()) {
-      const row = document.createElement("article");
-      const title = document.createElement("strong");
-      title.textContent = rule.phrase;
+    for (const group of keywordGroups()) {
+      const rule = group[0];
+      const list = lists.find(item => item.id === rule.listId);
+      const section = sections.find(item => item.listId === rule.listId && item.id === rule.sectionId);
+      const card = document.createElement("article");
+      const heading = document.createElement("h3");
+      if (list?.customFields?.accentColor) {
+        const dot = document.createElement("span");
+        setListGlyph(dot, list);
+        heading.append(dot);
+      }
+      heading.append(list ? displayListTitle(list) : "Список недоступний");
       const place = document.createElement("p");
-      place.textContent = keywordDestination(rule) ? keywordLabel(rule) : "Потребує оновлення";
-      const modify = document.createElement("button");
-      modify.textContent = "Редагувати";
-      modify.onclick = () => edit(rule);
-      const remove = document.createElement("button");
-      remove.textContent = "Видалити";
-      remove.onclick = () => save(availableKeywordRules().filter(item => item !== rule));
-      row.append(title, place, modify, " ", remove);
-      rows.append(row);
+      place.textContent = section?.title || (rule.sectionId === null ? "Без секції" : "Секція недоступна");
+      card.append(heading, place);
+      const destination = keywordDestination(rule);
+      if (!destination) {
+        const warning = document.createElement("small");
+        warning.textContent = "Потребує оновлення";
+        card.append(warning);
+      }
+      card.append(...group.map(ruleRow));
+      if (destination) {
+        const add = document.createElement("button");
+        add.textContent = "+ Додати синонім";
+        add.onclick = () => edit(null, destination);
+        card.append(add);
+      }
+      rows.append(card);
     }
   }
 
@@ -126,13 +187,18 @@ function setupListKeywords() {
   form.onreset = event => { event.preventDefault(); edit(); };
   form.onsubmit = event => {
     event.preventDefault();
-    const next = { phrase: phrase.value.trim().replace(/\s+/gu, " "), listId: listId.value, sectionId: sectionId.value || null };
+    const next = { phrase: normalizeKeywordPhrase(phrase.value), listId: listId.value, sectionId: sectionId.value || null };
     if (!next.phrase) return showError("Введіть слово або фразу.");
     if (!keywordDestination(next) || sectionId.selectedIndex < 0) return showError("Виберіть список і секцію або «Без секції».");
-    const rules = availableKeywordRules().filter(rule => rule !== editing);
-    if (rules.some(rule => rule.phrase.toLowerCase() === next.phrase.toLowerCase())) return showError("Ця фраза вже використовується.");
-    if (rules.some(rule => rule.listId === next.listId && rule.sectionId === next.sectionId)) return showError("Для цього місця вже є правило.");
-    save([...rules, next]);
+    const key = next.phrase.toLowerCase();
+    const conflict = availableKeywordRules().find(rule =>
+      rule !== editing && normalizeKeywordPhrase(rule.phrase).toLowerCase() === key);
+    if (conflict) {
+      const list = lists.find(item => item.id === conflict.listId);
+      const place = list ? keywordLabel(conflict) : "Список недоступний";
+      return showError("Ця кодова фраза вже використовується — " + place + ".");
+    }
+    const rules = Array.isArray(listKeywordSettings?.rules) ? listKeywordSettings.rules : [];
+    save(editing ? rules.map(rule => rule === editing ? next : rule) : [...rules, next]);
   };
 }
-

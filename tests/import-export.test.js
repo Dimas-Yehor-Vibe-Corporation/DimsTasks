@@ -677,6 +677,7 @@ test("existing list keyword records round-trip with root and section destination
     id: "list-keywords", entityVersion: 1, createdAt: stamp, updatedAt: stamp,
     rules: [
       { phrase: "офіс", listId: "work", sectionId: null },
+      { phrase: "на роботі", listId: "work", sectionId: null },
       { phrase: "робочі дзвінки", listId: "work", sectionId: "calls" }
     ]
   };

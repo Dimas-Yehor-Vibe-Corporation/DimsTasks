@@ -225,3 +225,17 @@ test("a keyword between a relative date and its time should preserve the complet
     assert.deepEqual([draft.title, draft.date, draft.time, draft.destination.listId],
       ["Надіслати звіт", "2026-09-04", "10:00", "work"]);
   });
+
+test("independent synonyms share placement and preserve the matched spelling", () => {
+  const { field, recognition, ctx } = titleField();
+  const phrases = ["надворі", "на дворі", "на вулиці"];
+  ctx.rules.splice(0, ctx.rules.length, ...phrases.map(phrase => ({ phrase, listId: "work", sectionId: null })));
+  for (const text of ["надворі", "НА  ДВОРІ", "на вулиці"]) {
+    field.value = "Купити воду " + text;
+    assert.equal(recognition.snapshot().spans[0].text, text);
+    const [draft] = recognition.prepare();
+    assert.equal(draft.title, "Купити воду");
+    assert.equal(draft.destination.listId, "work");
+    assert.equal(draft.destination.sectionId, null);
+  }
+});

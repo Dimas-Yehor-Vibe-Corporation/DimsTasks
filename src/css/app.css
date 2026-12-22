@@ -1943,3 +1943,19 @@ body.project-editor-open .projects-overview { visibility:hidden; }
 #keyword-rules article, #quick-keyword-place { overflow-wrap:anywhere; }
 #keyword-rules p { margin:4px 0 10px; }
 #quick-keyword-place { color:var(--accent); font-weight:600; }
+
+#list-keywords :is(form, label, article, #keyword-rules) { min-width:0; grid-template-columns:minmax(0,1fr); }
+#list-keywords form, #keyword-rules article { background:var(--surface); }
+#list-keywords form button[type=submit] { color:var(--on-accent); }
+#list-keywords form > div { display:flex; flex-wrap:wrap; gap:6px; }
+#keyword-rules h3 { display:flex; align-items:center; gap:8px; font-size:18px; }
+#keyword-rules p { color:var(--muted); font-size:14px; }
+#keyword-rules .keyword-phrase { display:flex; flex-wrap:wrap; align-items:center; border-top:1px solid var(--line); padding:5px 0; }
+#keyword-rules strong { flex:1 1 110px; min-width:0; font-weight:500; }
+#list-keywords article button { background:transparent; border:0; font-size:14px; padding:6px; }
+#list-keywords .keyword-phrase button:last-child, #list-keywords [role=alert] { color:var(--danger); }
+#list-keywords article > button { width:100%; background:var(--selected); font-weight:600; }
+@media (max-width:370px) {
+  #keyword-rules strong { flex-basis:100%; padding-top:6px; }
+  #list-keywords .keyword-phrase button { padding-inline:0; margin-right:18px; }
+}
