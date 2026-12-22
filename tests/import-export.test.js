@@ -671,3 +671,38 @@ test("list drops move a block into or out of the archive at the destination posi
   assert.equal(reorderLists(archived, ids, "missing",
     { sourceArchived: true, destinationArchived: false }), archived);
 });
+
+test("existing list keyword records round-trip with root and section destinations", async () => {
+  const record = {
+    id: "list-keywords", entityVersion: 1, createdAt: stamp, updatedAt: stamp,
+    rules: [
+      { phrase: "офіс", listId: "work", sectionId: null },
+      { phrase: "робочі дзвінки", listId: "work", sectionId: "calls" }
+    ]
+  };
+  const snapshot = {
+    ...data,
+    lists: [...data.lists, {
+      ...base("work"), title: "Робота", kind: "regular", isListArchived: false, position: 1
+    }],
+    sections: [{ ...base("calls"), title: "Дзвінки", listId: "work", position: 0, collapsed: false }],
+    settings: [...data.settings, record]
+  };
+  const isolated = vm.createContext({ ...context, appDb: { exportAll: async () => snapshot } });
+  vm.runInContext(`${model}\n${importExport}`, isolated);
+  const { blob } = await vm.runInContext("prepareBackup()", isolated);
+  const payload = JSON.parse(await blob.text());
+  const keywordRecord = settings => settings.find(item => item.id === record.id);
+  assert.deepEqual(keywordRecord(payload.data.settings), record);
+
+  const restored = await parseBackup(file(payload));
+  assert.deepEqual(structuredClone(keywordRecord(restored.settings)), record);
+  assert.equal(restored.sections.find(section => section.id === "calls").listId, "work");
+
+  const olderPayload = { ...payload, formatVersion: 34 };
+  olderPayload.data = { ...payload.data, settings: payload.data.settings.filter(item => item.id !== record.id) };
+  const older = await parseBackup(file(olderPayload));
+  assert.equal(keywordRecord(older.settings), undefined);
+  const merged = mergeBackupData(restored, older).data;
+  assert.deepEqual(structuredClone(keywordRecord(merged.settings)), record);
+});

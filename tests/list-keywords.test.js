@@ -153,3 +153,75 @@ test("longer phrase wins over its suffix and archived destinations revert to lit
   assert.equal(draft.destination, undefined);
   assert.equal(draft.title, field.value);
 });
+
+test("keyword highlights preserve the source span at every title position", () => {
+  const { ctx } = titleField();
+  for (const [title, text, start] of [
+    ["ОФІС: звіт", "ОФІС", 0],
+    ["Звіт (офіс)", "офіс", 6],
+    ["Звіт офіс", "офіс", 5],
+    ["Передзвонити РОБОЧІ\t  дзвінки!", "РОБОЧІ\t  дзвінки", 13]
+  ]) {
+    const [span] = ctx.matchListKeywords(title, [], []);
+    assert.equal(span.text, text);
+    assert.equal(span.start, start);
+    assert.equal(span.end, start + text.length);
+  }
+  for (const title of ["Надіслати звіт", "переофіс", "офіс2", "офіс_центр", "офісʼний"]) {
+    assert.equal(ctx.matchListKeywords(title, [], []).length, 0, title);
+  }
+});
+
+test("the latest ending occurrence wins and only that occurrence is removed", () => {
+  const { field, recognition } = titleField();
+  field.value = "Перевірити робочі дзвінки в офіс";
+  let [draft] = recognition.prepare();
+  assert.equal(draft.destination.sectionId, null);
+  assert.equal(draft.title, "Перевірити робочі дзвінки в");
+
+  field.value = "Перевірити офіс і робочі дзвінки";
+  [draft] = recognition.prepare();
+  assert.equal(draft.destination.sectionId, "calls");
+  assert.equal(draft.title, "Перевірити офіс і");
+});
+
+test("an edited or removed phrase leaves the remaining title literal", () => {
+  const { field, recognition } = titleField();
+  field.value = "Перевірити офіс";
+  assert.equal(recognition.prepare()[0].destination.listId, "work");
+  for (const title of ["Перевірити офісу", "Перевірити"]) {
+    field.value = title;
+    const [draft] = recognition.prepare();
+    assert.equal(draft.destination, undefined);
+    assert.equal(draft.title, title);
+  }
+  field.value = "офіс";
+  const [draft] = recognition.prepare();
+  assert.equal(draft.title, "");
+  assert.equal(draft.empty, true);
+});
+
+test("date and time coexist with a keyword before or after their spans", () => {
+  const { field, recognition } = titleField();
+  for (const title of [
+    "офіс завтра о 10 Надіслати звіт",
+    "Надіслати звіт завтра о 10 офіс",
+    "  Надіслати   офіс   звіт завтра о 10  "
+  ]) {
+    field.value = title;
+    const [draft] = recognition.prepare();
+    assert.equal(draft.title, title.startsWith("  ") ? "Надіслати   звіт" : "Надіслати звіт", title);
+    assert.equal(draft.destination.listId, "work", title);
+    assert.equal(draft.date, "2026-09-04", title);
+    assert.equal(draft.time, "10:00", title);
+  }
+});
+
+test("a keyword between a relative date and its time should preserve the complete schedule",
+  { todo: "The date parser requires the time expression next to the date" }, () => {
+    const { field, recognition } = titleField();
+    field.value = "завтра офіс о 10 Надіслати звіт";
+    const [draft] = recognition.prepare();
+    assert.deepEqual([draft.title, draft.date, draft.time, draft.destination.listId],
+      ["Надіслати звіт", "2026-09-04", "10:00", "work"]);
+  });
