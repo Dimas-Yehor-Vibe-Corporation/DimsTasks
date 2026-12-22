@@ -40,7 +40,7 @@ test("renames preserve placement, unavailable destinations leave the title intac
   ctx.sections[0].title = "Команда";
   assert.equal(ctx.keywordLabel(find()[0].destination), "Проєкт · Команда");
   ctx.lists[0].isListArchived = true;
-  assert.equal(find().length, 0);
+  assert.equal(find()[0].destination.sectionId, "calls");
   ctx.lists[0].isListArchived = false;
   ctx.sections[0].listId = "other";
   assert.equal(find().length, 0);
@@ -142,13 +142,15 @@ test("dismissed dates stay literal even when a rule matches the same text", () =
   assert.equal(recognition.prepare()[0].destination.sectionId, "calls");
 });
 
-test("longer phrase wins over its suffix and archived destinations revert to literal text", () => {
+test("longer phrase wins over its suffix and deleted destinations revert to literal text", () => {
   const { field, recognition, ctx } = titleField();
   ctx.rules[0].phrase = "дзвінки";
   field.value = "Запланувати робочі дзвінки";
   field.input();
   assert.equal(recognition.prepare()[0].destination.sectionId, "calls");
   ctx.lists[0].isListArchived = true;
+  assert.equal(recognition.prepare()[0].destination.sectionId, "calls");
+  ctx.lists.length = 0;
   const [draft] = recognition.prepare();
   assert.equal(draft.destination, undefined);
   assert.equal(draft.title, field.value);

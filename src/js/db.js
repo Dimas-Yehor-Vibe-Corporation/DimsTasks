@@ -310,7 +310,13 @@ const taskDb = {
   edit: (task, before) => taskDb.editMany([task], [before]),
   editMany: (records, originals, moveIds) => readwriteSnapshot(TASK_PLACEMENT_STORES, (data, stores) =>
     writeTaskEdits(data, stores.tasks, records, originals, moveIds)),
-  moveToFront: (records, originals) => readwriteSnapshot(TASK_PLACEMENT_STORES, (data, stores) => {
+  moveToFront: (records, originals, fallbackTitle) => readwriteSnapshot(TASK_PLACEMENT_STORES, (data, stores) => {
+    if (fallbackTitle && !keywordDestination(records[0], data)) {
+      const { listId, sectionId, position } = originals[0];
+      const fallback = { ...records[0], listId, sectionId, position, title: fallbackTitle };
+      writeTaskEdits(data, stores.tasks, [fallback], originals);
+      return fallback;
+    }
     const movedIds = new Set(records.map(task => task.id));
     const scope = taskOrderScope(records[0]);
     const shifted = data.tasks.filter(task => !movedIds.has(task.id) && taskOrderScope(task) === scope);
@@ -362,7 +368,7 @@ const taskDb = {
   }),
   insertBlock: (prepare, date = null) => readwriteSnapshot(date ? [...TASK_PLACEMENT_STORES, "settings"] : TASK_PLACEMENT_STORES, (data, stores) => {
     const previous = date ? data.settings.find(record => record.id === dayPlanId(date)) || null : null;
-    const changes = prepare(data.tasks, previous);
+    const changes = prepare(data.tasks, previous, data);
     const ids = new Set(data.tasks.map(task => task.id));
     for (const task of changes.tasks) if (!ids.has(task.id)) validateTaskPlacement(data, task);
     if (changes.layout) {

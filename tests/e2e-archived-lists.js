@@ -12,6 +12,8 @@ const { openTestApp } = require("./e2e-helper");
       const today = localDateValue();
       await taskDb.put(createTask({ id: "film", title: "Фільм", listId: "ideas", sectionId: "films",
         dueDate: today, dueTime: "18:00", addedToTodayDate: today }));
+      await loadLists();
+      sections = await sectionDb.all();
       await refresh();
       openList("ideas");
     });
@@ -121,6 +123,7 @@ const { openTestApp } = require("./e2e-helper");
       return [merged, await flag()];
     });
     assert.deepEqual(imported, [true, true]);
+    await page.reload({ waitUntil: "networkidle" });
     await page.setViewportSize({ width: 1120, height: 844 });
     const desktopToggle = page.locator("#desktop-nav-lists .list-archive-trigger");
     const desktopIdeas = page.locator('#desktop-nav-lists [data-list-id="ideas"]');

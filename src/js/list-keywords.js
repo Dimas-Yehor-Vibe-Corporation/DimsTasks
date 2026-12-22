@@ -6,12 +6,27 @@ function availableKeywordRules() {
     typeof rule.listId === "string" && (rule.sectionId === null || typeof rule.sectionId === "string")) : [];
 }
 
-function keywordDestination(rule) {
-  const list = lists.find(item => item.id === rule.listId && !isListArchived(item));
+function keywordDestination(rule, data = { lists, sections }) {
+  const list = data.lists.find(item => item.id === rule.listId);
   if (!list) return null;
-  const section = sections.find(item => item.listId === list.id && item.id === rule.sectionId);
+  const section = data.sections.find(item => item.listId === list.id && item.id === rule.sectionId);
   if (rule.sectionId !== null && !section) return null;
   return { listId: list.id, sectionId: rule.sectionId };
+}
+
+// Resolve against the same snapshot that will receive the new task.
+function applyKeywordDraft(task, draft, data) {
+  if (!draft?.destination) return;
+  const destination = keywordDestination(draft.destination, data);
+  if (destination) {
+    Object.assign(task, destination);
+    return destination;
+  }
+  task.title = draft.literalTitle;
+  if (!keywordDestination(task, data)) {
+    task.listId = INBOX_LIST_ID;
+    task.sectionId = null;
+  }
 }
 
 function keywordLabel(destination) {
@@ -134,8 +149,7 @@ function setupListKeywords() {
     if (event.clientY < rect.top || event.clientX < rect.left || event.clientX > rect.right) picker.close();
   };
   trigger.onclick = () => {
-    const active = lists.filter(list => !isListArchived(list));
-    renderSelectedListOptions(active, listId.value, picker, false, () => picker.close());
+    renderSelectedListOptions(lists, listId.value, picker, false, () => picker.close());
     picker.removeAttribute("role");
     picker.setAttribute("aria-label", "Вибрати список");
     const rules = availableKeywordRules();
@@ -172,8 +186,7 @@ function setupListKeywords() {
     editing = rule;
     showError("");
     phrase.value = rule?.phrase || "";
-    const active = lists.filter(item => !isListArchived(item));
-    listId.value = target ? active.find(item => item.id === target.listId)?.id || "" : active[0]?.id || "";
+    listId.value = target ? lists.find(item => item.id === target.listId)?.id || "" : lists[0]?.id || "";
     fillSections();
     sectionId.value = target?.sectionId || "";
     cancel.hidden = !target;
@@ -219,6 +232,7 @@ function setupListKeywords() {
       heading.append(list ? displayListTitle(list) : "Список недоступний");
       const place = document.createElement("p");
       place.textContent = section?.title || (rule.sectionId === null ? "Без секції" : "Секція недоступна");
+      if (isListArchived(list)) place.append(" · Архів");
       card.append(heading, place);
       const destination = keywordDestination(rule);
       if (!destination) {
@@ -275,7 +289,7 @@ function setupListKeywords() {
       rule !== editing && normalizeKeywordPhrase(rule.phrase).toLowerCase() === key);
     if (conflict) {
       const list = lists.find(item => item.id === conflict.listId);
-      const place = list ? keywordLabel(conflict) : "Список недоступний";
+      const place = list ? keywordLabel(conflict) + (isListArchived(list) ? " · Архів" : "") : "Список недоступний";
       return showError("Ця кодова фраза вже використовується — " + place + ".");
     }
     const rules = Array.isArray(listKeywordSettings?.rules) ? listKeywordSettings.rules : [];

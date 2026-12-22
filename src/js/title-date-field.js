@@ -47,7 +47,8 @@ function prepareTitleDateDrafts(value, accepted) {
     offset += title.length + 1;
     const cleaned = stripAcceptedTitleSpans(title, spans).trim();
     const destination = spans.findLast(span => span.destination)?.destination;
-    return { title: cleaned, ...(destination && { destination }), date: spans.findLast(span => span.date)?.date || null, time: spans.findLast(span => span.time)?.time || null, empty: spans.length > 0 && !cleaned };
+    const literalTitle = destination && stripAcceptedTitleSpans(title, spans.filter(span => !span.destination)).trim();
+    return { title: cleaned, ...(destination && { destination, literalTitle }), date: spans.findLast(span => span.date)?.date || null, time: spans.findLast(span => span.time)?.time || null, empty: spans.length > 0 && !cleaned };
   });
 }
 

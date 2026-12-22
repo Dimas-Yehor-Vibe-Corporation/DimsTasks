@@ -46,6 +46,7 @@ const { openTestApp } = require("./e2e-helper");
       }
     };
     await open();
+    assert.equal(await picker.locator(".list-archive-group").count(), 0);
     const initial = await trigger.evaluate(button => button.value);
     assert.deepEqual(await picker.locator(".keyword-disclosure").allTextContents(), ["3", "5", "11"]);
     assert.equal(await toggle(2).count(), 0);

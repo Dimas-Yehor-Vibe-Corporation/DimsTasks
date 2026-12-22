@@ -43,7 +43,7 @@ const { openTestApp } = require("./e2e-helper");
     const color = () => dot.evaluate(el => el.style.backgroundColor);
     await open();
     assert.deepEqual(await cards.locator("h3").allTextContents(), ["Надворі", "Робота", "Робота", "Архів"]);
-    assert.deepEqual(await cards.locator("p").allTextContents(), ["Без секції", "Ранок", "Вечір", "Без секції"]);
+    assert.deepEqual(await cards.locator("p").allTextContents(), ["Без секції", "Ранок", "Вечір", "Без секції · Архів"]);
     assert.equal(await cards.locator(".list-color-dot").count(), 1);
     const blue = await color();
     for (const phrase of phrases.slice(1)) {
