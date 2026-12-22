@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const { openTestApp } = require("./e2e-helper");
+const { openTestApp, waitInPage } = require("./e2e-helper");
 
 (async () => {
   const { browser, page, errors } = await openTestApp();
@@ -69,7 +69,7 @@ const { openTestApp } = require("./e2e-helper");
         await page.mouse.move(1, slot.y + slot.height / 2);
         assert.equal(await orange.evaluate(el => el.classList.contains("drag-over")), false);
         await page.mouse.up();
-        await page.waitForFunction(async date =>
+        await waitInPage(page, async date =>
           (await settingsDb.todayLayout(date)).items.some(item => item.type === "task" && item.id === "a0"), date);
         const frames = await page.evaluate(() => reorderFrames);
         assert.ok(frames.filter(frame => frame.id === "b0").length >= 3, JSON.stringify(frames));
@@ -84,7 +84,7 @@ const { openTestApp } = require("./e2e-helper");
         }, date);
       }
       await drag("a" + index, ["a" + index, "b" + index], orange.locator(".today-group-heading"), 8);
-      await page.waitForFunction(async ({ date, index }) => {
+      await waitInPage(page, async ({ date, index }) => {
         const plan = await settingsDb.todayLayout(date);
         return plan.groups.length === 1 && plan.groups[0].taskIds.join(",") === `c${index},a${index},b${index}`;
       }, { date, index });
@@ -93,7 +93,7 @@ const { openTestApp } = require("./e2e-helper");
       await orange.locator(".today-group-toggle").click();
       await card("a" + index).waitFor();
       await drag("a" + index, ["a" + index], list, 2);
-      await page.waitForFunction(async ({ date, index }) =>
+      await waitInPage(page, async ({ date, index }) =>
         (await settingsDb.todayLayout(date)).items[0]?.id === "a" + index, { date, index });
     }
     await page.reload({ waitUntil: "networkidle" });

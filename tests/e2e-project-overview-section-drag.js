@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const { openTestApp } = require("./e2e-helper");
+const { openTestApp, waitInPage } = require("./e2e-helper");
 
 (async () => {
   const { browser, page, errors } = await openTestApp();
@@ -30,7 +30,7 @@ const { openTestApp } = require("./e2e-helper");
       await page.mouse.move(target.x + target.width / 2, target.y + yOffset, { steps: 8 });
       await page.mouse.up();
     };
-    const waitForMembers = (sectionId, ids) => page.waitForFunction(async ({ sectionId, ids }) => {
+    const waitForMembers = (sectionId, ids) => waitInPage(page, async ({ sectionId, ids }) => {
       const layout = await settingsDb.projectOverviewSections();
       return ids.every(id => (layout.sections.find(section => section.projectIds.includes(id))?.id ?? null) === sectionId);
     }, { sectionId, ids });

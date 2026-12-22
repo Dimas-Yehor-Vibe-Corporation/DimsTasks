@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const { openTestApp } = require("./e2e-helper");
+const { openTestApp, waitInPage } = require("./e2e-helper");
 
 (async () => {
   const { browser, page, errors } = await openTestApp();
@@ -29,7 +29,7 @@ const { openTestApp } = require("./e2e-helper");
     }
     async function setVisibility(enabled) {
       await toggle.setChecked(enabled);
-      await page.waitForFunction(async enabled => {
+      await waitInPage(page, async enabled => {
         const control = document.querySelector("#show-completed-projects-toggle");
         return !control.disabled && await settingsDb.showCompletedProjects() === enabled;
       }, enabled);

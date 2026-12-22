@@ -41,6 +41,13 @@ for (const [name, files] of functionFiles) {
 const jsFiles = [...readFileSync(path.join(root, "scripts/build.py"), "utf8").matchAll(/ROOT \/ "src\/js\/([^"]+)"/g)].map(match => match[1]);
 if (jsFiles.at(-1) !== "app-start.js") failures.push(`scripts/build.py: JS_FILES must end with src/js/app-start.js, got ${jsFiles.at(-1)}`);
 
+// page.waitForFunction does not await an async predicate and resolves at once. Use waitInPage from tests/e2e-helper.js.
+for (const name of readdirSync(path.join(root, "tests")).filter(name => name.endsWith(".js") && name !== "check-build.js")) {
+  readFileSync(path.join(root, "tests", name), "utf8").split("\n").forEach((line, index) => {
+    if (/\.waitForFunction\(\s*async\b/.test(line)) failures.push(`tests/${name}:${index + 1}: waitForFunction with an async predicate never waits; use waitInPage`);
+  });
+}
+
 const html = readFileSync(path.join(root, "dist/index.html"), "utf8");
 const open = html.lastIndexOf("\n<script>\n");
 const close = html.lastIndexOf("\n</script>");

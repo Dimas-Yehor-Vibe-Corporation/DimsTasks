@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { openTestApp } = require('./e2e-helper');
+const { openTestApp, waitInPage } = require('./e2e-helper');
 (async () => {
   const { browser, page, errors } = await openTestApp();
   page.setDefaultTimeout(10000);
@@ -62,7 +62,7 @@ const { openTestApp } = require('./e2e-helper');
     await page.waitForFunction(()=>selectedListSectionIds.has('existing'));
     const target=await header(createdId).boundingBox();
     await page.mouse.move(target.x+30,target.y+target.height-1,{steps:10});await page.mouse.up();
-    await page.waitForFunction(async id=>(await sectionDb.all()).filter(section=>section.listId==='work').sort((a,b)=>a.position-b.position)[0].id===id,createdId);
+    await waitInPage(page, async id=>(await sectionDb.all()).filter(section=>section.listId==='work').sort((a,b)=>a.position-b.position)[0].id===id,createdId);
     await page.click('#list-section-rename');await page.fill('#project-section-rename-input','Скасована назва');await page.click('#project-section-action-cancel');
     assert.match(await header('existing').innerText(),/Наявна/);
     await page.click('#list-section-rename');await page.fill('#project-section-rename-input','Перейменована');await page.locator('#project-section-rename-input').press('Enter');

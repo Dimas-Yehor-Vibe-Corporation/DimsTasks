@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const { openTestApp, seedProjectSections } = require("./e2e-helper");
+const { openTestApp, seedProjectSections, waitInPage } = require("./e2e-helper");
 
 (async () => {
   const { browser, page, errors } = await openTestApp({ executablePath: null, fixedTime: new Date().setHours(10, 0, 0, 0) });
@@ -104,7 +104,7 @@ const { openTestApp, seedProjectSections } = require("./e2e-helper");
     await title.fill("Звіт післязавтра о десятій тридцять");
     assert.equal(await date.inputValue(), later);
     await save();
-    await page.waitForFunction(async later => (await taskDb.all()).some(task => task.title === "Звіт" && task.dueDate === later && task.dueTime === "10:30"), later);
+    await waitInPage(page, async later => (await taskDb.all()).some(task => task.title === "Звіт" && task.dueDate === later && task.dueTime === "10:30"), later);
 
     const project = await page.evaluate(async () => {
       const project = createProject({ title: "Проєкт завтра" });

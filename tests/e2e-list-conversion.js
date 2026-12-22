@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const { openTestApp } = require("./e2e-helper");
+const { openTestApp, waitInPage } = require("./e2e-helper");
 
 (async () => {
   const { browser, page, errors } = await openTestApp();
@@ -109,7 +109,7 @@ const { openTestApp } = require("./e2e-helper");
     await page.click("#list-section-selection-close");
     await more("section").waitFor({ state: "hidden" });
     await openListInMenu("archive");
-    await page.waitForFunction(async () => (await settingsDb.listArchiveExpansion()).mainMenu);
+    await waitInPage(page, async () => (await settingsDb.listArchiveExpansion()).mainMenu);
     const beforeArchivedCancel = await snapshot();
     await selectSection("archived-section");
     await convert("section");
@@ -346,7 +346,7 @@ const { openTestApp } = require("./e2e-helper");
 
       await stale.evaluate(() => { els.description.value = "- [x] Зміна зі старої вкладки"; });
       await stale.locator(fromSection ? "#task-editor-back" : "#detail-toggle").click();
-      await stale.waitForFunction(async ({ taskId, fromSection }) => {
+      await waitInPage(stale, async ({ taskId, fromSection }) => {
         const task = await appDb.get("tasks", taskId);
         return task?.description === "- [x] Зміна зі старої вкладки" && task.status === (fromSection ? "active" : "completed");
       }, { taskId, fromSection });

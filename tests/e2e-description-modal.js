@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const { openTestApp } = require("./e2e-helper");
+const { openTestApp, waitInPage } = require("./e2e-helper");
 
 (async () => {
   const { browser, page, errors } = await openTestApp();
@@ -192,7 +192,7 @@ ${longDescription}`);
     const preference = page.locator("#task-description-expanded-toggle");
     assert.equal(await preference.isChecked(), true);
     await preference.uncheck();
-    await page.waitForFunction(async () => (await appDb.get("settings", "workflow"))?.taskDescriptionExpanded === false);
+    await waitInPage(page, async () => (await appDb.get("settings", "workflow"))?.taskDescriptionExpanded === false);
     await page.reload({ waitUntil: "networkidle" });
     await page.locator("#task-list .task-open").first().click();
     assert.equal(await toggle.getAttribute("aria-expanded"), "false");

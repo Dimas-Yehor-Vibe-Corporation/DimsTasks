@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const { openTestApp } = require("./e2e-helper");
+const { openTestApp, waitInPage } = require("./e2e-helper");
 
 (async () => {
   const { browser, page, errors } = await openTestApp();
@@ -32,21 +32,21 @@ const { openTestApp } = require("./e2e-helper");
     };
     const scope = async id => page.evaluate(async id => (await taskDb.all()).find(task => task.id === id)?.sectionId, id);
     await drag("b", '.list-section[data-section-id="one"] [data-id="a"]');
-    await page.waitForFunction(async () => (await taskDb.all()).find(task => task.id === "b")?.position === 0);
+    await waitInPage(page, async () => (await taskDb.all()).find(task => task.id === "b")?.position === 0);
     await drag("b", '.list-section[data-section-id="two"] [data-id="c"]');
-    await page.waitForFunction(async () => (await taskDb.all()).find(task => task.id === "b")?.sectionId === "two");
+    await waitInPage(page, async () => (await taskDb.all()).find(task => task.id === "b")?.sectionId === "two");
     assert.equal(await scope("b"), "two");
     await drag("root", '.list-section[data-section-id="one"] .list-section-heading');
-    await page.waitForFunction(async () => (await taskDb.all()).find(task => task.id === "root")?.sectionId === "one");
+    await waitInPage(page, async () => (await taskDb.all()).find(task => task.id === "root")?.sectionId === "one");
     await drag("b", '.list-section[data-section-id="one"] [data-id="a"]');
-    await page.waitForFunction(async () => (await taskDb.all()).find(task => task.id === "b")?.sectionId === "one");
+    await waitInPage(page, async () => (await taskDb.all()).find(task => task.id === "b")?.sectionId === "one");
     await drag("b", "#task-list");
-    await page.waitForFunction(async () => (await taskDb.all()).find(task => task.id === "b")?.sectionId === null);
+    await waitInPage(page, async () => (await taskDb.all()).find(task => task.id === "b")?.sectionId === null);
     await page.reload({ waitUntil: "networkidle" });
     await page.evaluate(() => openList("work"));
     assert.equal(await page.locator('#task-list > [data-id="b"]').count(), 1);
     await drag("b", '.list-section[data-section-id="two"] .list-section-heading', ["b", "a"]);
-    await page.waitForFunction(async () => (await taskDb.all()).filter(task => ["a", "b"].includes(task.id)).every(task => task.sectionId === "two"));
+    await waitInPage(page, async () => (await taskDb.all()).filter(task => ["a", "b"].includes(task.id)).every(task => task.sectionId === "two"));
     assert.deepEqual(await page.locator('.list-section[data-section-id="two"] .task-text').allTextContents(), ["Б", "А", "В"]);
     assert.deepEqual(errors, []);
     console.log("section reorder scenario passed");

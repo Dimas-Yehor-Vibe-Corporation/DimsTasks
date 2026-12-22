@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const { openTestApp } = require("./e2e-helper");
+const { openTestApp, waitInPage } = require("./e2e-helper");
 
 async function readNavigationSetting(page) {
   return page.evaluate(async () => {
@@ -31,7 +31,7 @@ async function readNavigationSetting(page) {
   await page.waitForSelector("#settings-screen.is-open");
   assert.equal(await page.locator("#start-screen-select").inputValue(), "inbox", "legacy data must default to Inbox");
   await page.selectOption("#start-screen-select", "projects");
-  await page.waitForFunction(async () => {
+  await waitInPage(page, async () => {
     const request = indexedDB.open("dims-tasks-db", 3);
     const db = await new Promise(resolve => { request.onsuccess = () => resolve(request.result); });
     const get = db.transaction("settings", "readonly").objectStore("settings").get("navigation");

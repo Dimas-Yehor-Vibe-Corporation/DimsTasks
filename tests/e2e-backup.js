@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const { openTestApp } = require("./e2e-helper");
+const { openTestApp, waitInPage } = require("./e2e-helper");
 
 const stamp = "2026-10-17T10:00:00.000Z";
 const localFileDate = () => {
@@ -111,7 +111,7 @@ async function readStore(page, name) {
       URL.createObjectURL = blob => { window.lastBackupBlob = blob; return original(blob); };
     });
     await page.selectOption("#calendar-range-select", "2-weeks");
-    await page.waitForFunction(async () => (await settingsDb.calendarRange()) === "2-weeks");
+    await waitInPage(page, async () => (await settingsDb.calendarRange()) === "2-weeks");
     const fullDownloadPromise = page.waitForEvent("download");
     await page.click("#backup-export");
     await fullDownloadPromise;

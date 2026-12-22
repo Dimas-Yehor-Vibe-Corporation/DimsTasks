@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const { openTestApp } = require("./e2e-helper");
+const { openTestApp, waitInPage } = require("./e2e-helper");
 
 (async () => {
   const { browser, page, errors } = await openTestApp();
@@ -71,18 +71,18 @@ const { openTestApp } = require("./e2e-helper");
     await page.click("#task-list-trigger");
     assert.equal(await archiveTrigger.getAttribute("aria-expanded"), "false");
     await archiveTrigger.click();
-    await page.waitForFunction(async () => (await settingsDb.listArchiveExpansion()).listPicker);
+    await waitInPage(page, async () => (await settingsDb.listArchiveExpansion()).listPicker);
     await search.fill("робота");
     await search.press("Enter");
-    await page.waitForFunction(async () => (await appDb.get("tasks", "film")).listId === "work");
+    await waitInPage(page, async () => (await appDb.get("tasks", "film")).listId === "work");
     await page.click("#task-list-trigger");
     await search.fill("ідеї");
     await search.press("Enter");
     await page.waitForFunction(() => document.querySelector("#task-list-select").value === "ideas");
-    await page.waitForFunction(async () => (await appDb.get("tasks", "film")).listId === "ideas");
+    await waitInPage(page, async () => (await appDb.get("tasks", "film")).listId === "ideas");
     assert.equal(await page.evaluate(async () => (await appDb.get("tasks", "film")).sectionId), null);
     await page.locator('#task-section-options [data-section-id="films"]').click();
-    await page.waitForFunction(async () => (await appDb.get("tasks", "film")).sectionId === "films");
+    await waitInPage(page, async () => (await appDb.get("tasks", "film")).sectionId === "films");
     const checked = await page.evaluate(async () => {
       const film = await appDb.get("tasks", "film");
       const today = localDateValue();
@@ -145,7 +145,7 @@ const { openTestApp } = require("./e2e-helper");
     await page.mouse.down();
     await page.mouse.move(end.x + 32, end.y + 4, { steps: 12 });
     await page.mouse.up();
-    const savedOrder = async () => page.waitForFunction(async () => {
+    const savedOrder = async () => waitInPage(page, async () => {
       const records = (await listDb.all()).filter(isListArchived).sort(compareLists);
       return records.map(list => list.id).join() === "books,ideas";
     });

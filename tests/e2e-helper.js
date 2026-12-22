@@ -1,9 +1,10 @@
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
-const playwright = require("playwright");
 
 // Firefox always needs the Playwright build: an ordinary Firefox cannot be driven this way.
 function launchBrowser(browserName, executablePath) {
+  // Required here, not at the top, so tests/smoke.js can load this file and report a missing Playwright itself.
+  const playwright = require("playwright");
   if (browserName !== "chromium") return playwright[browserName].launch({ headless: true });
   return playwright.chromium.launch({ executablePath: executablePath || undefined, headless: true, args: ["--no-proxy-server"] });
 }
@@ -74,4 +75,14 @@ async function holdProjectSection(page, id) {
   await page.waitForFunction(id => selectedProjectSectionIds.has(id), id);
   await page.mouse.up();
 }
-module.exports = { openTestApp, seedProjectSections, holdProjectSection };
+
+// page.waitForFunction does not await an async predicate: the returned promise is truthy,
+// so it resolves at once. Poll page.evaluate instead, which awaits the result.
+async function waitInPage(page, predicate, arg, timeout = 10000) {
+  const deadline = Date.now() + timeout;
+  while (!await page.evaluate(predicate, arg)) {
+    if (Date.now() > deadline) throw new Error(`Умова не виконалася за ${timeout / 1000} с: ${predicate}`);
+    await page.waitForTimeout(50);
+  }
+}
+module.exports = { openTestApp, seedProjectSections, holdProjectSection, waitInPage };

@@ -5,6 +5,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { waitInPage } = require("./e2e-helper");
 
 const root = path.join(__dirname, "..");
 const browserNames = ["chromium", "firefox"];
@@ -390,16 +391,6 @@ async function seedTasks(page, names, { today = false } = {}) {
     })));
   }, { names, today });
   await reload(page);
-}
-
-// page.waitForFunction does not await an async predicate: the returned promise is truthy,
-// so it resolves at once. Poll page.evaluate instead, which awaits the result.
-async function waitInPage(page, predicate, arg, timeout = 10000) {
-  const deadline = Date.now() + timeout;
-  while (!await page.evaluate(predicate, arg)) {
-    if (Date.now() > deadline) throw new Error(`Умова не виконалася за ${timeout / 1000} с: ${predicate}`);
-    await page.waitForTimeout(50);
-  }
 }
 
 async function waitForTitles(page, expected, timeout = 10000) {

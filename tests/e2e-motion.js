@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const { openTestApp } = require("./e2e-helper");
+const { openTestApp, waitInPage } = require("./e2e-helper");
 
 async function checkMotion(reducedMotion) {
   const { browser, page, errors } = await openTestApp();
@@ -49,7 +49,7 @@ async function checkMotion(reducedMotion) {
       return { list: list.id, project: project.id };
     });
     const row = id => page.locator('#task-list [data-id="' + id + '"]');
-    const status = (id, state) => page.waitForFunction(async ([key, expected]) =>
+    const status = (id, state) => waitInPage(page, async ([key, expected]) =>
       (await taskDb.all()).find(task => task.id === key)?.status === expected, [id, state]);
     const undo = async () => {
       await page.locator(".toast.show.undoable").waitFor();
@@ -128,9 +128,9 @@ async function checkMotion(reducedMotion) {
     await swipe("two", -120, true);
     await status("two", "active");
     await swipe("two", 120);
-    await page.waitForFunction(async () => (await taskDb.all()).some(t => t.id === "two" && t.addedToTodayDate === localDateValue()));
+    await waitInPage(page, async () => (await taskDb.all()).some(t => t.id === "two" && t.addedToTodayDate === localDateValue()));
     await swipe("three", -120);
-    await page.waitForFunction(async () => !(await taskDb.all()).some(t => t.id === "three"));
+    await waitInPage(page, async () => !(await taskDb.all()).some(t => t.id === "three"));
     assert.equal(await page.evaluate(() => writes.filter(w => w[1] === "two" || w[1] === "three").length), 2);
     await undo();
     await status("three", "active");
