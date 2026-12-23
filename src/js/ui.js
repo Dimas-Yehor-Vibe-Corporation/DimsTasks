@@ -513,6 +513,9 @@ function syncMenuSectionsToggle(button, expanded) {
   button.innerHTML = '<svg class="selection-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h11M6 12h8M6 19h8"/><path class="menu-sections-chevron" d="m16 10 3 3 3-3"/></svg>';
 }
 
+const mainMenuSectionsToggle = document.querySelector("#main-menu-sections-toggle");
+mainMenuSectionsToggle.addEventListener("click", () => toggleMenuSections());
+
 function renderMainMenuLists(lists, activeListId, selectedIds = new Set(), tasks = []) {
   updateMainMenuTaskTotals(tasks, lists);
   const counts = taskCountsByList(tasks);
@@ -575,8 +578,9 @@ function renderMainMenuLists(lists, activeListId, selectedIds = new Set(), tasks
     }
     return row;
   }, els.mainMenuLists, allListsFiltered() ? allListsSearchArchive : archive));
-  const expanded = menuSectionsExpanded();
-  syncMenuSectionsToggle(document.querySelector("#all-lists-sections-toggle"), expanded);
+  const allLists = isAllLists();
+  const sectionsToggle = allLists ? document.querySelector("#all-lists-sections-toggle") : mainMenuSectionsToggle;
+  syncMenuSectionsToggle(sectionsToggle, menuSectionsExpanded());
   const activeGroup = document.createElement("div");
   activeGroup.className = "menu-active-group";
   const heading = document.createElement("div");
@@ -586,10 +590,6 @@ function renderMainMenuLists(lists, activeListId, selectedIds = new Set(), tasks
   active.className = "all-lists-active";
   const archiveGroup = els.mainMenuLists.querySelector(".list-archive-group");
   active.append(...els.mainMenuLists.querySelectorAll(':scope > [data-list-kind="regular"]'));
-  const activeTrigger = document.createElement("button");
-  activeTrigger.type = "button";
-  activeTrigger.className = "active-lists-trigger list-section-toggle";
-  activeTrigger.setAttribute("aria-controls", active.id);
   const activeLabel = document.createElement("span");
   activeLabel.className = "list-section-label";
   activeLabel.textContent = "Активні списки";
@@ -597,24 +597,22 @@ function renderMainMenuLists(lists, activeListId, selectedIds = new Set(), tasks
   activeCount.className = "list-section-count";
   activeCount.textContent = String(active.children.length);
   activeCount.setAttribute("aria-label", `Списків: ${active.children.length}`);
-  activeTrigger.append(activeLabel, activeCount);
-  heading.append(activeTrigger);
-  const activeExpanded = activeMenuListsExpanded();
-  activeTrigger.setAttribute("aria-expanded", String(activeExpanded));
-  active.hidden = !activeExpanded;
-  activeTrigger.disabled = Boolean(selectedIds.size) || allListsFiltered();
-  activeTrigger.addEventListener("click", () => {
-    rememberActiveMenuLists(!activeMenuListsExpanded());
-    renderListMenu();
-  });
-  if (!isAllLists() && !selectedIds.size) {
-    const toggle = document.createElement("button");
-    toggle.type = "button";
-    toggle.className = "menu-sections-toggle toolbar-action";
-    toggle.setAttribute("aria-controls", "main-menu-lists");
-    syncMenuSectionsToggle(toggle, expanded);
-    toggle.addEventListener("click", toggleMenuSections);
-    heading.append(toggle);
+  if (allLists) {
+    const activeTrigger = document.createElement("button");
+    activeTrigger.type = "button";
+    activeTrigger.className = "active-lists-trigger list-section-toggle";
+    activeTrigger.setAttribute("aria-controls", active.id);
+    activeTrigger.setAttribute("aria-expanded", String(activeAllListsExpanded()));
+    active.hidden = !activeAllListsExpanded();
+    activeTrigger.disabled = Boolean(selectedIds.size) || allListsFiltered();
+    activeTrigger.addEventListener("click", () => {
+      rememberActiveAllLists(!activeAllListsExpanded());
+      renderListMenu();
+    });
+    activeTrigger.append(activeLabel, activeCount);
+    heading.append(activeTrigger);
+  } else {
+    heading.append(activeLabel, activeCount);
   }
   activeGroup.append(heading, active);
   els.mainMenuLists.insertBefore(activeGroup, archiveGroup);
@@ -1474,7 +1472,7 @@ function openSettings() {
   if (!mobileNavigationEnabled()) history.pushState({ settings: true }, "");
 }
 
-function closeSettings({ fromHistory = false } = {}) {
+function closeSettings({ fromHistory = false, returnFocus = true } = {}) {
   if (els.settingsScreen.hidden) return;
   cancelAnimationFrame(settingsOpenFrame);
   els.settingsScreen.classList.remove("is-open");
@@ -1483,6 +1481,7 @@ function closeSettings({ fromHistory = false } = {}) {
   document.body.classList.remove("settings-open");
   afterScreenExit(els.settingsScreen, () => {
     els.settingsScreen.hidden = true;
+    if (!returnFocus) return;
     (matchMedia("(min-width: 760px)").matches && els.mainMenu.hidden
       ? document.querySelector("#desktop-settings-open") : els.settingsOpen).focus({ preventScroll: true });
   });

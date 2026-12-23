@@ -462,6 +462,9 @@ body:has(#quick-task-backdrop:not([hidden])) #time-dialog-backdrop { z-index:67;
 .new-list-form input::placeholder { color:var(--muted); }
 .new-list-form button { width:42px; height:42px; border:0; border-radius:13px; background:transparent; color:var(--muted); font-size:1.55rem; }
 .main-menu-footer { flex:0 0 58px; min-height:58px; display:flex; align-items:center; justify-content:space-between; border-top:1px solid var(--line); }
+#main-menu-sections-toggle { margin-inline-start:auto; }
+.main-menu-list.selection-mode ~ .main-menu-footer #main-menu-sections-toggle { display:none; }
+@media (max-width:759px) { #main-menu-all-lists-open { display:none; } }
 .menu-icon-action { min-width:52px; height:50px; display:grid; place-items:center; border:0; border-radius:16px; background:transparent; color:var(--text); }
 .menu-icon-action:active { background:color-mix(in srgb,var(--accent) 10%,transparent); }
 .add-list-icon { width:24px; height:24px; position:relative; }
