@@ -1884,7 +1884,7 @@ body.project-editor-open .projects-overview { visibility:hidden; }
 /* Усі списки */
 #all-lists-tools:not([hidden]) { display:flex; align-items:center; gap:8px; margin-bottom:10px; }
 #all-lists-search { flex:1; min-width:0; padding:10px 12px; border:1px solid var(--line); border-radius:12px; background:var(--surface); color:var(--text); font:inherit; }
-.all-lists .main-menu-header-actions,.all-lists .main-menu-task-totals,.all-lists #settings-open,.all-lists #main-menu-sections-toggle,
+.all-lists .main-menu-header-actions,.all-lists .main-menu-task-totals,.all-lists #settings-open,
 .all-lists:has(.selection-mode) .main-menu-footer { display:none; }
 .all-lists:has(.selection-mode) #all-lists-tools { visibility:hidden; }
 .all-lists .main-menu-panel { width:100%; }

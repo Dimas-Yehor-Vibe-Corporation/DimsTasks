@@ -185,7 +185,7 @@ const scenarios = [
     assert.equal(await gm.getAttribute("aria-expanded"), "false");
     assert.equal(await activeToggle.count(), 0);
     assert.equal(await desktopAllLists.isVisible(), false);
-    assert.equal(await gm.evaluate(button => button.nextElementSibling.id), "settings-open");
+    assert.equal(await gm.evaluate(button => button.closest("header")?.classList.contains("main-menu-header")), true);
     await menu.locator('[data-list-id="section-list"]').waitFor();
     await menu.locator(".list-archive-trigger").click();
     await gm.click();
