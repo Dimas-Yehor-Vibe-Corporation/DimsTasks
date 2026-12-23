@@ -1472,7 +1472,7 @@ function openSettings() {
   if (!mobileNavigationEnabled()) history.pushState({ settings: true }, "");
 }
 
-function closeSettings({ fromHistory = false } = {}) {
+function closeSettings({ fromHistory = false, returnFocus = true } = {}) {
   if (els.settingsScreen.hidden) return;
   cancelAnimationFrame(settingsOpenFrame);
   els.settingsScreen.classList.remove("is-open");
@@ -1481,6 +1481,7 @@ function closeSettings({ fromHistory = false } = {}) {
   document.body.classList.remove("settings-open");
   afterScreenExit(els.settingsScreen, () => {
     els.settingsScreen.hidden = true;
+    if (!returnFocus) return;
     (matchMedia("(min-width: 760px)").matches && els.mainMenu.hidden
       ? document.querySelector("#desktop-settings-open") : els.settingsOpen).focus({ preventScroll: true });
   });

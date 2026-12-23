@@ -456,6 +456,18 @@ for (const button of document.querySelectorAll("[data-all-lists-open]")) {
     recordMobileNavigation();
   });
 }
+const settingsAllListsOpen = document.querySelector("#settings-all-lists-open");
+const allListsDesktopLayout = matchMedia("(min-width:760px)");
+function syncSettingsAllListsEntry() {
+  settingsAllListsOpen.hidden = allListsDesktopLayout.matches;
+}
+syncSettingsAllListsEntry();
+allListsDesktopLayout.addEventListener("change", syncSettingsAllListsEntry);
+settingsAllListsOpen.addEventListener("click", () => {
+  closeSettings({ fromHistory: true, returnFocus: false });
+  openMainMenu({ allLists: true });
+  recordMobileNavigation();
+});
 document.querySelector("#all-lists-back").addEventListener("click", () => {
   openMainMenu();
   recordMobileNavigation();

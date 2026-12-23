@@ -180,9 +180,12 @@ const scenarios = [
     const activeToggle = menu.locator(".active-lists-trigger");
     const gm = menu.locator("#main-menu-sections-toggle");
     const vs = menu.locator("#all-lists-sections-toggle");
+    const desktopAllLists = menu.locator("#main-menu-all-lists-open");
     await page.click("#main-menu-open");
     assert.equal(await gm.getAttribute("aria-expanded"), "false");
     assert.equal(await activeToggle.count(), 0);
+    assert.equal(await desktopAllLists.isVisible(), false);
+    assert.equal(await gm.evaluate(button => button.nextElementSibling.id), "settings-open");
     await menu.locator('[data-list-id="section-list"]').waitFor();
     await menu.locator(".list-archive-trigger").click();
     await gm.click();
@@ -201,7 +204,9 @@ const scenarios = [
     assert.equal(await page.locator("#current-list-heading").textContent(), "Робота");
     await page.locator('#task-list [data-section-id="second-section"]').waitFor();
     await page.click("#main-menu-open");
-    await menu.locator("[data-all-lists-open]").click();
+    await menu.locator("#settings-open").click();
+    await page.click("#settings-all-lists-open");
+    await page.locator("#settings-screen").waitFor({ state: "hidden" });
     assert.equal(await vs.getAttribute("aria-expanded"), "false");
     await vs.click();
     await activeToggle.click();
@@ -227,7 +232,7 @@ const scenarios = [
     await reload(page);
     await page.evaluate(() => openMainMenu());
     assert.equal(await gm.getAttribute("aria-expanded"), "true");
-    await menu.locator("[data-all-lists-open]").click();
+    await desktopAllLists.click();
     assert.equal(await vs.getAttribute("aria-expanded"), "false");
     await vs.click();
     await menu.locator('[data-menu-section-id="archive-section"]').click();

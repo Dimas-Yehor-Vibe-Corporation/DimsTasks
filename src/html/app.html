@@ -254,7 +254,7 @@
     <header class="main-menu-header">
       <div id="main-menu-normal-header" class="main-menu-header-content">
         <h2 id="main-menu-heading" tabindex="-1">Головне меню</h2>
-        <div class="main-menu-header-actions"><button id="main-menu-sections-toggle" class="menu-sections-toggle toolbar-action" type="button" aria-controls="main-menu-lists" aria-expanded="false"></button><button class="toolbar-action" type="button" data-open-search aria-label="Пошук" aria-haspopup="dialog"><span class="project-attach-search-icon" aria-hidden="true"></span></button><button class="toolbar-action" type="button" data-all-lists-open aria-label="Усі списки" title="Усі списки">▦</button><button id="favorites-open" class="toolbar-action" type="button" aria-label="Улюблене" aria-haspopup="dialog"><svg class="selection-glyph favorite-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#selection-icon-favorite"/></svg></button></div>
+        <div class="main-menu-header-actions"><button class="toolbar-action" type="button" data-open-search aria-label="Пошук" aria-haspopup="dialog"><span class="project-attach-search-icon" aria-hidden="true"></span></button><button id="main-menu-all-lists-open" class="toolbar-action" type="button" data-all-lists-open aria-label="Усі списки" title="Усі списки">▦</button><button id="favorites-open" class="toolbar-action" type="button" aria-label="Улюблене" aria-haspopup="dialog"><svg class="selection-glyph favorite-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#selection-icon-favorite"/></svg></button></div>
         <p class="main-menu-task-totals"><span>Активні:&nbsp;<span id="main-menu-active-task-count">0</span></span> · <span>Архівовані:&nbsp;<span id="main-menu-archived-task-count">0</span></span></p>
       </div>
       <div id="main-menu-selection-toolbar" class="main-menu-selection-toolbar" hidden>
@@ -292,6 +292,7 @@
     <div id="main-menu-swipe-zone" class="main-menu-swipe-zone" aria-hidden="true"></div>
     <div class="main-menu-footer">
       <button id="new-list-open" class="menu-icon-action add-list-action" type="button" aria-controls="new-list-form" aria-expanded="false"><span class="add-list-icon" aria-hidden="true"></span><span class="menu-action-label">Додати список</span></button>
+      <button id="main-menu-sections-toggle" class="menu-sections-toggle toolbar-action" type="button" aria-controls="main-menu-lists" aria-expanded="false"></button>
       <button id="settings-open" class="menu-icon-action" type="button" aria-label="Відкрити налаштування" aria-controls="settings-screen" aria-expanded="false"><svg class="selection-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 2h4l.5 2.3 1.5.6 2-1.2 2.8 2.8-1.2 2 .6 1.5 2.3.5v4l-2.3.5-.6 1.5 1.2 2-2.8 2.8-2-1.2-1.5.6L14 22h-4l-.5-2.3-1.5-.6-2 1.2-2.8-2.8 1.2-2-.6-1.5L1.5 14v-4l2.3-.5.6-1.5-1.2-2L6 3.2l2 1.2 1.5-.6z"/><circle cx="12" cy="12" r="3"/></svg></button>
     </div>
   </div>
@@ -319,6 +320,7 @@
       <details class="settings-group" open>
         <summary><h3 id="settings-appearance-heading">Вигляд і запуск</h3></summary>
         <div class="settings-group-body">
+          <button id="settings-all-lists-open" class="settings-row" type="button" aria-controls="main-menu" hidden><span class="list-menu-icon" aria-hidden="true"></span><span class="settings-copy"><strong>Усі списки</strong></span><span aria-hidden="true">›</span></button>
           <label class="settings-row" for="system-theme-toggle" data-settings-keywords="автоматична тема оформлення">
             <span class="theme-icon" aria-hidden="true"></span>
             <span class="settings-copy"><strong>Використовувати системну тему</strong><small>Як у налаштуваннях пристрою</small></span>
