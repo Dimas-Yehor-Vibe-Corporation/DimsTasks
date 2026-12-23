@@ -33,17 +33,14 @@ function toggleMenuSections() {
   try { localStorage.setItem(`dimsTasks.listSections.${key}`, String(listSectionVisibility[key])); } catch {}
   renderListMenu();
 }
-const activeListVisibility = { mainMenu: true, allLists: true };
-for (const key of Object.keys(activeListVisibility)) {
-  try { activeListVisibility[key] = localStorage.getItem(`dimsTasks.activeLists.${key}`) !== "false"; } catch {}
+let activeAllListsVisible = true;
+try { activeAllListsVisible = localStorage.getItem("dimsTasks.activeLists.allLists") !== "false"; } catch {}
+function activeAllListsExpanded() {
+  return allListsFiltered() || activeAllListsVisible;
 }
-function activeMenuListsExpanded() {
-  return allListsFiltered() || activeListVisibility[isAllLists() ? "allLists" : "mainMenu"];
-}
-function rememberActiveMenuLists(expanded) {
-  const key = isAllLists() ? "allLists" : "mainMenu";
-  activeListVisibility[key] = expanded;
-  try { localStorage.setItem(`dimsTasks.activeLists.${key}`, String(expanded)); } catch {}
+function rememberActiveAllLists(expanded) {
+  activeAllListsVisible = expanded;
+  try { localStorage.setItem("dimsTasks.activeLists.allLists", String(expanded)); } catch {}
 }
 const allListsArchive = { expanded: false, preference: "allListsArchiveExpanded", onToggle: updateArchiveListSelection };
 const allListsSearchArchive = { expanded: true, onToggle: updateArchiveListSelection };

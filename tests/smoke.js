@@ -156,6 +156,7 @@ const scenarios = [
 
   ["Секції списків у ГМ і ВС", async ({ page }) => {
     await page.evaluate(async () => {
+      localStorage.setItem("dimsTasks.activeLists.mainMenu", "false");
       await listDb.putMany([
         createList({ id: "section-list", title: "Робота" }),
         createList({ id: "plain-list", title: "Дім" }),
@@ -177,22 +178,24 @@ const scenarios = [
     const menu = page.locator("#main-menu");
     const links = menu.locator("[data-menu-section-id] .menu-list-section-title");
     const activeToggle = menu.locator(".active-lists-trigger");
-    const gm = menu.locator(".menu-lists-heading .menu-sections-toggle");
+    const gm = menu.locator("#main-menu-sections-toggle");
     const vs = menu.locator("#all-lists-sections-toggle");
     await page.click("#main-menu-open");
     assert.equal(await gm.getAttribute("aria-expanded"), "false");
+    assert.equal(await activeToggle.count(), 0);
+    await menu.locator('[data-list-id="section-list"]').waitFor();
+    await menu.locator(".list-archive-trigger").click();
     await gm.click();
     assert.deepEqual(await links.allTextContents(), ["Перша", "Друга", "Минуле"]);
     assert.deepEqual(await menu.locator(".menu-list-section-count").allTextContents(), ["2", "0", "1"]);
-    await activeToggle.click();
-    assert.equal(await activeToggle.getAttribute("aria-expanded"), "false");
-    await menu.locator('[data-list-id="section-list"]').waitFor({ state: "hidden" });
-    await activeToggle.click();
-    await menu.locator('[data-list-id="section-list"]').waitFor();
-    assert.equal(await activeToggle.getAttribute("aria-expanded"), "true");
     assert.equal(await menu.locator('[data-list-id="plain-list"] [data-menu-section-id]').count(), 0);
-    await menu.locator(".list-archive-trigger").click();
-    await menu.locator('[data-menu-section-id="archive-section"]').waitFor();
+    for (const id of ["first-section", "archive-section"]) {
+      await menu.locator(`[data-menu-section-id="${id}"]`).waitFor();
+    }
+    await gm.click();
+    assert.equal(await links.count(), 0);
+    await menu.locator('[data-list-id="section-list"]').waitFor();
+    await gm.click();
     await menu.locator('[data-menu-section-id="second-section"]').click();
     await menu.waitFor({ state: "hidden" });
     assert.equal(await page.locator("#current-list-heading").textContent(), "Робота");
