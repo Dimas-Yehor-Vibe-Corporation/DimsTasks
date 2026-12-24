@@ -345,3 +345,61 @@ async function applyTodayGroupSelection(color) {
   }
 }
 
+els.selectionClose.addEventListener("click", clearTaskSelection);
+els.addSelectedToday.addEventListener("click", () => toggleSelectedTasksToday(els.addSelectedToday, visibleTasks()));
+els.selectAllTasks.addEventListener("click", () => {
+  closeTaskSelectionMore({ returnFocus: true });
+  toggleAllVisibleTasks();
+});
+els.groupSelected.addEventListener("click", openTodayGroupDialog);
+els.renameSelectedGroup.addEventListener("click", openTodayGroupRenameDialog);
+els.deleteSelectedGroup.addEventListener("click", openTodayGroupDeleteDialog);
+els.recolorSelectedGroup.addEventListener("click", openTodayGroupRecolorDialog);
+els.todayGroupRecolorCancel.addEventListener("click", closeTodayGroupRecolorDialog);
+els.todayGroupRecolorBackdrop.addEventListener("click", event => { if (event.target === els.todayGroupRecolorBackdrop) closeTodayGroupRecolorDialog(); });
+els.todayGroupRecolorDialog.addEventListener("keydown", event => { if (event.key === "Escape") { event.preventDefault(); closeTodayGroupRecolorDialog(); } });
+els.todayGroupRecolorOptions.addEventListener("click", event => {
+  const option = event.target.closest("button[data-color]");
+  if (option && !option.disabled) chooseTodayGroupColor(option.dataset.color);
+});
+els.todayGroupMergeCancel.addEventListener("click", closeTodayGroupMergeDialog);
+els.todayGroupMergeBackdrop.addEventListener("click", event => { if (event.target === els.todayGroupMergeBackdrop) closeTodayGroupMergeDialog(); });
+els.todayGroupMergeDialog.addEventListener("keydown", event => { if (event.key === "Escape") { event.preventDefault(); closeTodayGroupMergeDialog(); } });
+els.todayGroupMergeOptions.addEventListener("click", event => {
+  const option = event.target.closest("button[data-keep-id]");
+  if (!option || !pendingTodayGroupMerge) return;
+  const { sourceId, color } = pendingTodayGroupMerge;
+  const keepId = option.dataset.keepId;
+  closeTodayGroupMergeDialog();
+  applyTodayGroupColor(sourceId, color, keepId);
+});
+els.todayGroupDeleteNo.addEventListener("click", closeTodayGroupDeleteDialog);
+els.todayGroupDeleteYes.addEventListener("click", deleteSelectedTodayGroups);
+els.todayGroupDeleteBackdrop.addEventListener("click", event => { if (event.target === els.todayGroupDeleteBackdrop) closeTodayGroupDeleteDialog(); });
+els.todayGroupDeleteDialog.addEventListener("keydown", event => { if (event.key === "Escape") { event.preventDefault(); closeTodayGroupDeleteDialog(); } });
+els.todayGroupRenameForm.addEventListener("submit", saveTodayGroupName);
+els.todayGroupRenameCancel.addEventListener("click", closeTodayGroupRenameDialog);
+els.todayGroupRenameBackdrop.addEventListener("click", event => { if (event.target === els.todayGroupRenameBackdrop) closeTodayGroupRenameDialog(); });
+els.todayGroupRenameDialog.addEventListener("keydown", event => { if (event.key === "Escape") { event.preventDefault(); closeTodayGroupRenameDialog(); } });
+els.todayGroupCancel.addEventListener("click", closeTodayGroupDialog);
+els.todayGroupBackdrop.addEventListener("click", event => { if (event.target === els.todayGroupBackdrop) closeTodayGroupDialog(); });
+els.todayGroupDialog.addEventListener("keydown", event => { if (event.key === "Escape") { event.preventDefault(); closeTodayGroupDialog(); } });
+els.todayGroupOptions.addEventListener("click", event => {
+  const option = event.target.closest("button[data-color]");
+  if (option) applyTodayGroupSelection(option.dataset.color);
+});
+els.dateSelected.addEventListener("click", openSelectedTaskDatePicker);
+els.listSelected.addEventListener("click", () => els.selectedListOptions.hidden ? openSelectedListDropdown() : closeSelectedListDropdown());
+els.selectedListOptions.addEventListener("click", event => {
+  if (handleDropdownListCreation(event, els.selectedListOptions)) return;
+  handleSelectedListMove(event, els.selectedListOptions, () => closeSelectedListDropdown({ returnFocus: true }));
+});
+els.selectedListOptions.addEventListener("keydown", event => {
+  if (handleDropdownListCreationKeydown(event, els.selectedListOptions)) return;
+  if (event.key === "Escape") {
+    event.preventDefault();
+    event.stopPropagation();
+    closeSelectedListDropdown({ returnFocus: true });
+  }
+});
+els.deleteSelected.addEventListener("click", deleteSelectedTasks);

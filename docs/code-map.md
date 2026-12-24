@@ -22,12 +22,12 @@
   - `app-backup.js` — резервні копії та їхні кнопки в НаГ;
   - `app-day-change.js` — прострочені завдання й зміна дня;
   - `app-lists.js` — відкриття, створення, конвертація, секції, редактор (зокрема його кнопки) і виділення списків;
-  - `app-today-groups.js` — виділення завдань і КоГр (назва, колір, злиття, порядок);
+  - `app-today-groups.js` — виділення завдань, кнопки ПаВи й КоГр (назва, колір, злиття, порядок);
   - `app-task-actions.js` — видалення й відновлення, перенесення, створення, порядок, збереження ЕЗ, конвертація, завершення;
   - `app-shell.js` — швидкий чекліст, FAB, десктопна навігація, гарячі клавіші, колонки ВС, свайпи, обробники ГМ, завершені завдання;
   - `app-settings.js` — НаГ: відкриття, перемикачі й вибір налаштувань, довідка з розпізнавання назв, очищення даних;
   - `app-task-menus.js` — МеДО, копіювання, дублювання, злиття завдань;
-  - `app-editors.js` — редактор опису (зокрема його стан), вибір дати й часу, ПаВи списку завдань, швидке створення;
+  - `app-editors.js` — редактор опису (зокрема його стан), вибір дати й часу, швидке створення;
   - `app-task-project.js` — прив'язка завдання до проєкту, жести завдань;
   - `app-update.js` — оновлення застосунку, service worker, перевірки під час повернення у вкладку;
   - `app-mobile-nav.js` — кнопка «назад» на мобільному;
@@ -52,7 +52,7 @@ New screens, dialogs, and features go into their own file in `src/js` and into `
 | МоПо | Швидкий пошук завдань зі «Сьогодні» | `src/js/search-dialog.js` — `showGlobalSearch` (режим `today`), `renderSearchResult` | `tests/e2e-global-search.js` — додавання знайденого завдання до «Сьогодні» |
 | КоГр | Кольорові групи у «Сьогодні» й «Завтра» | `src/js/ui.js` — `renderTasks` (відображення), `src/js/app-core.js` — `changeTodayLayout` (застосування змін до груп) | `tests/e2e-today-groups-ui.js` — створення та згортання групи у «Сьогодні», `tests/e2e-day-plans.js` — створення групи у «Завтра» та її збереження |
 | ПаВи | КП, видимі дії з вибраними завданнями | `src/js/projects.js` — `projectEls.dateSelected.addEventListener` і `projectEls.listSelected.addEventListener` | `tests/e2e-projects.js` — зміна дати з панелі виділення |
-| ПаВи | Список задач, видимі дії з вибраними завданнями | `src/js/app-editors.js` — `els.dateSelected.addEventListener` і `els.listSelected.addEventListener` | `tests/e2e-list-search.js` — пошук списку через дію перенесення |
+| ПаВи | Список задач, видимі дії з вибраними завданнями | `src/js/app-today-groups.js` — `els.dateSelected.addEventListener` і `els.listSelected.addEventListener` | `tests/e2e-list-search.js` — пошук списку через дію перенесення |
 | МеДО | КП, меню за трьома крапками для вибраних завдань | `src/js/projects.js` — `projectEls.selectionMoreTrigger.addEventListener` і `closeProjectSelectionMore` | `tests/e2e-project-bulk-detach.js` — відкріплення вибраних завдань через меню |
 | МеДО | Список задач, меню за трьома крапками для вибраних завдань | `src/js/app-task-menus.js` — `taskSelectionMoreTrigger.addEventListener` і `closeTaskSelectionMore` | `tests/e2e-duplicate-task.js` — дублювання завдання через меню |
 | Кошик | НаГ → «Кошик» | `src/js/app-trash.js` — `openTrash`, підтвердження й дії, `src/js/model.js` — `planTrashRestore` і `trashExpiresAt`, `src/js/db.js` — `moveToTrash` і `trashDb` | [Модель](../tests/model-trash.test.js) · [Браузерний сценарій](../tests/e2e-trash.js) |
