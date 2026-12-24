@@ -474,6 +474,7 @@ function renderProjectTask(task, target = projectEls.taskList) {
   const date = row.querySelector(".task-date");
   renderTaskDueDate(date, task);
   renderTaskTodayIndicator(row.querySelector(".task-today-indicator"), task);
+  renderTaskReminderIndicator(row.querySelector(".task-reminder-indicator"), task);
   renderTaskProjectBadges(row, task, task.projectId === activeProjectId ? null : project);
   row.querySelector(".task-list-name").textContent = displayListTitle(list);
   const taskListIcon = row.querySelector(".task-list .inbox-icon");
@@ -697,12 +698,15 @@ async function resolveProjectOverdue(deleteTasks) {
   const affected = overdueProjectSteps();
   closeProjectOverdueDialog();
   if (!affected.length) return;
+  const reminders = deleteTasks ? new Map() : await resolveReminderDeadlines(affected);
+  if (!reminders) return;
   try {
     let trashIds;
     if (deleteTasks) trashIds = await diagnostics.bind(diagnosticOp, taskDb.deleteMany)(affected.map(task => task.id));
     else {
       const updatedAt = new Date().toISOString();
-      await diagnostics.bind(diagnosticOp, taskDb.editMany)(affected.map(task => ({ ...task, dueDate: null, dueTime: null, updatedAt })), affected);
+      await diagnostics.bind(diagnosticOp, taskDb.editMany)(affected.map(task => ({ ...task, dueDate: null, dueTime: null,
+        ...(reminders.has(task.id) && { reminder: reminders.get(task.id) }), updatedAt })), affected);
     }
     selectedTaskIds = new Set([...selectedTaskIds].filter(id => !affected.some(task => task.id === id)));
     await refresh();
@@ -718,6 +722,7 @@ async function resolveProjectOverdue(deleteTasks) {
             const dates = new Map(affected.map(task => [task.id, task]));
             await diagnostics.bind(diagnosticOp, taskDb.editMany)(current.filter(task => dates.has(task.id)).map(task => ({
               ...task, dueDate: dates.get(task.id).dueDate, dueTime: dates.get(task.id).dueTime,
+              ...(reminders.has(task.id) && { reminder: dates.get(task.id).reminder }),
               updatedAt: new Date().toISOString()
             })), current);
           }

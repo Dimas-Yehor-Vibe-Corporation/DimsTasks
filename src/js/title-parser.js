@@ -239,3 +239,59 @@ function parseTitleTimes(title, normalized, dates) {
   }
   return spans;
 }
+
+const REMINDER_WORD = "[\\p{L}\\p{M}\\p{N}_']";
+const REMINDER_PREFIX = new RegExp(`(?<!${REMINDER_WORD})(?:нагада(?:й|йте|ти)|нагадування)(?:\\s+мені)?\\s*[:,–—-]?\\s+`, "giu");
+const REMINDER_NUMBERS = new Map([["один", 1], ["одну", 1], ["два", 2], ["дві", 2], ["три", 3], ["чотири", 4], ["п'ять", 5],
+  ["шість", 6], ["сім", 7], ["вісім", 8], ["дев'ять", 9], ["десять", 10], ["п'ятнадцять", 15], ["двадцять п'ять", 25],
+  ["двадцять", 20], ["тридцять", 30], ["сорок п'ять", 45], ["сорок", 40], ["п'ятдесят", 50]]);
+const REMINDER_QUANTITY = "\\d{1,5}|" + [...REMINDER_NUMBERS.keys()].sort((a, b) => b.length - a.length).join("|").replaceAll(" ", "\\s+");
+const REMINDER_BEFORE_DUE = new RegExp("^за\\s+(?:(?<half>пів\\s*години)|(?<oneAndHalf>півтори\\s+години)|" +
+  `(?:(?<amount>${REMINDER_QUANTITY})\\s+)?(?<unit>хвилин[уи]?|хв\\.?|годин[уи]?|год\\.?|день|дні|днів|дня|тиждень|тижні|тижнів)` +
+  `(?:\\s+(?:(?:і|й|та)\\s+)?(?<extra>${REMINDER_QUANTITY})\\s+(?:хвилин[уи]?|хв\\.?))?)` +
+  `\\s+до\\s+(?:терміну|дедлайну|строку)(?!${REMINDER_WORD})`, "iu");
+const REMINDER_CLOCK = new RegExp(`^(?:(?:о|об)\\s+)?\\d{1,2}:\\d{2}(?!${REMINDER_WORD}|[:.,]\\d)|^(?:о|об)\\s+\\d{1,2}(?!${REMINDER_WORD}|[:.,]\\d)`, "iu");
+
+function reminderOffsetFromMatch({ half, oneAndHalf, amount, unit, extra }) {
+  if (half) return 30;
+  if (oneAndHalf) return 90;
+  const quantity = value => value === undefined ? undefined
+    : /^\d+$/.test(value) ? Number(value) : REMINDER_NUMBERS.get(value.toLowerCase().replace(/\s+/gu, " "));
+  const size = /^хв/iu.test(unit) ? 1 : /^год/iu.test(unit) ? 60 : /^т/iu.test(unit) ? 10080 : 1440;
+  return (quantity(amount) ?? 1) * size + (quantity(extra) ?? 0);
+}
+
+/**
+ * Find «Нагадай …» phrases. Their inner dates and times never become a deadline.
+ * Each span carries `reminder`: { kind: "at", at } or { kind: "before-due", offsetMinutes }.
+ * It is null when the phrase cannot set a reminder, for example when its time has passed.
+ */
+function parseTitleReminders(title, referenceDate, referenceTime = "00:00", defaultTime = "10:00") {
+  const normalized = title.replace(/[’ʼ‘]/g, "'");
+  const spans = [];
+  for (const match of normalized.matchAll(REMINDER_PREFIX)) {
+    let start = match.index;
+    const tailStart = start + match[0].length;
+    const tail = normalized.slice(tailStart);
+    const relative = tail.match(REMINDER_BEFORE_DUE);
+    let length;
+    let reminder;
+    if (relative) {
+      const offsetMinutes = reminderOffsetFromMatch(relative.groups);
+      length = relative[0].length;
+      reminder = offsetMinutes < 1 || offsetMinutes > 366 * 1440 ? null : { kind: "before-due", offsetMinutes };
+    } else {
+      const found = parseTitleDate(tail, referenceDate, referenceTime).spans.find(span => span.start === 0);
+      length = found ? found.end : tail.match(REMINDER_CLOCK)?.[0].length;
+      if (!length) continue;
+      // Parse the phrase alone, so that a later date in the title does not affect it.
+      const { date, time } = parseTitleDate(tail.slice(0, length), referenceDate, referenceTime);
+      const at = `${date}T${time || defaultTime}`;
+      reminder = date && at > `${referenceDate}T${referenceTime}` ? { kind: "at", at } : null;
+    }
+    const end = tailStart + length;
+    if (!title.slice(end).trim()) start -= normalized.slice(0, start).match(/\s*[,;]\s*$/u)?.[0].length || 0;
+    spans.push({ start, end, text: title.slice(start, end), reminder });
+  }
+  return spans;
+}

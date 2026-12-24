@@ -346,4 +346,5 @@ function closeDatePicker() {
   els.datePickerBackdrop.hidden = true;
   document.body.classList.remove("date-picker-open");
   datePickerReturnFocus?.focus();
+  if (!els.editor.hidden) void resolveEditorReminderDeadline();
 }

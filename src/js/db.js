@@ -776,6 +776,20 @@ function updateWorkflowSettings(changes) {
     };
   });
 }
+const reminderDb = {
+  // `change` gets the latest record and returns its new reminder, or undefined to leave the task as is.
+  update: (ids, change) => readwriteSnapshot(["tasks"], (data, stores) => {
+    const updatedAt = nowIso();
+    return data.tasks.filter(task => ids.includes(task.id)).flatMap(task => {
+      const reminder = change(task);
+      if (reminder === undefined) return [];
+      const updated = { ...task, reminder, updatedAt };
+      stores.tasks.put(updated);
+      return [updated];
+    });
+  })
+};
+
 const settingsDb = {
   projectOverviewSections: () => appDb.get("settings", PROJECT_OVERVIEW_SECTIONS_ID),
   changeProjectOverviewSections: async transform => {
@@ -942,6 +956,22 @@ const settingsDb = {
     return TODAY_TASK_CREATION_MODES.includes(settings?.todayTaskCreationMode) ? settings.todayTaskCreationMode : "sun";
   },
   setTodayTaskCreationMode: mode => updateWorkflowSettings({ todayTaskCreationMode: mode }),
+  reminderTime: async () => {
+    const settings = await appDb.get("settings", WORKFLOW_SETTINGS_ID);
+    return normalizeReminderTime(settings?.reminderTime);
+  },
+  setReminderTime: time => readwriteSnapshot(["settings", "tasks"], (data, stores) => {
+    const current = data.settings.find(record => record.id === WORKFLOW_SETTINGS_ID);
+    const previous = normalizeReminderTime(current?.reminderTime);
+    const updatedAt = nowIso();
+    stores.settings.put({ id: WORKFLOW_SETTINGS_ID, entityVersion: 1, returnOverdueToInbox: false, ...current,
+      reminderTime: time, createdAt: current?.createdAt || updatedAt, updatedAt });
+    for (const task of data.tasks) {
+      if (!task.reminder) continue;
+      const reminder = rebasedReminder(task, previous, time, Date.now());
+      if (reminder !== task.reminder) stores.tasks.put({ ...task, reminder, updatedAt });
+    }
+  }),
   projectPreview: async () => {
     const settings = await appDb.get("settings", WORKFLOW_SETTINGS_ID);
     return settings?.projectPreview === true;

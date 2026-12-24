@@ -68,12 +68,16 @@
 
 ```js
 { id, entityVersion, listId, sectionId, projectId, projectSectionId, title, description,
-  status, completedAt, lastEditedAt, dueDate, dueTime, addedToTodayDate, position, todayPosition, projectPosition,
+  status, completedAt, lastEditedAt, dueDate, dueTime, addedToTodayDate, reminder, position, todayPosition, projectPosition,
   returnedToInboxAt, savedSteps, savedProjectLayout, customFields, createdAt, updatedAt }
 ```
 
 `listId` обов'язковий; за замовчуванням це «Нові». `sectionId` і `projectId` можуть бути `null`. `position` задає порядок у списку/секції, `projectPosition` — незалежний порядок кроків проєкту. `todayPosition` зберігається для сумісності зі старими записами й одноразово переноситься до плану поточної дати; нове впорядкування його не змінює. `status`: `active | completed | archived`.
 `addedToTodayDate: YYYY-MM-DD | null` — ручне додавання активного завдання до «Сьогодні» на конкретну локальну дату. Подання поточної дати об'єднує завдання з терміном сьогодні та вручну додані завдання без дублікатів. Термін має пріоритет: ручне додавання можна вмикати й вимикати навіть для завдання з терміном сьогодні; його зняття не приховує таке завдання. На інші дати поле не діє, «Завтра» його не враховує. Список, проєкт, термін і порядок вихідного списку не змінюються.
+
+`reminder: null | { kind, at, offsetMinutes, stopped, delivery }` — єдине нагадування завдання. Для `kind: "at"` поле `at` містить локальний час `YYYY-MM-DDTHH:mm`, а `offsetMinutes` дорівнює `null`. Для `kind: "before-due"` час обчислюється як термін мінус `offsetMinutes` (ціле число хвилин, не більше ніж рік), тому рухається разом із терміном; `at` дорівнює `null`. Термін без часу рахується від `reminderTime` із запису `workflow`. `stopped: true` означає «Більше не нагадувати».
+
+`reminder.delivery` — `null` або `{ base, presented, triggeredOn, snoozedUntil }`. `base` — обчислений час, до якого належить стан; якщо термін або типовий час зсунув нагадування, старий стан не діє і нагадування спрацює знову. `presented` вмикається перед показом модалки, тому закрите нагадування не відкривається повторно. `triggeredOn` — локальна дата показу для секції «Нагадування» на «Сьогодні». `snoozedUntil` — ISO-час відкладення. Спрацювання не змінює термін і `addedToTodayDate`.
 `projectSectionId` посилається на секцію поточного проєкту або дорівнює `null`. Він незалежний від `sectionId` списку. При перенесенні кроку до іншого проєкту або від'єднанні значення скидається. Старі завдання без поля трактуються як кроки без секції. На КП виділені завдання можна призначити наявній секції або створити для них нову; проєкт і змінені завдання записуються атомарно. Нова секція додається в кінець масиву; завдання дописуються в кінець цільової секції в порядку їхнього відображення на КП. Список, секція списку, дати й статуси завдань не змінюються. Повторне призначення лише завдань, які вже належать цій секції, не змінює їхніх позицій. Заголовки секцій на КП можна виділяти й перетягувати незалежно від завдань; звичайне натискання згортає або розгортає секцію. Керування секціями винесено з НаКП.
 Масове відкріплення вибраних кроків на КП скидає лише `projectId`, `projectSectionId` і `projectPosition`. Список, секція списку, порядок у списку, дата та стан виконання зберігаються.
 
@@ -136,7 +140,7 @@
 Поведінка прострочених задач зберігається окремим записом:
 
 ```js
-{ id: "workflow", entityVersion, returnOverdueToInbox, projectPreview, showCompletedProjects, todayTaskCreationMode, inboxContinuousAdd, showEarliestGroupTime, mainMenuArchiveExpanded, listPickerArchiveExpanded, allListsArchiveExpanded, allListsColumns, allListsView, createdAt, updatedAt }
+{ id: "workflow", entityVersion, returnOverdueToInbox, projectPreview, showCompletedProjects, todayTaskCreationMode, reminderTime, inboxContinuousAdd, showEarliestGroupTime, mainMenuArchiveExpanded, listPickerArchiveExpanded, allListsArchiveExpanded, allListsColumns, allListsView, createdAt, updatedAt }
 ```
 
 `showEarliestGroupTime` типово ввімкнено, зокрема для записів без цього поля. Заголовок КоГр у «Сьогодні» й «Завтра» обчислює найраніший `dueTime` серед видимих незавершених завдань групи.
@@ -201,6 +205,8 @@
 ## Резервна копія
 
 Поточний формат 34 охоплює всі шість stores, включно з Кошиком і строком його зберігання. Імпорт приймає формати 1–34 після перевірки. Пункти про попередні формати нижче описують історію сумісності. [Оболонка, нормалізація, заміна і злиття](import-export.md).
+
+Формат 36 додає `Task.reminder` і `workflow.reminderTime` (`HH:mm`, типово `10:00`). Старі копії без цих полів імпортуються без нагадувань. Версія IndexedDB не змінюється.
 
 Формат 32 явно зберігає `List.isListArchived`. Для звичайного списку поле типово має значення `false`, зокрема у старих записах IndexedDB і копіях форматів 1–31. Формат 32 вимагає булевого значення й дозволяє `true` лише для звичайного списку. Версія IndexedDB, секції та записи завдань і проєктів зберігаються.
 

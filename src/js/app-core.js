@@ -117,6 +117,7 @@ function ensureCurrentDay() {
 }
 function showDayChangePrompt() {
   dayChangePending = true;
+  closeReminderDialogs();
   els.dayChangeBackdrop.hidden = false;
   els.dayChangeConfirm.focus({ preventScroll: true });
 }
@@ -148,6 +149,7 @@ function renderCurrentTasks() {
   renderProjects();
   els.daySwitch.hidden = !isDayList();
   els.daySwitch.textContent = activeListId === TOMORROW_LIST_ID ? "← Сьогодні" : "Завтра →";
+  renderReminderViews();
   return rendered;
 }
 
@@ -421,6 +423,7 @@ async function initializeApp({ openStartScreen = false } = {}) {
   searchActiveListsFirst = await settingsDb.searchActiveListsFirst();
   showEarliestGroupTime = await settingsDb.showEarliestGroupTime();
   todayTaskCreationMode = await settingsDb.todayTaskCreationMode();
+  reminderDefaultTime = await settingsDb.reminderTime();
   startScreen = await settingsDb.startScreen();
   calendarRangeMode = await settingsDb.calendarRange();
   const archiveExpansion = await settingsDb.listArchiveExpansion();

@@ -4,7 +4,8 @@ const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
 
-const model = fs.readFileSync(path.join(__dirname, "..", "src", "js", "model.js"), "utf8");
+const model = ["model.js", "reminder-model.js"]
+  .map(name => fs.readFileSync(path.join(__dirname, "..", "src", "js", name), "utf8")).join("\n");
 const importExport = fs.readFileSync(path.join(__dirname, "..", "src", "js", "import-export.js"), "utf8");
 const context = vm.createContext({
   crypto: { randomUUID: () => "generated-id" },
@@ -529,7 +530,7 @@ test("backup 31 round-trips valid project list sections and safely reads older p
   context.appDb.exportAll = async () => current;
   t.after(() => { delete context.appDb.exportAll; });
   const payload = JSON.parse(await (await prepareBackup()).blob.text());
-  assert.equal(payload.formatVersion, 35);
+  assert.equal(payload.formatVersion, 36);
   assert.equal(payload.data.projects[0].defaultListSectionId, "prep");
   const imported = await parseBackup(file(payload));
   assert.equal(imported.projects[0].defaultListSectionId, "prep");
@@ -706,4 +707,21 @@ test("existing list keyword records round-trip with root and section destination
   assert.equal(keywordRecord(older.settings), undefined);
   const merged = mergeBackupData(restored, older).data;
   assert.deepEqual(structuredClone(keywordRecord(merged.settings)), record);
+});
+
+test("backup keeps reminders and rejects damaged ones", async () => {
+  const task = { ...base("task"), listId: "inbox", sectionId: null, projectId: null, title: "Дія", description: "", status: "active",
+    completedAt: null, dueDate: null, dueTime: null, position: 0, todayPosition: null, projectPosition: null, returnedToInboxAt: null, savedSteps: [] };
+  const reminder = { kind: "at", at: "2026-12-24T15:30", offsetMinutes: null, stopped: false,
+    delivery: { base: "2026-12-24T15:30", presented: false, triggeredOn: "2026-12-24", snoozedUntil: stamp } };
+  const payload = (tasks, settings = [], formatVersion = BACKUP_FORMAT_VERSION) => file({ format: "local-first-pwa-backup", appId: "dims-tasks", formatVersion,
+    data: { lists: [{ ...base("inbox"), title: "Нові", description: "", kind: "inbox", isListArchived: false, position: 0 }],
+      sections: [], projects: [], tasks, settings, trash: [] } });
+  const restored = await parseBackup(payload([{ ...task, reminder }]));
+  assert.equal(JSON.stringify(restored.tasks[0].reminder), JSON.stringify(reminder));
+  await parseBackup(payload([task], [], 35));
+  await assert.rejects(parseBackup(payload([{ ...task, reminder: { ...reminder, at: "завтра" } }])), /Некоректне завдання/);
+  const workflow = { ...base("workflow"), returnOverdueToInbox: false };
+  await parseBackup(payload([task], [{ ...workflow, reminderTime: "08:15" }]));
+  await assert.rejects(parseBackup(payload([task], [{ ...workflow, reminderTime: "25:00" }])), /Некоректне налаштування/);
 });
