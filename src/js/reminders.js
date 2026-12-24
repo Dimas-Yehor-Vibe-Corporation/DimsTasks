@@ -10,7 +10,7 @@ const REMINDER_CHECK_INTERVAL = 30000;
 let remindersStarted = false;
 let reminderCheckTimer = null;
 let reminderQueueBusy = false;
-let dueReminderId = null;
+let dueReminder = null;
 let dueReminderToastHome = null;
 const unsavedReminders = new Set();
 
@@ -238,7 +238,7 @@ function checkReminders() {
   queueReminderCheck(Math.max(50, Math.min(wait, REMINDER_CHECK_INTERVAL)));
   if (reminderQueueBusy || document.hidden || reminderDayChanged()) return;
   if (reminderDueDialog.open) {
-    const task = tasks.find(item => item.id === dueReminderId);
+    const task = tasks.find(item => item.id === dueReminder?.id);
     if (!task || !hasActiveReminder(task, reminderDefaultTime) || task.reminder.stopped) void showNextReminder();
     return;
   }
@@ -257,15 +257,22 @@ function reminderKey(task) {
 }
 
 // Stored only once the dialog is on screen. A day change before that leaves the reminder due.
+// Another tab may reschedule the reminder meanwhile. Only the one on screen may be marked.
 async function storeDueReminder(task) {
   try {
-    const [stored] = await reminderDb.update([task.id], current => !dayChangePending && isReminderPending(current, reminderDefaultTime)
+    const [stored] = await reminderDb.update([task.id], current => !dayChangePending
+      && isReminderPending(current, reminderDefaultTime) && isSameReminder(current, task)
       ? presentedReminder(current, Date.now(), reminderDefaultTime) : undefined);
     if (stored) tasks = tasks.map(item => item.id === stored.id ? stored : item);
   } catch {
     // Without this a failed write would show the same reminder again on every check.
     unsavedReminders.add(reminderKey(task));
   }
+}
+
+function isSameReminder(current, shown) {
+  return sameReminderSchedule(current.reminder, shown.reminder)
+    && reminderMoment(current, reminderDefaultTime) === reminderMoment(shown, reminderDefaultTime);
 }
 
 function reminderDayChanged() {
@@ -282,7 +289,7 @@ async function showNextReminder() {
     if (opened) await waitForMotion(reminderDueContent.animate({ opacity: [1, 0], transform: ["none", "translateX(-24px)"] },
       { ...motionOptions("motion-feedback"), fill: "forwards" }));
     if (reminderDayChanged()) { await hideDueReminder(); return; }
-    dueReminderId = task.id;
+    dueReminder = task;
     const shown = { ...task, reminder: presentedReminder(task, Date.now(), reminderDefaultTime) };
     document.querySelector("#reminder-due-time").textContent = reminderMomentLabel(shown);
     document.querySelector("#reminder-due-card").replaceChildren(createReminderCard(shown));
@@ -313,7 +320,7 @@ async function hideDueReminder() {
 }
 
 reminderDueDialog.addEventListener("close", () => {
-  dueReminderId = null;
+  dueReminder = null;
   reminderDueDialog.getAnimations().forEach(animation => animation.cancel());
   if (dueReminderToastHome) dueReminderToastHome.parent.insertBefore(els.toast, dueReminderToastHome.next);
   dueReminderToastHome = null;
@@ -321,12 +328,14 @@ reminderDueDialog.addEventListener("close", () => {
 
 // `change` returns the new reminder. The next due reminder follows once it is stored.
 async function changeDueReminder(change, message) {
-  if (reminderQueueBusy || !dueReminderId) return;
+  if (reminderQueueBusy || !dueReminder) return;
   reminderQueueBusy = true;
   try {
-    await reminderDb.update([dueReminderId], task => hasActiveReminder(task, reminderDefaultTime) ? change(task) : undefined);
+    const shown = dueReminder;
+    const [changed] = await reminderDb.update([shown.id], task => hasActiveReminder(task, reminderDefaultTime)
+      && isSameReminder(task, shown) ? change(task) : undefined);
     await refresh();
-    toast(message);
+    toast(changed ? message : "Це нагадування вже змінено");
   } catch {
     toast("Не вдалося змінити нагадування. Спробуйте ще раз.");
     return;
@@ -337,7 +346,7 @@ async function changeDueReminder(change, message) {
 }
 
 async function completeDueReminder(toggle) {
-  const id = dueReminderId;
+  const id = dueReminder?.id;
   if (reminderQueueBusy || !id) return;
   if (!els.editor.hidden && els.editor.dataset.taskId === id) {
     // The open editor may hold unsaved text, so it completes the task itself.
@@ -362,7 +371,7 @@ reminderDueDialog.addEventListener("click", event => {
   const toggle = event.target.closest(".toggle");
   if (toggle) { void completeDueReminder(toggle); return; }
   if (!event.target.closest(".task-open")) return;
-  const id = dueReminderId;
+  const id = dueReminder?.id;
   // Other due reminders wait until the task is on screen.
   reminderQueueBusy = true;
   const opening = openTaskFromReminder(id);

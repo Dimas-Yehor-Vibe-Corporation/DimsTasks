@@ -332,6 +332,31 @@ const scenarios = {
     await dueTitle("Race");
   },
 
+  "A reminder rescheduled elsewhere is not marked as shown or snoozed": async ({ page, seed, stored, setTime, dueTitle, noDue, settled }) => {
+    await seed([{ title: "Moved", reminder: { kind: "at", at: "2026-03-10T12:10" } }]);
+    // Another tab moves the reminder just before this tab stores that it was shown.
+    await page.evaluate(() => {
+      const update = reminderDb.update;
+      reminderDb.update = async (ids, change) => {
+        reminderDb.update = update;
+        await update(ids, () => createReminder({ kind: "at", at: "2026-03-10T18:00" }));
+        return update(ids, change);
+      };
+    });
+    await setTime("2026-03-10T12:10");
+    await dueTitle("Moved");
+    await settled();
+    assert.equal((await stored("Moved")).reminder.at, "2026-03-10T18:00");
+    assert.equal((await stored("Moved")).reminder.delivery, null);
+    await page.click('[data-reminder-snooze="15"]');
+    await noDue();
+    assert.equal((await stored("Moved")).reminder.delivery, null);
+    await setTime("2026-03-10T18:00");
+    await dueTitle("Moved");
+    await settled();
+    assert.equal((await stored("Moved")).reminder.delivery.presented, true);
+  },
+
   "Day rollover: missed reminders appear, the section starts empty": async ({ page, seed, showToday, setTime, dueTitle, noDue, settled }) => {
     await seed([
       { title: "Shown", reminder: { kind: "at", at: "2026-03-10T12:10" } },
