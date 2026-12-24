@@ -113,6 +113,18 @@ test("field keeps date and placement overrides independent through editing and s
   assert.equal(draft().title, field.value);
 });
 
+test("a reminder phrase never becomes a deadline, even when its time has passed", () => {
+  const { field, recognition } = titleField();
+  const draft = value => { field.value = value; field.input(); return recognition.prepare()[0]; };
+  for (const title of ["Звіт нагадай сьогодні о 8", "Звіт нагадай 1 вересня 2026", "Звіт нагадай за день до терміну"]) {
+    const { title: cleaned, date, time, reminder } = draft(title);
+    assert.deepEqual([cleaned, date, time, reminder], [title, null, null, undefined], title);
+  }
+  const mixed = draft("Звіт завтра о 10 нагадай сьогодні о 8");
+  assert.deepEqual([mixed.title, mixed.date, mixed.time, mixed.reminder], ["Звіт нагадай сьогодні о 8", "2026-09-04", "10:00", undefined]);
+  assert.equal(draft("Звіт нагадай сьогодні о 11").reminder.at, "2026-09-03T11:00");
+});
+
 test("existing titles stay literal and pasted lines get separate destinations", () => {
   const { field, recognition } = titleField();
   field.value = "В офіс";

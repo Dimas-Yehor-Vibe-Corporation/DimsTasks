@@ -264,6 +264,7 @@ function reminderOffsetFromMatch({ half, oneAndHalf, amount, unit, extra }) {
 /**
  * Find «Нагадай …» phrases. Their inner dates and times never become a deadline.
  * Each span carries `reminder`: { kind: "at", at } or { kind: "before-due", offsetMinutes }.
+ * It is null when the phrase cannot set a reminder, for example when its time has passed.
  */
 function parseTitleReminders(title, referenceDate, referenceTime = "00:00", defaultTime = "10:00") {
   const normalized = title.replace(/[’ʼ‘]/g, "'");
@@ -277,19 +278,16 @@ function parseTitleReminders(title, referenceDate, referenceTime = "00:00", defa
     let reminder;
     if (relative) {
       const offsetMinutes = reminderOffsetFromMatch(relative.groups);
-      if (offsetMinutes < 1 || offsetMinutes > 366 * 1440) continue;
       length = relative[0].length;
-      reminder = { kind: "before-due", offsetMinutes };
+      reminder = offsetMinutes < 1 || offsetMinutes > 366 * 1440 ? null : { kind: "before-due", offsetMinutes };
     } else {
       const found = parseTitleDate(tail, referenceDate, referenceTime).spans.find(span => span.start === 0);
       length = found ? found.end : tail.match(REMINDER_CLOCK)?.[0].length;
       if (!length) continue;
       // Parse the phrase alone, so that a later date in the title does not affect it.
       const { date, time } = parseTitleDate(tail.slice(0, length), referenceDate, referenceTime);
-      if (!date) continue;
       const at = `${date}T${time || defaultTime}`;
-      if (at <= `${referenceDate}T${referenceTime}`) continue;
-      reminder = { kind: "at", at };
+      reminder = date && at > `${referenceDate}T${referenceTime}` ? { kind: "at", at } : null;
     }
     const end = tailStart + length;
     if (!title.slice(end).trim()) start -= normalized.slice(0, start).match(/\s*[,;]\s*$/u)?.[0].length || 0;

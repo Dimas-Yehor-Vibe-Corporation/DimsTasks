@@ -72,8 +72,9 @@ function createTitleDateField(field, mirror, dismissButton, onChange, getBaseDat
       const phrases = parseTitleReminders(line, localDateValue(now), localTimeValue(now), reminderDefaultTime);
       const literal = ignored.filter(span => !span.destination);
       const parsed = parseTitleDate(line, localDateValue(now), localTimeValue(now), [...literal, ...phrases], getBaseDate());
+      // A phrase that cannot set a reminder stays in the title and still never becomes a deadline.
       // «До терміну» needs a deadline. Without one the phrase stays in the title.
-      parsed.spans.push(...phrases.filter(span => !literal.some(item => item.start < span.end && item.end > span.start)
+      parsed.spans.push(...phrases.filter(span => span.reminder && !literal.some(item => item.start < span.end && item.end > span.start)
         && (span.reminder.kind === "at" || parsed.date || getBaseDate())));
       const places = matchListKeywords(line, ignored, parsed.spans);
       parsed.spans.push(...places);

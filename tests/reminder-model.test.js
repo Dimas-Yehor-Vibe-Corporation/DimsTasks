@@ -135,9 +135,12 @@ test("reminder phrases relative to the deadline", () => {
   ]) assert.deepEqual(phrases(`Звіт нагадай ${phrase} до терміну`).map(span => span.reminder), [{ kind: "before-due", offsetMinutes }], phrase);
 });
 
-test("ordinary text and past times are not reminders", () => {
-  for (const title of ["Купити хліб завтра", "Нагадай купити хліб", "Нагадай сьогодні о 9", "Нагадайло завтра", "Нагадай за 0 хвилин до терміну"]) {
+test("ordinary text is not a reminder, unusable phrases carry none", () => {
+  for (const title of ["Купити хліб завтра", "Нагадай купити хліб", "Нагадайло завтра"]) {
     assert.deepEqual(phrases(title), [], title);
+  }
+  for (const title of ["Нагадай сьогодні о 9", "Нагадай за 0 хвилин до терміну"]) {
+    assert.deepEqual(phrases(title), [{ start: 0, end: title.length, text: title, reminder: null }], title);
   }
 });
 

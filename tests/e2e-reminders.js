@@ -292,6 +292,22 @@ const scenarios = {
     assert.equal(await page.locator("#main-menu").isVisible(), true);
   },
 
+  "A day change while a reminder is being stored keeps it due": async ({ page, seed, stored, setTime, dueTitle }) => {
+    await seed([{ title: "Race", reminder: { kind: "at", at: "2026-03-10T23:59" } }]);
+    await page.evaluate(() => {
+      const update = reminderDb.update;
+      reminderDb.update = (ids, change) => update(ids, task => { showDayChangePrompt(); return change(task); });
+    });
+    await setTime("2026-03-10T23:59");
+    await page.locator("#day-change-backdrop").waitFor();
+    await page.waitForFunction(() => !reminderQueueBusy);
+    assert.equal(await page.locator("#reminder-due-dialog").isVisible(), false);
+    assert.equal((await stored("Race")).reminder.delivery, null);
+    await setTime("2026-03-11T00:00");
+    await page.click("#day-change-confirm");
+    await dueTitle("Race");
+  },
+
   "Day rollover: missed reminders appear, the section starts empty": async ({ page, seed, showToday, setTime, dueTitle, noDue, settled }) => {
     await seed([
       { title: "Shown", reminder: { kind: "at", at: "2026-03-10T12:10" } },

@@ -12,6 +12,7 @@ let reminderCheckTimer = null;
 let reminderQueueBusy = false;
 let dueReminderId = null;
 let dueReminderToastHome = null;
+const unsavedReminders = new Set();
 
 function isReminderDialogOpen() {
   return reminderDialogs.some(dialog => dialog.open);
@@ -234,7 +235,7 @@ function queueReminderCheck(delay = 0) {
 function checkReminders() {
   const wait = nextReminderMoment(tasks, Date.now(), reminderDefaultTime) - Date.now();
   queueReminderCheck(Math.max(50, Math.min(wait, REMINDER_CHECK_INTERVAL)));
-  if (reminderQueueBusy || document.hidden || dayChangePending || localDateValue() !== currentLocalDate) return;
+  if (reminderQueueBusy || document.hidden || reminderDayChanged()) return;
   if (reminderDueDialog.open) {
     const task = tasks.find(item => item.id === dueReminderId);
     if (!task || !hasActiveReminder(task, reminderDefaultTime) || task.reminder.stopped) void showNextReminder();
@@ -244,46 +245,57 @@ function checkReminders() {
   if (!isReminderDialogOpen() && dueReminderTasks(tasks, Date.now(), reminderDefaultTime).length) void showNextReminder();
 }
 
-// Presentation is stored before the dialog appears, so a closed reminder does not come back after a restart.
-async function takeDueReminder() {
-  const tried = new Set();
-  while (true) {
-    const now = Date.now();
-    const next = dueReminderTasks(tasks, now, reminderDefaultTime).find(task => !tried.has(task.id));
-    if (!next) return null;
-    tried.add(next.id);
-    const [task] = await reminderDb.update([next.id], current => dueReminderTasks([current], now, reminderDefaultTime).length
-      ? presentedReminder(current, now, reminderDefaultTime) : undefined);
-    if (!task) {
-      tasks = (await taskDb.all()).sort(compareTasks);
-      continue;
-    }
-    tasks = tasks.map(item => item.id === task.id ? task : item);
-    return task;
+// Read the stored records, because another tab may have shown or changed a reminder.
+async function findDueReminder() {
+  tasks = (await taskDb.all()).sort(compareTasks);
+  return dueReminderTasks(tasks, Date.now(), reminderDefaultTime).find(task => !unsavedReminders.has(reminderKey(task)));
+}
+
+function reminderKey(task) {
+  return `${task.id} ${reminderMoment(task, reminderDefaultTime)}`;
+}
+
+// Stored only once the dialog is on screen. A day change before that leaves the reminder due.
+async function storeDueReminder(task) {
+  try {
+    const [stored] = await reminderDb.update([task.id], current => !dayChangePending && isReminderPending(current, reminderDefaultTime)
+      ? presentedReminder(current, Date.now(), reminderDefaultTime) : undefined);
+    if (stored) tasks = tasks.map(item => item.id === stored.id ? stored : item);
+  } catch {
+    // Without this a failed write would show the same reminder again on every check.
+    unsavedReminders.add(reminderKey(task));
   }
+}
+
+function reminderDayChanged() {
+  return dayChangePending || localDateValue() !== currentLocalDate;
 }
 
 async function showNextReminder() {
   if (reminderQueueBusy) return;
   reminderQueueBusy = true;
   try {
-    const task = await takeDueReminder();
-    if (!task || dayChangePending) { await hideDueReminder(); return; }
+    const task = await findDueReminder();
+    if (!task || reminderDayChanged()) { await hideDueReminder(); return; }
     const opened = reminderDueDialog.open;
     if (opened) await waitForMotion(reminderDueContent.animate({ opacity: [1, 0], transform: ["none", "translateX(-24px)"] },
       { ...motionOptions("motion-feedback"), fill: "forwards" }));
+    if (reminderDayChanged()) { await hideDueReminder(); return; }
     dueReminderId = task.id;
-    document.querySelector("#reminder-due-time").textContent = reminderMomentLabel(task);
-    document.querySelector("#reminder-due-card").replaceChildren(createReminderCard(task));
+    const shown = { ...task, reminder: presentedReminder(task, Date.now(), reminderDefaultTime) };
+    document.querySelector("#reminder-due-time").textContent = reminderMomentLabel(shown);
+    document.querySelector("#reminder-due-card").replaceChildren(createReminderCard(shown));
     reminderDueContent.getAnimations().forEach(animation => animation.cancel());
-    if (opened) reminderDueContent.animate({ opacity: [0, 1], transform: ["translateX(24px)", "none"] }, motionOptions("motion-selection"));
-    else {
+    if (opened && reminderDueDialog.open) {
+      reminderDueContent.animate({ opacity: [0, 1], transform: ["translateX(24px)", "none"] }, motionOptions("motion-selection"));
+    } else {
       dueReminderToastHome = { parent: els.toast.parentNode, next: els.toast.nextSibling };
       reminderDueDialog.append(els.toast);
       reminderDueDialog.showModal();
       reminderDueDialog.animate({ opacity: [0, 1], translate: ["0 24px", "0 0"] }, motionOptions("motion-selection"));
       scheduleMobileNavigationRecord();
     }
+    await storeDueReminder(task);
     requestDateTaskRedraw(renderCurrentTasks);
   } catch {
     if (reminderDueDialog.open) reminderDueDialog.close();
