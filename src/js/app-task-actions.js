@@ -83,11 +83,14 @@ function openSelectedTaskDatePicker() {
 }
 
 async function updateSelectedTaskDates(dueDate, dueTime) {
+  const reminders = dueDate ? new Map() : await resolveReminderDeadlines(tasks.filter(task => selectedTaskIds.has(task.id)));
+  if (!reminders) return;
   const diagnosticOp = diagnostics.start("task.bulk_date", { count: selectedTaskIds.size });
   const selectedIds = new Set(selectedTaskIds);
   const previousPositions = captureTaskPositions();
   const updatedAt = new Date().toISOString();
-  const updatedTasks = tasks.map(task => selectedIds.has(task.id) ? { ...task, dueDate: dueDate || null, dueTime: dueDate && dueTime ? dueTime : null, updatedAt } : task);
+  const updatedTasks = tasks.map(task => selectedIds.has(task.id) ? { ...task, dueDate: dueDate || null, dueTime: dueDate && dueTime ? dueTime : null, updatedAt,
+    ...(reminders.has(task.id) && { reminder: reminders.get(task.id) }) } : task);
   const changed = updatedTasks.filter(task => selectedIds.has(task.id));
   if (!changed.length) return;
   try {
@@ -429,6 +432,7 @@ function keepUpcomingTaskBlock(records, block, shifted) {
 }
 
 async function addTask({ deferUpcomingRender = false } = {}) {
+  if (!await resolveEditorReminderDeadline()) return false;
   const drafts = taskTitleRecognition.prepare();
   if (drafts.some(draft => draft.empty)) {
     toast("Додайте назву завдання або залиште підсвічений текст у назві");
@@ -459,6 +463,8 @@ async function addTask({ deferUpcomingRender = false } = {}) {
           applyKeywordDraft(item, prepared[index], data);
           item.dueDate = prepared[index].date || date || null;
           item.dueTime = item.dueDate ? prepared[index].time || taskTitleBaseTime || null : null;
+          item.reminder ??= editorReminder.base;
+          if (item.reminder?.kind === "before-due" && !item.dueDate) item.reminder = null;
         });
         [task] = block;
         diagnostics.capture("task.prepared", diagnosticOp, { task: task.id, list: task.listId, project: task.projectId });
@@ -592,13 +598,14 @@ async function reorderSelectedTasks({ beforeType = "task", beforeId, groupId = n
 function openTaskTextEdits(initial = JSON.parse(els.editor.dataset.initialState || "{}")) {
   const title = preparedTaskEditorTitle();
   if (title === null) return null;
-  const { description, dueDate, dueTime } = JSON.parse(editorState());
+  const { description, dueDate, dueTime, reminder } = JSON.parse(editorState());
   return {
     ...(editorPlacementBeforeKeyword && currentEditorPlacement()),
     ...(title.trim() && title !== initial.title && { title: title.trim() }),
     ...(description !== initial.description && { description: description.trim() }),
     ...(dueDate !== initial.dueDate && { dueDate: dueDate || null }),
-    ...((dueTime !== initial.dueTime || dueDate !== initial.dueDate) && { dueTime: dueDate && dueTime || null })
+    ...((dueTime !== initial.dueTime || dueDate !== initial.dueDate) && { dueTime: dueDate && dueTime || null }),
+    ...(!sameReminderSchedule(reminder, initial.reminder) && { reminder: reminder && createReminder(reminder) })
   };
 }
 
@@ -607,7 +614,7 @@ async function saveOpenTask() {
   const diagnosticOp = diagnostics.start("task.edit");
   if (!ensureCurrentDay()) return false;
   const id = els.editor.dataset.taskId;
-  if (!id) return false;
+  if (!id || !await resolveEditorReminderDeadline()) return false;
   const task = tasks.find(item => item.id === id);
   const title = els.input.value.trim();
   if (!task || !title) { diagnostics.capture("operation.rejected", diagnosticOp); return false; }
@@ -637,6 +644,7 @@ async function saveOpenTask() {
   await refresh({ diagnosticOp, diagnosticTask: id });
   if (els.editor.dataset.taskId === id) {
     els.input.value = updatedTask.title;
+    loadEditorReminder(updatedTask);
     resetTaskTitleRecognition({ literal: true });
     rememberEditorState();
     resizeTaskTitle();
@@ -783,7 +791,7 @@ function confirmTaskDetachChoice() {
     els.input.focus();
     return;
   }
-  const editedTask = { ...task, title, description: els.description.value.trim(),
+  const editedTask = { ...task, title, description: els.description.value.trim(), reminder: editorReminderRecord(),
     dueDate: els.date.value || null, dueTime: els.date.value && els.time.value ? els.time.value : null };
   if (choice === "project") {
     mobileNavApplying = true;

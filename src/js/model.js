@@ -217,7 +217,7 @@ function stampMeaningfulEdit(before, next) {
   if (!before) return next;
   const fields = ["title", "description", "isFavorite", "status", "listId", "sectionId",
     "projectId", "projectSectionId", "showOutsideProject", "dueDate", "dueTime",
-    "addedToTodayDate", "savedSteps", "savedProjectLayout", "customFields"];
+    "addedToTodayDate", "savedSteps", "savedProjectLayout", "reminder", "customFields"];
   fields.push("goal", "isListArchived", "defaultListId", "defaultListSectionId",
     "addNewTasksFirst", "showCountdown", "unsectionedHidden");
   const sections = record => (record.projectSections || []).map(({ id, title }) => ({ id, title }))
@@ -236,7 +236,7 @@ function relativeTaskEditTime(timestamp, now = Date.now()) {
   }
 }
 function createTask(values = {}) {
-  return { ...baseRecord(values), ...values, listId: values.listId || INBOX_LIST_ID, sectionId: values.sectionId || null, projectId: values.projectId || null, showOutsideProject: Boolean(values.projectId) && values.showOutsideProject === true, projectSectionId: values.projectId ? values.projectSectionId || null : null, title: String(values.title || "").trim(), description: values.description || "", isFavorite: values.isFavorite === true, status: values.status || "active", lastEditedAt: values.lastEditedAt ?? null, completedAt: (values.status || "active") === "active" ? null : values.completedAt || null, dueDate: values.dueDate || null, dueTime: values.dueDate && values.dueTime ? values.dueTime : null, addedToTodayDate: values.addedToTodayDate || null, position: Number.isFinite(values.position) ? values.position : 0, todayPosition: Number.isSafeInteger(values.todayPosition) && values.todayPosition >= 0 ? values.todayPosition : null, projectPosition: Number.isFinite(values.projectPosition) ? values.projectPosition : null, returnedToInboxAt: values.returnedToInboxAt || null, savedSteps: values.savedSteps ?? [], savedProjectLayout: values.savedProjectLayout ?? null };
+  return { ...baseRecord(values), ...values, listId: values.listId || INBOX_LIST_ID, sectionId: values.sectionId || null, projectId: values.projectId || null, showOutsideProject: Boolean(values.projectId) && values.showOutsideProject === true, projectSectionId: values.projectId ? values.projectSectionId || null : null, title: String(values.title || "").trim(), description: values.description || "", isFavorite: values.isFavorite === true, status: values.status || "active", lastEditedAt: values.lastEditedAt ?? null, completedAt: (values.status || "active") === "active" ? null : values.completedAt || null, dueDate: values.dueDate || null, dueTime: values.dueDate && values.dueTime ? values.dueTime : null, addedToTodayDate: values.addedToTodayDate || null, position: Number.isFinite(values.position) ? values.position : 0, todayPosition: Number.isSafeInteger(values.todayPosition) && values.todayPosition >= 0 ? values.todayPosition : null, projectPosition: Number.isFinite(values.projectPosition) ? values.projectPosition : null, returnedToInboxAt: values.returnedToInboxAt || null, savedSteps: values.savedSteps ?? [], savedProjectLayout: values.savedProjectLayout ?? null, reminder: values.reminder ?? null };
 }
 function duplicateTask(source, { listId, sectionId = null, position = 0 }) {
   return createTask({

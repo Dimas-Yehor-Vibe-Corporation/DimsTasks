@@ -36,10 +36,13 @@ toggleSelectedTodayMode.addEventListener("click", async () => {
   const selected = selectedTasksForToday(visibleTasks(), selectedTaskIds);
   if (!selected.length) return;
   const date = localDateValue();
-  const updated = toggleTodayTaskDates(selected, date, new Date().toISOString());
+  closeTaskSelectionMore({ returnFocus: true });
+  const toggled = toggleTodayTaskDates(selected, date, new Date().toISOString());
+  const reminders = await resolveReminderDeadlines(selected.filter((task, index) => task.dueDate && !toggled[index].dueDate));
+  if (!reminders) return;
+  const updated = toggled.map(task => reminders.has(task.id) ? { ...task, reminder: reminders.get(task.id) } : task);
   const diagnosticOp = diagnostics.start("task.bulk_today_mode", { count: updated.length });
   toggleSelectedTodayMode.disabled = true;
-  closeTaskSelectionMore({ returnFocus: true });
   try {
     await diagnostics.bind(diagnosticOp, taskDb.editMany)(updated, selected);
     await refresh({ animateTaskReflow: true });

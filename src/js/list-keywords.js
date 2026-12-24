@@ -16,6 +16,7 @@ function keywordDestination(rule, data = { lists, sections }) {
 
 // Resolve against the same snapshot that will receive the new task.
 function applyKeywordDraft(task, draft, data) {
+  if (draft?.reminder) task.reminder = createReminder(draft.reminder);
   if (!draft?.destination) return;
   const destination = keywordDestination(draft.destination, data);
   if (destination) {
