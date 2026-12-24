@@ -79,6 +79,27 @@ const scenarios = [
     assert.equal(await row.textContent(), "Second");
   }],
 
+  ["Пошук дублікатів і злиття двох завдань", async ({ page }) => {
+    await page.evaluate(() => taskDb.putMany([
+      createTask({ id: "keep", title: "Купити фарбу", description: "Біла" }),
+      createTask({ id: "extra", title: "фарбу купити", description: "- [x] Валик" })
+    ]));
+    await reload(page);
+    await page.click("#main-menu-open");
+    await page.click("#main-menu [data-open-search]");
+    await page.click("#find-duplicates");
+    await page.locator('[data-duplicate-select="keep"]').check();
+    await page.locator('[data-duplicate-select="extra"]').check();
+    await page.click('[data-duplicate-action="merge"]');
+    await page.locator('#duplicate-merge-dialog input[value="keep"]').check();
+    await page.click("#duplicate-merge-confirm");
+    await page.locator("#duplicate-merge-dialog").waitFor({ state: "hidden" });
+    await page.locator(".duplicate-group").waitFor({ state: "detached" });
+    await reload(page);
+    await waitForTask(page, "Купити фарбу", { description: "Біла\n\n- [x] Валик" });
+    assert.equal(await page.evaluate(async () => (await taskDb.all()).length), 1);
+  }],
+
   ["Відкриття меню перенесення в ПаВи без фокусу на пошуку", async ({ page }) => {
     await page.evaluate(() => listDb.putMany([createList({ id: "move-target", title: "Target" })]));
     await seedTasks(page, ["Move"]);

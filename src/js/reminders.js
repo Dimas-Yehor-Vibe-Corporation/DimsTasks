@@ -217,6 +217,7 @@ async function showTaskFromReminder(id) {
   }
   const task = tasks.find(item => item.id === id);
   if (!task) return;
+  closeDuplicateMerge({ fromHistory: true });
   hideGlobalSearch();
   closeReminders({ fromHistory: true });
   closeTrash({ fromHistory: true });

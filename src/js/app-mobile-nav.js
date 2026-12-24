@@ -21,6 +21,7 @@ function mobileNavigationState() {
     menu: menuOpen,
     allLists: menuOpen && isAllLists(),
     search: openSearchDialogMode(),
+    duplicateMerge: duplicates.dialog.open,
     settings: settingsOpen,
     trash: !trashScreen.hidden,
     trashDetail: trashScreen.hidden ? null : trashDetailId,
@@ -96,7 +97,8 @@ async function restoreMobileNavigation(view) {
   clearTimeout(mobileNavTimer);
   try {
     const current = mobileNavigationState();
-    if (current.search && !view.search) hideGlobalSearch();
+    if (current.duplicateMerge && !view.duplicateMerge) closeDuplicateMerge({ fromHistory: true });
+    if (current.search && current.search !== view.search) hideGlobalSearch();
     const sameParent = ["screen", "listId", "projectId", "menu", "allLists", "settings", "completed",
       "listEditor", "projectEditor", "taskEditor"].every(key => current[key] === view[key]);
     if (current.reminderDialog && !view.reminderDialog) closeReminderDialogs();

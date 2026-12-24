@@ -1023,6 +1023,15 @@
   <div id="list-conversion-destination" class="list-dropdown-options" aria-describedby="list-conversion-error"></div>
   <p id="list-conversion-error" class="form-error" role="alert" hidden></p>
 </dialog>
+<dialog id="duplicate-merge-dialog" class="project-settings-dialog" aria-labelledby="duplicate-merge-title">
+  <header><h3 id="duplicate-merge-title">Об’єднати завдання</h3><button id="duplicate-merge-cancel" type="button">Скасувати</button></header>
+  <form id="duplicate-merge-form">
+    <p>Виберіть завдання, яке залишиться. Описи, чеклісти й збережені кроки решти перейдуть до нього, а самі вони потраплять до Кошика.</p>
+    <div id="duplicate-merge-options" role="radiogroup" aria-labelledby="duplicate-merge-title"></div>
+    <p id="duplicate-merge-error" class="form-error" role="alert" hidden></p>
+    <button id="duplicate-merge-confirm" class="primary-action" type="submit" disabled>Об’єднати</button>
+  </form>
+</dialog>
 <dialog id="duplicate-task-dialog" class="project-settings-dialog" aria-labelledby="duplicate-task-title">
   <header><h3 id="duplicate-task-title">Дублювати завдання</h3><button id="duplicate-task-cancel" type="button">Скасувати</button></header>
   <form id="duplicate-task-form" class="list-picker-form">
@@ -1081,6 +1090,16 @@
     <button type="button" data-search-type="project" aria-pressed="false">Проєкти</button>
   </div>
   <label class="global-search-completed"><input id="global-search-completed" type="checkbox"> Показати завершені</label>
+  <button id="find-duplicates" type="button">Знайти дублікати</button>
+  <div id="duplicate-controls" hidden>
+    <div class="global-search-filters" role="group" aria-label="Рівень схожості">
+      <button type="button" data-duplicate-level="strict" aria-pressed="false">Точний</button>
+      <button type="button" data-duplicate-level="normal" aria-pressed="true">Звичайний</button>
+      <button type="button" data-duplicate-level="broad" aria-pressed="false">Широкий</button>
+    </div>
+    <label class="global-search-completed"><input id="duplicate-remember" type="checkbox"> Запам’ятовувати пропущені</label>
+    <button id="duplicate-restore-skipped" type="button" hidden>Повернути пропущені</button>
+  </div>
   <div class="global-search-scroll">
     <p id="global-search-status" role="status">Введіть щонайменше дві літери або цифри.</p>
     <button id="global-search-create-task" class="menu-icon-action add-list-action" type="button" hidden><span class="add-list-icon" aria-hidden="true"></span><span class="menu-action-label">Створити завдання</span></button>
