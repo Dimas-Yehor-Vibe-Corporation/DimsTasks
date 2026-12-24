@@ -6,6 +6,7 @@ const path = require("node:path");
 
 function fixture() {
   const context = vm.createContext({
+    CustomEvent,
     lists: [{ id: "work", kind: "regular", title: "Робота" }],
     sections: [{ id: "calls", listId: "work", title: "Дзвінки" }],
     isListArchived: list => list.isListArchived,
@@ -15,7 +16,7 @@ function fixture() {
       { phrase: "робочі дзвінки", listId: "work", sectionId: "calls" }
     ]
   });
-  for (const file of ["list-keywords", "title-date-field"]) {
+  for (const file of ["reminder-model", "list-keywords", "title-date-field"]) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, "../src/js/" + file + ".js"), "utf8"), context);
   }
   vm.runInContext("listKeywordSettings = { rules }", context);
@@ -83,7 +84,7 @@ function titleField() {
     getComputedStyle: () => ({}), ResizeObserver: class { observe() {} },
     document: { createElement: () => ({ dataset: {} }) }
   });
-  const field = { value: "", addEventListener(name, callback) { this[name] = callback; }, focus() {} };
+  const field = { value: "", addEventListener(name, callback) { this[name] = callback; }, focus() {}, dispatchEvent() {} };
   const mirror = { style: {}, append() {}, replaceChildren() {} };
   const dismiss = { addEventListener(name, callback) { this[name] = callback; } };
   const recognition = ctx.createTitleDateField(field, mirror, dismiss, () => {});

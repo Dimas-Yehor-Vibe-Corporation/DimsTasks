@@ -40,7 +40,7 @@ function fixture() {
       records = pending;
     }
   });
-  for (const name of ["db", "model", "import-export"]) {
+  for (const name of ["db", "model", "reminder-model", "import-export"]) {
     vm.runInContext(readFileSync(path.join(__dirname, "../src/js", name + ".js"), "utf8"), context);
   }
   const api = vm.runInContext(`transact = transaction;

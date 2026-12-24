@@ -24,6 +24,8 @@ function mobileNavigationState() {
     settings: settingsOpen,
     trash: !trashScreen.hidden,
     trashDetail: trashScreen.hidden ? null : trashDetailId,
+    reminders: !remindersScreen.hidden,
+    reminderDialog: isReminderDialogOpen(),
     completed: !els.completedTasksScreen.hidden,
     completedWeek: !els.completedTasksScreen.hidden ? completedWeekOffset : 0,
     completedDetail: !els.completedTasksScreen.hidden ? completedDetailId : null,
@@ -97,7 +99,10 @@ async function restoreMobileNavigation(view) {
     if (current.search && !view.search) hideGlobalSearch();
     const sameParent = ["screen", "listId", "projectId", "menu", "allLists", "settings", "completed",
       "listEditor", "projectEditor", "taskEditor"].every(key => current[key] === view[key]);
+    if (current.reminderDialog && !view.reminderDialog) closeReminderDialogs();
     if (sameParent) {
+      if (current.reminders && !view.reminders) closeReminders();
+      if (view.reminders && !current.reminders) openReminders();
       if (current.trash && !view.trash) closeTrash({ fromHistory: true });
       if (view.trash && !current.trash) openTrash({ fromHistory: true, detailId: view.trashDetail });
       else if (view.trash && view.trashDetail !== current.trashDetail) showTrashView(view.trashDetail);
@@ -174,6 +179,7 @@ async function restoreMobileNavigation(view) {
       await saveActiveListName(null, { fromHistory: true });
       if (els.listEditor.classList.contains("is-open")) return;
     }
+    if (!remindersScreen.hidden) closeReminders();
     if (!trashScreen.hidden) closeTrash({ fromHistory: true });
     if (!els.completedTasksScreen.hidden) closeCompletedTasks({ fromHistory: true });
     if (!els.settingsScreen.hidden) closeSettings({ fromHistory: true });
@@ -191,6 +197,7 @@ async function restoreMobileNavigation(view) {
     }
     if (view.menu) openMainMenu({ allLists: view.allLists });
     if (view.settings) openSettings();
+    if (view.reminders) openReminders();
     if (view.trash) openTrash({ fromHistory: true, detailId: view.trashDetail });
     if (view.completed) {
       openCompletedTasks();

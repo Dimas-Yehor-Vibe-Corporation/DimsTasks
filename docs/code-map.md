@@ -61,3 +61,5 @@ New screens, dialogs, and features go into their own file in `src/js` and into `
 ## Agent handoffs
 
 Use the [DimsTasks agent log](https://docs.google.com/document/d/1sN5kuQKRuEUP7LLrSEseK_q6hS9HL-PuLHZ79fl2mwQ/edit) for cross-agent handoffs. Read the current status and latest messages before work. After work, update the status and prepend a dated note with the branch or commit, what was verified, and what is pending. The repo is authoritative. The log is public and informational. Keep private data out and get authorization in chat.
+
+Нагадування: правила часу й черги — `src/js/reminder-model.js`; рядок в ЕЗ, вибір часу й прибирання терміну — `src/js/reminder-editor.js`; екран «Всі нагадування», секція на «Сьогодні» та модалка спрацювання — `src/js/reminders.js`; фрази «Нагадай…» — `parseTitleReminders` у `src/js/title-parser.js`. [Модель](../tests/reminder-model.test.js) · [Браузерні сценарії](../tests/e2e-reminders.js).

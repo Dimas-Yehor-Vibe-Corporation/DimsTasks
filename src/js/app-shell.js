@@ -289,6 +289,7 @@ async function navigateWithShortcut(destination) {
     await saveActiveListName(null, { fromHistory: true });
     if (els.listEditorOpen.getAttribute("aria-expanded") === "true") return;
   }
+  if (!remindersScreen.hidden) closeReminders({ fromHistory: true });
   if (!trashScreen.hidden) closeTrash({ fromHistory: true });
   if (!els.completedTasksScreen.hidden) closeCompletedTasks({ fromHistory: true });
   if (!els.settingsScreen.hidden) closeSettings({ fromHistory: true });
@@ -542,6 +543,8 @@ window.addEventListener("popstate", event => {
   if (event.state?.overviewList) { openList(event.state.overviewList); return; }
   if (event.state?.mainMenu && isAllLists()) { openMainMenu({ fromHistory: true }); return; }
   if (restoreDesktopSearchDialog(event.state)) return;
+  if (event.state?.reminders) { openReminders({ fromHistory: true }); return; }
+  if (!remindersScreen.hidden) { closeReminders({ fromHistory: true }); return; }
   if (event.state?.trash) { openTrash({ fromHistory: true, detailId: event.state.trashDetailId }); return; }
   if (!trashScreen.hidden) { closeTrash({ fromHistory: true }); return; }
   if (skipCompletedPopstate) { skipCompletedPopstate = false; return; }

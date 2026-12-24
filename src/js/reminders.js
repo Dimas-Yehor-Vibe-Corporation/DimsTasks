@@ -1,0 +1,417 @@
+// Reminder indicators, the «Всі нагадування» screen, the section on «Сьогодні» and the due reminder dialog.
+const remindersScreen = document.querySelector("#reminders-screen");
+const remindersMenu = document.querySelector("#reminders-menu");
+const remindersMenuTrigger = document.querySelector("#reminders-menu-trigger");
+const reminderTimeDialog = document.querySelector("#reminder-time-dialog");
+const reminderDueDialog = document.querySelector("#reminder-due-dialog");
+const reminderDueContent = document.querySelector("#reminder-due-content");
+const reminderDialogs = [reminderDialog, reminderDeadlineDialog, reminderTimeDialog, reminderDueDialog];
+const REMINDER_CHECK_INTERVAL = 30000;
+let remindersStarted = false;
+let reminderCheckTimer = null;
+let reminderQueueBusy = false;
+let dueReminderId = null;
+let dueReminderToastHome = null;
+
+function isReminderDialogOpen() {
+  return reminderDialogs.some(dialog => dialog.open);
+}
+
+function closeReminderDialogs() {
+  for (const dialog of reminderDialogs) if (dialog.open) dialog.close();
+}
+
+function renderTaskReminderIndicator(element, task) {
+  const visible = hasActiveReminder(task, reminderDefaultTime) && !task.reminder.stopped;
+  element.hidden = !visible;
+  if (visible) {
+    const [date, time] = localDateTimeValue(new Date(reminderMoment(task, reminderDefaultTime))).split("T");
+    element.dataset.dateTone = dateTone(date, time);
+  }
+  return visible;
+}
+
+function activeReminderCount() {
+  return tasks.filter(task => isReminderPending(task, reminderDefaultTime)).length;
+}
+
+function createRemindersMenuItem() {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.id = "main-menu-reminders";
+  button.className = "main-menu-item";
+  const icon = document.querySelector("#today-reminders-open svg").cloneNode(true);
+  const count = document.createElement("span");
+  count.className = "main-menu-count";
+  count.dataset.remindersCount = "";
+  const label = document.createElement("span");
+  label.className = "main-menu-label";
+  label.textContent = "Всі нагадування";
+  button.append(icon, count, label);
+  button.addEventListener("click", () => openReminders());
+  renderReminderCount(count, activeReminderCount());
+  return button;
+}
+
+function renderReminderCount(element, count) {
+  element.textContent = String(count);
+  element.setAttribute("aria-label", `Активних нагадувань: ${count}`);
+}
+
+function reminderMomentLabel(task) {
+  const moment = localDateTimeValue(new Date(reminderMoment(task, reminderDefaultTime)));
+  const snoozed = reminderDelivery(task, reminderDefaultTime)?.snoozedUntil && isReminderPending(task, reminderDefaultTime);
+  return `${snoozed ? "Відкладено: " : ""}${reminderDateTimeLabel(moment)}${task.reminder.stopped ? " · вимкнено" : ""}`;
+}
+
+function createReminderCard(task) {
+  const row = els.template.content.firstElementChild.cloneNode(true);
+  row.querySelectorAll(".today-reveal,.delete-reveal").forEach(element => element.remove());
+  row.dataset.reminderId = task.id;
+  renderTaskCardDetails(row, task, lists, projects);
+  return row;
+}
+
+function createTimedReminderCard(task) {
+  const row = createReminderCard(task);
+  const time = document.createElement("span");
+  time.className = "reminder-card-time";
+  time.textContent = reminderMomentLabel(task);
+  row.querySelector(".task-copy").append(time);
+  return row;
+}
+
+function reminderTask(element) {
+  return tasks.find(task => task.id === element.closest("[data-reminder-id]")?.dataset.reminderId);
+}
+
+function handleReminderCardClick(event) {
+  const task = reminderTask(event.target);
+  const toggle = event.target.closest(".toggle");
+  if (task && toggle) completeTask(task, {}, toggle);
+  else if (task && event.target.closest(".task-open")) openTaskFromReminder(task.id);
+}
+
+function renderReminderViews() {
+  for (const element of document.querySelectorAll("[data-reminders-count]")) renderReminderCount(element, activeReminderCount());
+  for (const element of document.querySelectorAll("[data-reminder-time]")) element.textContent = reminderDefaultTime;
+  const button = document.querySelector("#today-reminders-open");
+  button.hidden = activeListId !== TODAY_LIST_ID;
+  button.setAttribute("aria-label", `Всі нагадування, активних: ${activeReminderCount()}`);
+  const triggered = activeListId === TODAY_LIST_ID ? todayReminderTasks(tasks, Date.now(), reminderDefaultTime) : [];
+  document.querySelector("#today-reminders").hidden = !triggered.length;
+  document.querySelector("#today-reminders-list").replaceChildren(...triggered.map(createTimedReminderCard));
+  renderRemindersScreen();
+  queueReminderCheck();
+}
+
+function renderRemindersScreen() {
+  if (remindersScreen.hidden) return;
+  const focused = document.activeElement?.closest("#reminders-groups [data-reminder-id]")?.dataset.reminderId;
+  const groups = groupReminderTasks(tasks, Date.now(), reminderDefaultTime);
+  const sections = [["past", "Минулі"], ["today", "Сьогодні"], ["later", "Пізніше"]].filter(([key]) => groups[key].length);
+  document.querySelector("#reminders-empty").hidden = sections.length > 0;
+  document.querySelector("#reminders-groups").replaceChildren(...sections.map(([key, title]) => {
+    const section = document.createElement("section");
+    section.className = "reminders-group";
+    section.dataset.group = key;
+    const heading = document.createElement("h3");
+    heading.textContent = title;
+    const list = document.createElement("ul");
+    list.className = "reminder-list";
+    list.append(...groups[key].map(createReminderItem));
+    section.append(heading, list);
+    return section;
+  }));
+  if (focused && document.activeElement === document.body) {
+    (remindersScreen.querySelector(`[data-reminder-id="${CSS.escape(focused)}"] .task-open`)
+      || document.querySelector("#reminders-back")).focus({ preventScroll: true });
+  }
+}
+
+function createReminderItem(task) {
+  const row = createTimedReminderCard(task);
+  const footer = document.createElement("div");
+  footer.className = "reminder-item-footer";
+  footer.append(...[["edit", "Змінити"], ["delete", "Видалити"]].map(([action, label]) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.reminderAction = action;
+    button.textContent = label;
+    button.setAttribute("aria-label", `${label} нагадування: ${task.title}`);
+    return button;
+  }));
+  row.append(footer);
+  return row;
+}
+
+function openReminders({ fromHistory = false } = {}) {
+  remindersScreen.hidden = false;
+  remindersScreen.scrollTop = 0;
+  renderRemindersScreen();
+  if (!mobileNavigationEnabled() && !fromHistory) history.pushState({ reminders: true }, "");
+  document.querySelector("#reminders-back").focus({ preventScroll: true });
+}
+
+function closeReminders({ fromHistory = false } = {}) {
+  if (remindersScreen.hidden) return;
+  if (!fromHistory && !mobileNavigationEnabled() && history.state?.reminders) { history.back(); return; }
+  setRemindersMenu(false);
+  remindersScreen.hidden = true;
+  const entry = els.mainMenu.hidden ? "#today-reminders-open" : "#main-menu-reminders";
+  document.querySelector(entry)?.focus({ preventScroll: true });
+}
+
+function setRemindersMenu(open) {
+  remindersMenu.hidden = !open;
+  remindersMenuTrigger.setAttribute("aria-expanded", String(open));
+  if (open) document.querySelector("#reminders-time-open").focus();
+}
+
+async function deleteReminder(task) {
+  const previous = task.reminder;
+  if (!await saveReminders([task.id], null)) return;
+  toast("Нагадування видалено", { action: async () => {
+    try {
+      await reminderDb.update([task.id], current => current.reminder ? undefined : previous);
+      await refresh();
+      toast("Нагадування повернуто");
+    } catch { toast("Не вдалося повернути нагадування"); }
+  } });
+}
+
+// Opens the task over the current view without losing text that is still being typed.
+async function openTaskFromReminder(id) {
+  // Several views close and open here. Record Android Back once, for the final view.
+  mobileNavApplying = true;
+  try {
+    await showTaskFromReminder(id);
+  } finally {
+    mobileNavApplying = false;
+    if (mobileNavEntries[mobileNavIndex]?.reminderDialog && els.editor.dataset.taskId === id) replaceMobileNavigation();
+    else scheduleMobileNavigationRecord();
+  }
+}
+
+async function showTaskFromReminder(id) {
+  const editorOpen = () => !els.editor.hidden && !els.editor.classList.contains("is-closing");
+  if (editorOpen() && els.editor.dataset.taskId === id) return;
+  if (!els.quickTaskBackdrop.hidden) {
+    requestCloseQuickTask();
+    if (!els.quickTaskBackdrop.hidden) return;
+  }
+  if (editorOpen()) {
+    await saveAndLeaveTaskEditor({ allowEmptyNew: true });
+    if (editorOpen()) return;
+  }
+  if (!els.editor.hidden) {
+    closingScreens.delete(els.editor);
+    els.editor.hidden = true;
+    els.editor.classList.remove("is-closing");
+  }
+  if (!projectEls.editor.hidden && !await saveProjectFields({ closeAfter: true })) return;
+  if (!els.listEditor.hidden) {
+    await saveActiveListName(null, { fromHistory: true });
+    if (els.listEditorOpen.getAttribute("aria-expanded") === "true") return;
+  }
+  const task = tasks.find(item => item.id === id);
+  if (!task) return;
+  hideGlobalSearch();
+  closeReminders({ fromHistory: true });
+  closeTrash({ fromHistory: true });
+  if (!els.completedTasksScreen.hidden) closeCompletedTasks({ fromHistory: true });
+  closeSettings({ fromHistory: true, returnFocus: false });
+  closeMainMenu({ fromHistory: true });
+  openTaskDetails(task);
+}
+
+function queueReminderCheck(delay = 0) {
+  if (!remindersStarted) return;
+  clearTimeout(reminderCheckTimer);
+  reminderCheckTimer = setTimeout(checkReminders, delay);
+}
+
+function checkReminders() {
+  const wait = nextReminderMoment(tasks, Date.now(), reminderDefaultTime) - Date.now();
+  queueReminderCheck(Math.max(50, Math.min(wait, REMINDER_CHECK_INTERVAL)));
+  if (reminderQueueBusy || document.hidden || dayChangePending || localDateValue() !== currentLocalDate) return;
+  if (reminderDueDialog.open) {
+    const task = tasks.find(item => item.id === dueReminderId);
+    if (!task || !hasActiveReminder(task, reminderDefaultTime) || task.reminder.stopped) void showNextReminder();
+    return;
+  }
+  // Do not cover a reminder choice in progress. Closing that dialog repeats the check.
+  if (!isReminderDialogOpen() && dueReminderTasks(tasks, Date.now(), reminderDefaultTime).length) void showNextReminder();
+}
+
+// Presentation is stored before the dialog appears, so a closed reminder does not come back after a restart.
+async function takeDueReminder() {
+  const tried = new Set();
+  while (true) {
+    const now = Date.now();
+    const next = dueReminderTasks(tasks, now, reminderDefaultTime).find(task => !tried.has(task.id));
+    if (!next) return null;
+    tried.add(next.id);
+    const [task] = await reminderDb.update([next.id], current => dueReminderTasks([current], now, reminderDefaultTime).length
+      ? presentedReminder(current, now, reminderDefaultTime) : undefined);
+    if (!task) {
+      tasks = (await taskDb.all()).sort(compareTasks);
+      continue;
+    }
+    tasks = tasks.map(item => item.id === task.id ? task : item);
+    return task;
+  }
+}
+
+async function showNextReminder() {
+  if (reminderQueueBusy) return;
+  reminderQueueBusy = true;
+  try {
+    const task = await takeDueReminder();
+    if (!task || dayChangePending) { await hideDueReminder(); return; }
+    const opened = reminderDueDialog.open;
+    if (opened) await waitForMotion(reminderDueContent.animate({ opacity: [1, 0], transform: ["none", "translateX(-24px)"] },
+      { ...motionOptions("motion-feedback"), fill: "forwards" }));
+    dueReminderId = task.id;
+    document.querySelector("#reminder-due-time").textContent = reminderMomentLabel(task);
+    document.querySelector("#reminder-due-card").replaceChildren(createReminderCard(task));
+    reminderDueContent.getAnimations().forEach(animation => animation.cancel());
+    if (opened) reminderDueContent.animate({ opacity: [0, 1], transform: ["translateX(24px)", "none"] }, motionOptions("motion-selection"));
+    else {
+      dueReminderToastHome = { parent: els.toast.parentNode, next: els.toast.nextSibling };
+      reminderDueDialog.append(els.toast);
+      reminderDueDialog.showModal();
+      reminderDueDialog.animate({ opacity: [0, 1], translate: ["0 24px", "0 0"] }, motionOptions("motion-selection"));
+      scheduleMobileNavigationRecord();
+    }
+    requestDateTaskRedraw(renderCurrentTasks);
+  } catch {
+    if (reminderDueDialog.open) reminderDueDialog.close();
+  } finally {
+    reminderQueueBusy = false;
+  }
+}
+
+async function hideDueReminder() {
+  if (!reminderDueDialog.open) return;
+  await waitForMotion(reminderDueDialog.animate({ opacity: [1, 0], translate: ["0 0", "0 16px"] },
+    { ...motionOptions("motion-feedback"), fill: "forwards" }));
+  if (reminderDueDialog.open) reminderDueDialog.close();
+}
+
+reminderDueDialog.addEventListener("close", () => {
+  dueReminderId = null;
+  reminderDueDialog.getAnimations().forEach(animation => animation.cancel());
+  if (dueReminderToastHome) dueReminderToastHome.parent.insertBefore(els.toast, dueReminderToastHome.next);
+  dueReminderToastHome = null;
+});
+
+// `change` returns the new reminder. The next due reminder follows once it is stored.
+async function changeDueReminder(change, message) {
+  if (reminderQueueBusy || !dueReminderId) return;
+  reminderQueueBusy = true;
+  try {
+    await reminderDb.update([dueReminderId], task => hasActiveReminder(task, reminderDefaultTime) ? change(task) : undefined);
+    await refresh();
+    toast(message);
+  } catch {
+    toast("Не вдалося змінити нагадування. Спробуйте ще раз.");
+    return;
+  } finally {
+    reminderQueueBusy = false;
+  }
+  await showNextReminder();
+}
+
+async function completeDueReminder(toggle) {
+  const id = dueReminderId;
+  if (reminderQueueBusy || !id) return;
+  if (!els.editor.hidden && els.editor.dataset.taskId === id) {
+    // The open editor may hold unsaved text, so it completes the task itself.
+    await hideDueReminder();
+    els.detailToggle.click();
+    return;
+  }
+  reminderQueueBusy = true;
+  try { await completeTask(tasks.find(task => task.id === id), {}, toggle); }
+  finally { reminderQueueBusy = false; }
+  if (tasks.find(task => task.id === id)?.status !== "active") await showNextReminder();
+}
+
+reminderDueDialog.addEventListener("cancel", event => { event.preventDefault(); void showNextReminder(); });
+document.querySelector("#reminder-due-close").addEventListener("click", showNextReminder);
+document.querySelector("#reminder-stop").addEventListener("click", () => changeDueReminder(task => stoppedReminder(task.reminder), "Більше не нагадуватимемо"));
+reminderDueDialog.addEventListener("click", event => {
+  const minutes = Number(event.target.closest("[data-reminder-snooze]")?.dataset.reminderSnooze);
+  if (minutes) { void changeDueReminder(task => snoozedReminder(task, minutes, Date.now(), reminderDefaultTime), "Нагадування відкладено"); return; }
+  const card = event.target.closest("#reminder-due-card");
+  if (!card || reminderQueueBusy) return;
+  const toggle = event.target.closest(".toggle");
+  if (toggle) { void completeDueReminder(toggle); return; }
+  if (!event.target.closest(".task-open")) return;
+  const id = dueReminderId;
+  // Other due reminders wait until the task is on screen.
+  reminderQueueBusy = true;
+  const opening = openTaskFromReminder(id);
+  reminderDueDialog.close();
+  void opening.finally(() => { reminderQueueBusy = false; queueReminderCheck(); });
+});
+
+for (const dialog of reminderDialogs) {
+  dialog.addEventListener("close", () => { scheduleMobileNavigationRecord(); queueReminderCheck(); });
+  dialog.querySelector("[data-reminder-cancel]")?.addEventListener("click", () => dialog.close());
+}
+
+document.querySelector("#today-reminders-list").addEventListener("click", handleReminderCardClick);
+document.querySelector("#reminders-groups").addEventListener("click", async event => {
+  const action = event.target.closest("[data-reminder-action]")?.dataset.reminderAction;
+  if (!action) { handleReminderCardClick(event); return; }
+  const task = reminderTask(event.target);
+  if (!task) return;
+  if (action === "delete") { await deleteReminder(task); return; }
+  const result = await openReminderDialog({ reminder: task.reminder, dues: [task] });
+  if (result?.reminder) await saveReminders([task.id], result.reminder);
+  else if (result) await deleteReminder(task);
+});
+document.querySelector("#today-reminders-open").addEventListener("click", () => openReminders());
+document.querySelector("#reminders-back").addEventListener("click", () => closeReminders());
+remindersMenuTrigger.addEventListener("click", () => setRemindersMenu(remindersMenu.hidden));
+remindersScreen.addEventListener("click", event => {
+  if (!event.target.closest("#reminders-menu, #reminders-menu-trigger")) setRemindersMenu(false);
+});
+document.addEventListener("keydown", event => {
+  if (event.key !== "Escape" || remindersScreen.hidden || document.querySelector("dialog:modal")) return;
+  event.preventDefault();
+  event.stopPropagation();
+  if (!remindersMenu.hidden) { setRemindersMenu(false); remindersMenuTrigger.focus(); }
+  else closeReminders();
+}, true);
+
+function openReminderTimeDialog() {
+  setRemindersMenu(false);
+  document.querySelector("#reminder-default-time").value = reminderDefaultTime;
+  reminderTimeDialog.showModal();
+  scheduleMobileNavigationRecord();
+}
+document.querySelector("#reminder-time-open").addEventListener("click", openReminderTimeDialog);
+document.querySelector("#reminders-time-open").addEventListener("click", openReminderTimeDialog);
+document.querySelector("#reminder-time-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const time = document.querySelector("#reminder-default-time").value;
+  if (!time || !ensureCurrentDay()) return;
+  try {
+    await settingsDb.setReminderTime(time);
+    reminderDefaultTime = time;
+    reminderTimeDialog.close();
+    await refresh();
+    toast("Час нагадувань збережено");
+  } catch { toast("Не вдалося зберегти час нагадувань"); }
+});
+
+function startReminders() {
+  remindersStarted = true;
+  document.addEventListener("visibilitychange", () => queueReminderCheck());
+  window.addEventListener("focus", () => queueReminderCheck());
+  window.addEventListener("pageshow", () => queueReminderCheck());
+  queueReminderCheck();
+}

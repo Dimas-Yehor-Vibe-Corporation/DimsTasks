@@ -47,8 +47,9 @@ function prepareTitleDateDrafts(value, accepted) {
     offset += title.length + 1;
     const cleaned = stripAcceptedTitleSpans(title, spans).trim();
     const destination = spans.findLast(span => span.destination)?.destination;
+    const reminder = spans.findLast(span => span.reminder)?.reminder;
     const literalTitle = destination && stripAcceptedTitleSpans(title, spans.filter(span => !span.destination)).trim();
-    return { title: cleaned, ...(destination && { destination, literalTitle }), date: spans.findLast(span => span.date)?.date || null, time: spans.findLast(span => span.time)?.time || null, empty: spans.length > 0 && !cleaned };
+    return { title: cleaned, ...(destination && { destination, literalTitle }), ...(reminder && { reminder }), date: spans.findLast(span => span.date)?.date || null, time: spans.findLast(span => span.time)?.time || null, empty: spans.length > 0 && !cleaned };
   });
 }
 
@@ -68,12 +69,18 @@ function createTitleDateField(field, mirror, dismissButton, onChange, getBaseDat
     return value.split("\n").map(line => {
       const ignored = dismissed.filter(span => span.start >= offset && span.end <= offset + line.length)
         .map(span => ({ ...span, start: span.start - offset, end: span.end - offset }));
-      const parsed = parseTitleDate(line, localDateValue(now), localTimeValue(now), ignored.filter(span => !span.destination), getBaseDate());
+      const phrases = parseTitleReminders(line, localDateValue(now), localTimeValue(now), reminderDefaultTime);
+      const literal = ignored.filter(span => !span.destination);
+      const parsed = parseTitleDate(line, localDateValue(now), localTimeValue(now), [...literal, ...phrases], getBaseDate());
+      // «До терміну» needs a deadline. Without one the phrase stays in the title.
+      parsed.spans.push(...phrases.filter(span => !literal.some(item => item.start < span.end && item.end > span.start)
+        && (span.reminder.kind === "at" || parsed.date || getBaseDate())));
       const places = matchListKeywords(line, ignored, parsed.spans);
       parsed.spans.push(...places);
       const spans = parsed.spans.map(span => ({ ...span, start: span.start + offset, end: span.end + offset }));
       offset += line.length + 1;
-      return { ...parsed, spans, place: spans.findLast(span => span.destination) };
+      return { ...parsed, spans, place: spans.findLast(span => span.destination),
+        phrase: spans.findLast(span => span.reminder) };
     });
   }
   function syncScroll() {
@@ -99,7 +106,7 @@ function createTitleDateField(field, mirror, dismissButton, onChange, getBaseDat
     mirror.append(field.value.slice(cursor), "\n");
     syncScroll();
     dismissButton.hidden = !accepted.length;
-    dismissButton.textContent = accepted.some(span => span.destination) ? "Залишити все в назві" : "Залишити дату й час у назві";
+    dismissButton.textContent = accepted.some(span => span.destination || span.reminder) ? "Залишити все в назві" : "Залишити дату й час у назві";
   }
   function update() {
     const next = field.value;
@@ -109,11 +116,12 @@ function createTitleDateField(field, mirror, dismissButton, onChange, getBaseDat
     const lines = parseLines(next);
     candidates = lines.flatMap(line => line.spans);
     accepted = composing ? [] : lines.flatMap(line => line.spans.filter(span => span.destination
-      ? span === line.place : span.date === line.date && (!span.time || span.time === line.time))
+      ? span === line.place : span.reminder ? span === line.phrase : span.date === line.date && (!span.time || span.time === line.time))
       .sort((a, b) => a.start - b.start));
     const last = composing ? null : lines.findLast(line => line.date);
     render();
     onChange(last?.date || null, last?.time || null, accepted.findLast(span => span.destination)?.destination);
+    field.dispatchEvent(new CustomEvent("titlereminder", { detail: accepted.findLast(span => span.reminder)?.reminder || null }));
   }
   function dismiss(span) {
     dismissed.push(...(span ? [span] : candidates));
@@ -154,7 +162,11 @@ function createTitleDateField(field, mirror, dismissButton, onChange, getBaseDat
     },
     override(placement = false) {
       const spans = parseLines(field.value).flatMap(line => line.spans);
-      dismissed.push(...spans.filter(span => Boolean(span.destination) === placement));
+      dismissed.push(...spans.filter(span => !span.reminder && Boolean(span.destination) === placement));
+      update();
+    },
+    overrideReminder() {
+      dismissed.push(...parseLines(field.value).flatMap(line => line.spans).filter(span => span.reminder));
       update();
     },
     snapshot() { update(); return { text: field.value, spans: [...accepted], ignored: [...dismissed] }; },

@@ -285,7 +285,7 @@ function renderTaskTodayIndicator(element, task) {
 }
 
 function editorState() {
-  return JSON.stringify({ title: els.input.value, description: els.description.value, dueDate: els.date.value, dueTime: els.time.value, listId: els.taskListSelect.value, sectionId: els.taskSectionSelect.value, projectSectionId: els.taskProjectSectionSelect.value });
+  return JSON.stringify({ title: els.input.value, description: els.description.value, dueDate: els.date.value, dueTime: els.time.value, listId: els.taskListSelect.value, sectionId: els.taskSectionSelect.value, projectSectionId: els.taskProjectSectionSelect.value, reminder: editorReminderSchedule() });
 }
 
 function rememberEditorState() {
@@ -616,6 +616,7 @@ function renderMainMenuLists(lists, activeListId, selectedIds = new Set(), tasks
   }
   activeGroup.append(heading, active);
   els.mainMenuLists.insertBefore(activeGroup, archiveGroup);
+  if (!allLists) els.mainMenuLists.insertBefore(createRemindersMenuItem(), activeGroup);
   if (isAllLists()) layoutAllListsColumns();
   if (isAllLists() && !visible.length) {
     const empty = document.createElement("p");
@@ -1538,6 +1539,7 @@ function renderTaskCardDetails(row, task, taskLists, taskProjects, { contextList
   const taskDate = row.querySelector(".task-date");
   renderTaskDueDate(taskDate, task);
   renderTaskTodayIndicator(row.querySelector(".task-today-indicator"), task);
+  const hasReminder = renderTaskReminderIndicator(row.querySelector(".task-reminder-indicator"), task);
   const taskProject = taskProjects.find(project => project.id === task.projectId);
   const hasProjectBadges = renderTaskProjectBadges(row, task, taskProject);
   const taskList = taskLists.find(list => list.id === (task.listId || INBOX_LIST_ID))
@@ -1553,8 +1555,8 @@ function renderTaskCardDetails(row, task, taskLists, taskProjects, { contextList
   const taskListIcon = taskListBadge.querySelector(".inbox-icon");
   setListGlyph(taskListIcon, taskList);
   const manualToday = task.status === "active" && task.addedToTodayDate === localDateValue();
-  row.querySelector(".task-meta-primary").hidden = !task.dueDate && !manualToday && !showTaskList;
-  row.querySelector(".task-meta").hidden = !task.dueDate && !manualToday && !hasProjectBadges && !showTaskList;
+  row.querySelector(".task-meta-primary").hidden = !task.dueDate && !manualToday && !hasReminder && !showTaskList;
+  row.querySelector(".task-meta").hidden = !task.dueDate && !manualToday && !hasReminder && !hasProjectBadges && !showTaskList;
   const savedStepsLabel = row.querySelector(".task-saved-steps");
   row.querySelector(".task-open").setAttribute("aria-label",
     `Відкрити деталі: ${task.title}${savedStepsLabel.hidden ? "" : `, ${savedStepsLabel.textContent}`}`);
@@ -1933,6 +1935,7 @@ function openNewTaskEditor(listId, originListId = listId) {
   els.time.value = "";
   els.dateLabel.textContent = readableDueDate(els.date.value);
   applyDateTone(els.datePickerOpen, els.date.value, els.time.value);
+  loadEditorReminder(null);
   resetTaskTitleRecognition();
   rememberEditorState();
   resizeDescription();
@@ -2005,6 +2008,7 @@ function openTaskDetails(task) {
   els.time.value = task.dueDate ? (task.dueTime || "") : "";
   els.dateLabel.textContent = readableDueDate(task.dueDate, task.dueTime);
   applyDateTone(els.datePickerOpen, els.date.value, els.time.value);
+  loadEditorReminder(task);
   resetTaskTitleRecognition({ literal: true });
   rememberEditorState();
   resizeDescription();
