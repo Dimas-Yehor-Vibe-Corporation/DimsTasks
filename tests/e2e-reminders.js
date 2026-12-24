@@ -45,6 +45,8 @@ async function app(time) {
   };
   session.label = pattern => page.locator("#task-reminder-label", { hasText: pattern }).waitFor();
   session.reload = async () => {
+    // Closing a dialog steps back in history. A reload during that step is aborted.
+    await page.waitForFunction(() => !history.state?.view?.reminderDialog);
     await page.reload();
     await page.waitForFunction(() => document.documentElement.dataset.appearanceReady !== undefined);
   };
@@ -91,6 +93,28 @@ const scenarios = {
     await label(/12:15/);
     await leaveEditor();
     assert.equal((await stored("Report")).reminder.at, "2026-03-10T12:15");
+  },
+
+  "Closing the reminder dialog steps back in history once": async ({ page, seed, openTask }) => {
+    await seed([{ title: "Back" }]);
+    await openTask("Back");
+    await page.click("#task-reminder");
+    await page.waitForFunction(() => history.state?.view?.reminderDialog);
+    const steps = await page.evaluate(async () => {
+      let count = 0;
+      const back = history.back.bind(history);
+      history.back = () => { count++; setTimeout(back, 60); };
+      reminderDialog.close();
+      for (let i = 0; i < 20; i++) {
+        await new Promise(resolve => setTimeout(resolve, 10));
+        document.body.classList.toggle("navigation-test");
+      }
+      return count;
+    });
+    assert.equal(steps, 1);
+    assert.equal(await page.locator("#task-editor").isVisible(), true);
+    await page.goBack();
+    await page.locator("#task-editor").waitFor({ state: "hidden" });
   },
 
   "A new task keeps a reminder chosen in its editor": async ({ page, stored, setReminder, label }) => {

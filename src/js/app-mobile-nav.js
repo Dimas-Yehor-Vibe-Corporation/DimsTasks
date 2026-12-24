@@ -4,6 +4,8 @@ let mobileNavEntries = [];
 let mobileNavIndex = 0;
 let mobileNavApplying = false;
 let mobileNavTimer = null;
+// True between our own history.back() and its popstate. A second step back then would leave the app.
+let mobileNavReturning = false;
 
 function mobileNavigationEnabled() {
   return matchMedia("(max-width: 759px)").matches;
@@ -65,10 +67,11 @@ function mobileNavigationEntry(index, view) {
 }
 
 function recordMobileNavigation(alwaysPush = false) {
-  if (!mobileNavSession || mobileNavApplying || !mobileNavigationEnabled()) return;
+  if (!mobileNavSession || mobileNavApplying || mobileNavReturning || !mobileNavigationEnabled()) return;
   const view = mobileNavigationState();
   if (sameMobileNavigation(view, mobileNavEntries[mobileNavIndex])) return;
   if (!alwaysPush && mobileNavIndex > 0 && sameMobileNavigation(view, mobileNavEntries[mobileNavIndex - 1])) {
+    mobileNavReturning = true;
     history.back();
     return;
   }
@@ -251,6 +254,8 @@ function initializeMobileNavigation() {
 }
 
 window.addEventListener("popstate", event => {
+  const returning = mobileNavReturning;
+  mobileNavReturning = false;
   if (!mobileNavigationEnabled() || !mobileNavSession) return;
   const entry = event.state;
   if (entry?.dimsTasksNavigation !== mobileNavSession) return;
@@ -262,6 +267,9 @@ window.addEventListener("popstate", event => {
     restoreMobileNavigation(searchOrigin).then(() => {
       if (openSearchDialogMode()) replaceMobileNavigation();
     });
+  } else if (returning) {
+    // The view was closed before the step back. Anything opened or closed since then stays as it is.
+    scheduleMobileNavigationRecord();
   } else {
     restoreMobileNavigation(entry.view);
   }
