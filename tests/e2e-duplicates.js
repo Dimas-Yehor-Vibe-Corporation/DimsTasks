@@ -110,6 +110,26 @@ const { openTestApp, waitInPage } = require("./e2e-helper");
     await status.getByText("Знайдено груп: 2").waitFor();
     assert.equal((await snapshot()).settings.some(record => record.id === "duplicate-skips"), false);
 
+    // A malformed record from a backup neither blocks the search nor later skips.
+    for (const pairs of [[null], 5]) {
+      await page.evaluate(async pairs => {
+        const { blob } = await prepareBackup();
+        const copy = JSON.parse(await blob.text());
+        const now = new Date().toISOString();
+        copy.data.settings.push({ id: "duplicate-skips", entityVersion: 1, pairs, createdAt: now, updatedAt: now });
+        await appDb.replaceAll((await readBackup(new File([JSON.stringify(copy)], "copy.json"))).data);
+      }, pairs);
+      await page.reload({ waitUntil: "networkidle" });
+      await openDuplicates();
+      await status.getByText("Знайдено груп: 2").waitFor();
+      await page.locator("#duplicate-remember").check();
+      await groupOf("call").getByRole("button", { name: "Пропустити групу" }).click();
+      await status.getByText("Знайдено груп: 1").waitFor();
+      assert.equal((await snapshot()).settings.find(record => record.id === "duplicate-skips").pairs.length, 1);
+      await page.click("#duplicate-restore-skipped");
+      await status.getByText("Знайдено груп: 2").waitFor();
+    }
+
     // One task can be excluded from a larger group.
     await row("order").getByRole("button", { name: "Дії із завданням" }).click();
     await row("order").getByRole("button", { name: "Не дублікат" }).click();

@@ -22,15 +22,12 @@ const duplicates = {
 };
 
 const duplicateDb = {
-  skips: async () => {
-    const record = await appDb.get("settings", DUPLICATE_SKIPS_SETTINGS_ID);
-    return new Set((Array.isArray(record?.pairs) ? record.pairs : []).map(([a, b]) => duplicatePairKey(a, b)));
-  },
+  skips: async () => storedDuplicateSkipKeys(await appDb.get("settings", DUPLICATE_SKIPS_SETTINGS_ID)),
   changeSkips: ({ add = [], remove = [] }) => readwriteSnapshot(["settings", "tasks"], (data, stores) => {
     const current = data.settings.find(record => record.id === DUPLICATE_SKIPS_SETTINGS_ID);
     const removed = new Set(remove);
     const taskIds = new Set(data.tasks.map(task => task.id));
-    const keys = new Set([...(current?.pairs || []).map(([a, b]) => duplicatePairKey(a, b)), ...add]);
+    const keys = new Set([...storedDuplicateSkipKeys(current), ...add]);
     const pairs = [...keys].filter(key => !removed.has(key)).map(key => key.split("\u0000"))
       .filter(pair => pair.every(id => taskIds.has(id)));
     if (!pairs.length) stores.settings.delete(DUPLICATE_SKIPS_SETTINGS_ID);

@@ -8,7 +8,7 @@ const context = vm.createContext({ crypto, INBOX_LIST_ID: "system-list-inbox" })
 for (const name of ["model.js", "search.js", "duplicate-tasks.js"]) {
   vm.runInContext(readFileSync(path.join(__dirname, "../src/js", name), "utf8"), context);
 }
-const { createTask, findDuplicatePairs, groupDuplicatePairs, duplicateSkipKeys, mergeDuplicateTasks,
+const { storedDuplicateSkipKeys, createTask, findDuplicatePairs, groupDuplicatePairs, duplicateSkipKeys, mergeDuplicateTasks,
   duplicateMergeProblem, validSavedProjectContent } = context;
 const plain = value => JSON.parse(JSON.stringify(value));
 const makeTasks = titles => titles.map((title, index) => createTask({ id: String(index), title }));
@@ -69,6 +69,15 @@ test("skipping hides a whole group or one task of it", () => {
   const titles = ["Звіт", "звіт", "ЗВІТ"];
   assert.deepEqual(groups(titles, "normal", new Set(duplicateSkipKeys(["0", "1", "2"]))), []);
   assert.deepEqual(groups(titles, "normal", new Set(duplicateSkipKeys(["0", "1", "2"], "2"))), [["Звіт", "звіт"]]);
+});
+
+test("reading stored skips ignores a missing or malformed record", () => {
+  const stored = record => [...storedDuplicateSkipKeys(record)];
+  for (const record of [undefined, null, {}, { pairs: null }, { pairs: 5 }, { pairs: "ab" }, { pairs: { a: "b" } }]) {
+    assert.deepEqual(stored(record), []);
+  }
+  const pairs = [null, 1, "ab", {}, [], ["a"], ["a", null], ["a", ""], ["a", "a"], ["a", "b", "c"], ["b", "a"], ["a", "b"]];
+  assert.deepEqual(stored({ pairs }), plain(duplicateSkipKeys(["a", "b"])));
 });
 
 test("merging keeps the chosen task's settings and joins descriptions with checklists", () => {

@@ -159,6 +159,13 @@ function groupDuplicatePairs(pairs, skipped = new Set()) {
   return [...groups];
 }
 
+// The record can come from an imported backup, so anything that is not a pair of task ids is ignored.
+function storedDuplicateSkipKeys(record) {
+  const pairs = Array.isArray(record?.pairs) ? record.pairs : [];
+  return new Set(pairs.filter(pair => Array.isArray(pair) && pair.length === 2 && pair[0] !== pair[1]
+    && pair.every(id => typeof id === "string" && id)).map(([a, b]) => duplicatePairKey(a, b)));
+}
+
 function duplicateSkipKeys(ids, taskId = null) {
   const keys = [];
   ids.forEach((a, index) => {
