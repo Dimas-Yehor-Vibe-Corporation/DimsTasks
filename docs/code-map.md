@@ -7,6 +7,8 @@
 - `src/js/title-date-field.js` — спільна взаємодія поля назви з розпізнаними датами.
 - `src/js/import-export.js` — резервні копії, експорт та імпорт.
 - `src/js/search.js` — нормалізація запитів, зіставлення слів, ранжування й позиції збігів.
+- `src/js/duplicate-tasks.js` — схожість назв, групування дублікатів і правила злиття завдань (без DOM).
+- `src/js/duplicates-dialog.js` — екран «Дублікати» в ГПо: рівні схожості, пропуск збігів, вибір і злиття завдань.
 - `src/js/search-dialog.js` — спільний діалог пошуку, його стан, рендер результатів, дії та повернення з відкритого результату.
 - `src/js/ui.js` — спільні елементи інтерфейсу (`els`), відображення завдань і списків, форматування дат.
 - `src/js/rich-description.js` — розбір, відображення й редагування форматованих описів, посилання та чеклісти. Підключає редактори завдання й проєкту після ініціалізації `els` у `ui.js`.
@@ -46,6 +48,7 @@ New screens, dialogs, and features go into their own file in `src/js` and into `
 | Скорочення або фраза з запиту | Екран або контекст | Де почати в коді | Пов’язаний тест |
 | --- | --- | --- | --- |
 | ГПо | Глобальний пошук із ГМ | `src/js/search-dialog.js` — `showGlobalSearch` (режим `global`), `openGlobalSearchResult` | `tests/e2e-global-search.js` — відкриття з ГМ, перехід до результату й повернення |
+| Дублікати | ГПо → «Знайти дублікати» | `src/js/duplicates-dialog.js` — `updateDuplicateSearch`, `openDuplicateMerge`, `duplicateDb`, `src/js/duplicate-tasks.js` — `findDuplicatePairs`, `mergeDuplicateTasks` | [Модель](../tests/duplicate-tasks.test.js) · [Браузерний сценарій](../tests/e2e-duplicates.js) |
 | МоПо | Швидкий пошук завдань зі «Сьогодні» | `src/js/search-dialog.js` — `showGlobalSearch` (режим `today`), `renderSearchResult` | `tests/e2e-global-search.js` — додавання знайденого завдання до «Сьогодні» |
 | КоГр | Кольорові групи у «Сьогодні» й «Завтра» | `src/js/ui.js` — `renderTasks` (відображення), `src/js/app-core.js` — `changeTodayLayout` (застосування змін до груп) | `tests/e2e-today-groups-ui.js` — створення та згортання групи у «Сьогодні», `tests/e2e-day-plans.js` — створення групи у «Завтра» та її збереження |
 | ПаВи | КП, видимі дії з вибраними завданнями | `src/js/projects.js` — `projectEls.dateSelected.addEventListener` і `projectEls.listSelected.addEventListener` | `tests/e2e-projects.js` — зміна дати з панелі виділення |
