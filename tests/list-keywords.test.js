@@ -74,9 +74,9 @@ test("each line has independent placement and schedule", () => {
   assert.equal(third.destination.sectionId, "calls");
 });
 
-function titleField() {
+function titleField(baseDate = () => null, baseTime = () => null) {
   const ctx = fixture();
-  for (const file of ["model", "title-parser"]) {
+  for (const file of ["model", "title-commands", "title-parser"]) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, "../src/js/" + file + ".js"), "utf8"), ctx);
   }
   Object.assign(ctx, {
@@ -87,7 +87,7 @@ function titleField() {
   const field = { value: "", addEventListener(name, callback) { this[name] = callback; }, focus() {}, dispatchEvent() {} };
   const mirror = { style: {}, append() {}, replaceChildren() {} };
   const dismiss = { addEventListener(name, callback) { this[name] = callback; } };
-  const recognition = ctx.createTitleDateField(field, mirror, dismiss, () => {});
+  const recognition = ctx.createTitleDateField(field, mirror, dismiss, () => {}, baseDate, baseTime);
   return { field, recognition, dismiss, ctx };
 }
 
@@ -123,6 +123,94 @@ test("a reminder phrase never becomes a deadline, even when its time has passed"
   const mixed = draft("Звіт завтра о 10 нагадай сьогодні о 8");
   assert.deepEqual([mixed.title, mixed.date, mixed.time, mixed.reminder], ["Звіт нагадай сьогодні о 8", "2026-09-04", "10:00", undefined]);
   assert.equal(draft("Звіт нагадай сьогодні о 11").reminder.at, "2026-09-03T11:00");
+});
+
+test("what follows «нагадай» is the reminder and the rest of the title keeps its deadline", () => {
+  // The clock of the fixture shows Thursday 2026-09-03 09:00.
+  const { field, recognition } = titleField();
+  const monday = "2026-09-07";
+  for (const [title, cleaned, date, time, reminder] of [
+    ["Звіт в понеділок о 12 нагадай за годину", "Звіт", monday, "12:00", 60],
+    ["Звіт в понеділок о 12 нагадай за два дні", "Звіт", monday, "12:00", 2880],
+    ["Звіт в понеділок о 12 нагадай через годину", "Звіт", monday, "12:00", "2026-09-03T10:00"],
+    ["Звіт в понеділок нагадай о 9", "Звіт", monday, null, `${monday}T09:00`],
+    ["Звіт в понеділок о 12 нагадай о 18", "Звіт", monday, "12:00", "2026-09-03T18:00"],
+    ["Звіт в понеділок о 12 нагадай в понеділок о 18", "Звіт", monday, "12:00", `${monday}T18:00`],
+    ["Звіт о 18 нагадай о 17", "Звіт", "2026-09-03", "18:00", "2026-09-03T17:00"],
+    ["Звіт сьогодні о 18 нагадай о 8", "Звіт нагадай о 8", "2026-09-03", "18:00", undefined],
+    ["Нагадай здати звіт завтра о 10", "здати звіт", null, null, "2026-09-04T10:00"],
+    ["Завтра о 10 нагадай здати звіт о 9", "здати звіт", "2026-09-04", "10:00", "2026-09-04T09:00"],
+    ["Завтра о 10 нагадай здати звіт за годину до терміну", "здати звіт", "2026-09-04", "10:00", 60],
+    ["Нагадати завтра Олені про звіт", "Нагадати Олені про звіт", "2026-09-04", null, undefined]
+  ]) {
+    field.value = title;
+    field.input();
+    const [draft] = recognition.prepare();
+    assert.deepEqual([draft.title, draft.date, draft.time, draft.reminder?.at || draft.reminder?.offsetMinutes],
+      [cleaned, date, time, reminder], title);
+  }
+});
+
+test("a reminder uses the deadline the task already has", () => {
+  const { field, recognition } = titleField(() => "2026-09-07", () => "12:00");
+  const reminder = value => { field.value = value; field.input(); return recognition.prepare()[0].reminder; };
+  assert.equal(reminder("Звіт нагадай о 9").at, "2026-09-07T09:00");
+  assert.equal(reminder("Звіт нагадай о 13").at, "2026-09-03T13:00");
+  assert.equal(reminder("Звіт нагадай за годину").offsetMinutes, 60);
+});
+
+test("a full stop or «крапка» separates commands and stays in ordinary text", () => {
+  const { field, recognition } = titleField();
+  for (const [title, cleaned] of [
+    ["Звіт завтра о 15. Нагадай, за дві години до терміну.", "Звіт"],
+    ["Звіт завтра о 15 крапка нагадай за годину крапка", "Звіт"],
+    ["Звіт. Завтра о 15. Нагадай о 9. Офіс", "Звіт"],
+    ["Звіт завтра. Нагадай о 9 здати Олені", "Звіт здати Олені"],
+    ["Звіт завтра. Нагадай о 9. Тривалість 1 година", "Звіт. Тривалість 1 година"],
+    ["Звіт завтра.", "Звіт."],
+    ["Оплатити 500 грн. завтра", "Оплатити 500 грн."],
+    ["Нагадай заплатити 500 грн. завтра", "заплатити 500 грн."],
+    ["Купити в ТОВ. Завтра зустріч", "Купити в ТОВ. зустріч"],
+    ["Зустріч о 12.30 завтра", "Зустріч о 12.30"],
+    ["Свято 24.12 нагадай завтра", "Свято 24.12"],
+    ["Школа ім. Шевченка завтра", "Школа ім. Шевченка"],
+    ["Поставити крапку в договорі завтра", "Поставити крапку в договорі"]
+  ]) {
+    field.value = title;
+    field.input();
+    assert.equal(recognition.prepare()[0].title, cleaned, title);
+  }
+});
+
+test("separated commands work in any order, before or after the title", () => {
+  // The clock of the fixture shows Thursday 2026-09-03 09:00.
+  const { field, recognition } = titleField();
+  for (const [title, date, time, reminder] of [
+    ["Нагадай у неділю о 9. Звіт у понеділок о 12", "2026-09-07", "12:00", "2026-09-06T09:00"],
+    ["Звіт. Нагадай за годину. Завтра о 15", "2026-09-04", "15:00", 60],
+    ["Звіт. Нагадай за годину. завтра о 15", "2026-09-04", "15:00", 60],
+    ["Звіт крапка нагадай за годину крапка завтра о 15", "2026-09-04", "15:00", 60],
+    ["Нагадай за годину. Завтра о 15. Звіт", "2026-09-04", "15:00", 60],
+    ["Нагадай за годину крапка завтра о 15 крапка Звіт", "2026-09-04", "15:00", 60],
+    ["Завтра о 15. Звіт. Нагадай за годину", "2026-09-04", "15:00", 60],
+    ["Офіс. Нагадай о 9. Звіт. У понеділок", "2026-09-07", null, "2026-09-07T09:00"]
+  ]) {
+    field.value = title;
+    field.input();
+    const [draft] = recognition.prepare();
+    assert.deepEqual([draft.title, draft.date, draft.time, draft.reminder.at || draft.reminder.offsetMinutes],
+      ["Звіт", date, time, reminder], title);
+  }
+});
+
+test("both marks of a split reminder phrase are dismissed together", () => {
+  const { field, recognition, dismiss } = titleField();
+  field.value = "Нагадай здати звіт завтра о 10";
+  field.input();
+  assert.equal(recognition.snapshot().spans.length, 2);
+  dismiss.click();
+  const [draft] = recognition.prepare();
+  assert.deepEqual([draft.title, draft.date, draft.reminder], [field.value, null, undefined]);
 });
 
 test("existing titles stay literal and pasted lines get separate destinations", () => {

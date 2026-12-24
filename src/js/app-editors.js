@@ -397,7 +397,7 @@ const quickTaskRecognition = createTitleDateField(els.quickTaskTitle, document.q
   quickTaskDate.dataset.time = value ? time || quickTaskBaseTime : "";
   quickTaskDate.textContent = value ? fullDateFormatter.format(dateFromValue(value)) + (quickTaskDate.dataset.time ? ` · ${quickTaskDate.dataset.time}` : "") : "Без дати";
   quickTaskDateError.hidden = true;
-}, () => quickTaskBaseDate);
+}, () => quickTaskBaseDate, () => quickTaskBaseTime);
 quickTaskDate.addEventListener("click", () => {
   editingProjectDate = editingSelectedTaskDates = false;
   openDatePicker(quickTaskDate.dataset.date, quickTaskDate.dataset.time);

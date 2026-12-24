@@ -226,7 +226,7 @@ function parseTitleTimes(title, normalized, dates) {
     const prefixed = /^(?:о|об)\s/iu.test(match[0]);
     if (numeric !== undefined && !prefixed && !period && !adjacentDate && title.trim() !== match[0]) continue;
     if (hour && /^\d+$/.test(hour) && !minute && !period &&
-        !/годин/iu.test(match[0]) && !adjacentDate && /^\s+\p{L}/u.test(title.slice(end))) continue;
+        !/годин/iu.test(match[0]) && !adjacentDate && /^\s+(?!(?:нагадай|крапка)(?![\p{L}\p{M}]))\p{L}/iu.test(title.slice(end))) continue;
     const value = hour?.toLowerCase().replace(/\s+/gu, " ");
     const minuteValue = minute?.toLowerCase().replace(/\s+/gu, " ");
     let h = numeric !== undefined ? Number(numeric) : /^\d+$/.test(value) ? Number(value) : hours.get(value);
@@ -241,15 +241,18 @@ function parseTitleTimes(title, normalized, dates) {
 }
 
 const REMINDER_WORD = "[\\p{L}\\p{M}\\p{N}_']";
-const REMINDER_PREFIX = new RegExp(`(?<!${REMINDER_WORD})(?:нагада(?:й|йте|ти)|нагадування)(?:\\s+мені)?\\s*[:,–—-]?\\s+`, "giu");
+const REMINDER_PREFIX = new RegExp(`(?<!${REMINDER_WORD})нагадай(?:\\s+мені)?\\s*[:,–—-]?\\s+`, "giu");
 const REMINDER_NUMBERS = new Map([["один", 1], ["одну", 1], ["два", 2], ["дві", 2], ["три", 3], ["чотири", 4], ["п'ять", 5],
   ["шість", 6], ["сім", 7], ["вісім", 8], ["дев'ять", 9], ["десять", 10], ["п'ятнадцять", 15], ["двадцять п'ять", 25],
   ["двадцять", 20], ["тридцять", 30], ["сорок п'ять", 45], ["сорок", 40], ["п'ятдесят", 50]]);
 const REMINDER_QUANTITY = "\\d{1,5}|" + [...REMINDER_NUMBERS.keys()].sort((a, b) => b.length - a.length).join("|").replaceAll(" ", "\\s+");
-const REMINDER_BEFORE_DUE = new RegExp("^за\\s+(?:(?<half>пів\\s*години)|(?<oneAndHalf>півтори\\s+години)|" +
+const REMINDER_LEAD = "за\\s+(?:(?<half>пів\\s*години)|(?<oneAndHalf>півтори\\s+години)|" +
   `(?:(?<amount>${REMINDER_QUANTITY})\\s+)?(?<unit>хвилин[уи]?|хв\\.?|годин[уи]?|год\\.?|день|дні|днів|дня|тиждень|тижні|тижнів)` +
-  `(?:\\s+(?:(?:і|й|та)\\s+)?(?<extra>${REMINDER_QUANTITY})\\s+(?:хвилин[уи]?|хв\\.?))?)` +
-  `\\s+до\\s+(?:терміну|дедлайну|строку)(?!${REMINDER_WORD})`, "iu");
+  `(?:\\s+(?:(?:і|й|та)\\s+)?(?<extra>${REMINDER_QUANTITY})\\s+(?:хвилин[уи]?|хв\\.?))?)`;
+const REMINDER_DUE_WORD = `\\s+до\\s+(?:терміну|дедлайну|строку)(?!${REMINDER_WORD})`;
+// «За годину» right after «нагадай» may omit «до терміну». Further on, the title needs the full phrase.
+const REMINDER_BEFORE_DUE = new RegExp(`^${REMINDER_LEAD}(?<due>${REMINDER_DUE_WORD})?(?!${REMINDER_WORD})`, "iu");
+const REMINDER_LATER_BEFORE_DUE = new RegExp(`(?<!${REMINDER_WORD})${REMINDER_LEAD}${REMINDER_DUE_WORD}`, "iu");
 const REMINDER_CLOCK = new RegExp(`^(?:(?:о|об)\\s+)?\\d{1,2}:\\d{2}(?!${REMINDER_WORD}|[:.,]\\d)|^(?:о|об)\\s+\\d{1,2}(?!${REMINDER_WORD}|[:.,]\\d)`, "iu");
 
 function reminderOffsetFromMatch({ half, oneAndHalf, amount, unit, extra }) {
@@ -262,36 +265,68 @@ function reminderOffsetFromMatch({ half, oneAndHalf, amount, unit, extra }) {
 }
 
 /**
+ * Find the time of a reminder in the text after «нагадай».
+ * It may follow some words of the title: «нагадай здати звіт завтра о 10».
+ */
+function findReminderTime(tail, referenceDate, referenceTime) {
+  const leading = tail.match(REMINDER_BEFORE_DUE);
+  if (leading) return { start: 0, end: leading[0].length, before: leading.groups };
+  const spans = parseTitleDate(tail, referenceDate, referenceTime).spans;
+  const adjacent = spans.find(span => span.start === 0) || tail.match(REMINDER_CLOCK);
+  if (adjacent) return { start: 0, end: adjacent.end ?? adjacent[0].length };
+  const later = tail.match(REMINDER_LATER_BEFORE_DUE);
+  const found = [...(later ? [{ start: later.index, end: later.index + later[0].length, before: later.groups }] : []),
+    ...spans.map(({ start, end }) => ({ start, end }))].sort((a, b) => a.start - b.start || b.end - a.end)[0];
+  // A separator closes the reminder, so the date after it is another command.
+  return found && !titleSeparatorBefore(tail.slice(0, found.start), tail.slice(found.start)) ? found : null;
+}
+
+/** A time without a day means the day of the deadline, unless the deadline comes earlier that day. */
+function reminderPhraseMoment(phrase, referenceDate, referenceTime, defaultTime, due) {
+  const now = `${referenceDate}T${referenceTime}`;
+  const nearest = parseTitleDate(phrase, referenceDate, referenceTime);
+  if (!nearest.date) return null;
+  let date = nearest.date;
+  if (nearest.time && due.date && due.date >= referenceDate && !(due.time && nearest.time > due.time)) {
+    // The base date changes the result only when the phrase names no day.
+    date = parseTitleDate(phrase, referenceDate, referenceTime, [], due.date).date;
+  }
+  const at = `${date}T${nearest.time || defaultTime}`;
+  return at > now ? { kind: "at", at } : null;
+}
+
+/**
  * Find «Нагадай …» phrases. Their inner dates and times never become a deadline.
  * Each span carries `reminder`: { kind: "at", at } or { kind: "before-due", offsetMinutes }.
  * It is null when the phrase cannot set a reminder, for example when its time has passed.
+ * When title words stand between «нагадай» and its time, two spans share one `reminder` and `phrase`.
+ * `ignored` and `base` give the literal parts of the title and the deadline the task already has.
  */
-function parseTitleReminders(title, referenceDate, referenceTime = "00:00", defaultTime = "10:00") {
+function parseTitleReminders(title, referenceDate, referenceTime = "00:00", defaultTime = "10:00", ignored = [], base = {}) {
   const normalized = title.replace(/[’ʼ‘]/g, "'");
-  const spans = [];
-  for (const match of normalized.matchAll(REMINDER_PREFIX)) {
-    let start = match.index;
-    const tailStart = start + match[0].length;
-    const tail = normalized.slice(tailStart);
-    const relative = tail.match(REMINDER_BEFORE_DUE);
-    let length;
-    let reminder;
-    if (relative) {
-      const offsetMinutes = reminderOffsetFromMatch(relative.groups);
-      length = relative[0].length;
-      reminder = offsetMinutes < 1 || offsetMinutes > 366 * 1440 ? null : { kind: "before-due", offsetMinutes };
+  const prefixes = [...normalized.matchAll(REMINDER_PREFIX)];
+  const found = prefixes.flatMap((match, index) => {
+    const tailStart = match.index + match[0].length;
+    const time = findReminderTime(normalized.slice(tailStart, prefixes[index + 1]?.index), referenceDate, referenceTime);
+    if (!time) return [];
+    const [start, end] = [tailStart + time.start, tailStart + time.end];
+    const parts = time.start ? [[match.index, match.index + match[0].trimEnd().length], [start, end]] : [[match.index, end]];
+    return [{ before: time.before, phrase: normalized.slice(start, end), parts: parts.map(([start, end]) => ({ start, end })) }];
+  });
+  if (!found.length) return [];
+  const deadline = parseTitleDate(title, referenceDate, referenceTime, [...ignored, ...found.flatMap(item => item.parts)], base.date);
+  const due = deadline.date ? deadline : base;
+  return found.flatMap(({ before, phrase, parts }, index) => {
+    let reminder = null;
+    // Without a deadline «за годину» can only count from now, as «через годину» does.
+    if (before && (before.due !== undefined || due.date || !parseTitleDate(phrase, referenceDate, referenceTime).date)) {
+      const offsetMinutes = reminderOffsetFromMatch(before);
+      if (offsetMinutes >= 1 && offsetMinutes <= 366 * 1440) reminder = { kind: "before-due", offsetMinutes };
     } else {
-      const found = parseTitleDate(tail, referenceDate, referenceTime).spans.find(span => span.start === 0);
-      length = found ? found.end : tail.match(REMINDER_CLOCK)?.[0].length;
-      if (!length) continue;
-      // Parse the phrase alone, so that a later date in the title does not affect it.
-      const { date, time } = parseTitleDate(tail.slice(0, length), referenceDate, referenceTime);
-      const at = `${date}T${time || defaultTime}`;
-      reminder = date && at > `${referenceDate}T${referenceTime}` ? { kind: "at", at } : null;
+      reminder = reminderPhraseMoment(phrase, referenceDate, referenceTime, defaultTime, due);
     }
-    const end = tailStart + length;
-    if (!title.slice(end).trim()) start -= normalized.slice(0, start).match(/\s*[,;]\s*$/u)?.[0].length || 0;
-    spans.push({ start, end, text: title.slice(start, end), reminder });
-  }
-  return spans;
+    const last = parts.at(-1);
+    if (!title.slice(last.end).trim()) parts[0].start -= normalized.slice(0, parts[0].start).match(/\s*[,;]\s*$/u)?.[0].length || 0;
+    return parts.map(({ start, end }) => ({ start, end, text: title.slice(start, end), reminder, ...(parts.length > 1 && { phrase: index }) }));
+  });
 }
