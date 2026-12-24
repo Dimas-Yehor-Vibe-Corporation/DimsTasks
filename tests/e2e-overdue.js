@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const { spawn } = require("node:child_process");
 const { chromium } = require("playwright");
+const { waitInPage } = require("./e2e-helper");
 
 const python = "C:/Users/38066/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/python.exe";
 const chrome = "C:/Program Files/Google/Chrome/Application/chrome.exe";
@@ -81,7 +82,7 @@ async function dbOperation(page, operation, payload) {
   await page.click("#main-menu-open");
   await page.click("#settings-open");
   await page.locator("#return-overdue-toggle").check();
-  await page.waitForFunction(async () => {
+  await waitInPage(page, async () => {
     const request = indexedDB.open("dims-tasks-db", 3);
     const db = await new Promise(resolve => { request.onsuccess = () => resolve(request.result); });
     const get = db.transaction("tasks", "readonly").objectStore("tasks").get("late-a");

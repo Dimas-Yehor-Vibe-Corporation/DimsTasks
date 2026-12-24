@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { openTestApp } = require('./e2e-helper');
+const { openTestApp, waitInPage } = require('./e2e-helper');
 (async () => {
   const { browser, page, errors } = await openTestApp();
   page.setDefaultTimeout(10000);
@@ -75,7 +75,7 @@ const { openTestApp } = require('./e2e-helper');
     const target = await header(createdId).boundingBox();
     await page.mouse.move(target.x + 30, target.y + target.height - 1, { steps: 10 });
     await page.mouse.up();
-    await page.waitForFunction(async id => (await projectDb.all()).find(project => project.id === activeProjectId).projectSections[0].id === id, createdId);
+    await waitInPage(page, async id => (await projectDb.all()).find(project => project.id === activeProjectId).projectSections[0].id === id, createdId);
     await page.click('#project-section-rename');
     await page.fill('#project-section-rename-input', 'Скасована назва');
     await page.click('#project-section-action-cancel');
@@ -135,7 +135,7 @@ const { openTestApp } = require('./e2e-helper');
     await page.mouse.down();
     await page.mouse.move(below.x + 30, below.y + below.height, { steps: 12 });
     await page.mouse.up();
-    await page.waitForFunction(async () => (await projectDb.all()).find(project => project.id === activeProjectId).projectSections[0].id === 'existing');
+    await waitInPage(page, async () => (await projectDb.all()).find(project => project.id === activeProjectId).projectSections[0].id === 'existing');
     assert.deepEqual(await page.evaluate(() => projects.find(project => project.id === activeProjectId).projectSections.map(section => section.id)), ['existing',createdId,thirdId]);
     await page.screenshot({ path: 'D:/Downloads/dimstasks-project-sections-kp.png' });
     await page.click('#project-section-dissolve');

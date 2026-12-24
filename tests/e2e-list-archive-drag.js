@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const { openTestApp } = require("./e2e-helper");
+const { openTestApp, waitInPage } = require("./e2e-helper");
 
 (async () => {
   const { browser, page, errors } = await openTestApp();
@@ -30,7 +30,7 @@ const { openTestApp } = require("./e2e-helper");
       await placeholder.waitFor();
     }
     async function groupOrder(archived, ids) {
-      await page.waitForFunction(async ({ archived, ids }) =>
+      await waitInPage(page, async ({ archived, ids }) =>
         (await listDb.all()).filter(list => list.kind === "regular" && isListArchived(list) === archived)
           .sort(compareLists).map(list => list.id).join() === ids.join(), { archived, ids });
       const rows = menu.locator(`[data-list-kind="regular"][data-list-archived="${archived}"]`);

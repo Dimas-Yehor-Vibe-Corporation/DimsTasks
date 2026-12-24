@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const { openTestApp } = require("./e2e-helper");
+const { openTestApp, waitInPage } = require("./e2e-helper");
 
 (async () => {
   const { browser, page, errors } = await openTestApp({ executablePath: null, fixedTime: new Date().setHours(10, 0, 0, 0) });
@@ -12,7 +12,7 @@ const { openTestApp } = require("./e2e-helper");
   const open = async () => { await page.click("#add-task-btn"); await title.waitFor(); };
   const save = async () => { await title.press("Enter"); await modal.waitFor({ state: "hidden" }); };
   const record = async (text, dueDate, dueTime = null) => {
-    await page.waitForFunction(async ({ text, dueDate, dueTime }) => (await taskDb.all()).some(task => task.title === text && task.dueDate === dueDate && task.dueTime === dueTime), { text, dueDate, dueTime });
+    await waitInPage(page, async ({ text, dueDate, dueTime }) => (await taskDb.all()).some(task => task.title === text && task.dueDate === dueDate && task.dueTime === dueTime), { text, dueDate, dueTime });
   };
   try {
     await page.click("#nav-inbox");

@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const { openTestApp } = require("./e2e-helper");
+const { openTestApp, waitInPage } = require("./e2e-helper");
 
 (async () => {
   const { browser, page, errors } = await openTestApp({ fixedTime: new Date(2026, 11, 17, 7) });
@@ -91,7 +91,7 @@ const { openTestApp } = require("./e2e-helper");
     await openSettings();
     assert.equal(await toggle.isChecked(), true);
     await toggle.uncheck();
-    await page.waitForFunction(async () => (await appDb.get("settings", WORKFLOW_SETTINGS_ID))?.showEarliestGroupTime === false);
+    await waitInPage(page, async () => (await appDb.get("settings", WORKFLOW_SETTINGS_ID))?.showEarliestGroupTime === false);
     await time.waitFor({ state: "detached" });
     await page.click("#settings-close");
     await page.click('#main-menu-open[aria-expanded="true"]');
@@ -101,7 +101,7 @@ const { openTestApp } = require("./e2e-helper");
     await openSettings();
     assert.equal(await toggle.isChecked(), false);
     await toggle.check();
-    await page.waitForFunction(async () => (await appDb.get("settings", WORKFLOW_SETTINGS_ID))?.showEarliestGroupTime === true);
+    await waitInPage(page, async () => (await appDb.get("settings", WORKFLOW_SETTINGS_ID))?.showEarliestGroupTime === true);
     await time.filter({ hasText: "09:45" }).waitFor({ state: "attached" });
     await page.click("#settings-close");
     await page.click('#main-menu-open[aria-expanded="true"]');

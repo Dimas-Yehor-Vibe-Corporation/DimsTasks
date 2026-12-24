@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const { openTestApp, seedProjectSections, holdProjectSection } = require("./e2e-helper");
+const { openTestApp, seedProjectSections, holdProjectSection, waitInPage } = require("./e2e-helper");
 
 (async () => {
   const { browser, page, errors } = await openTestApp();
@@ -28,7 +28,7 @@ const { openTestApp, seedProjectSections, holdProjectSection } = require("./e2e-
     await page.click("#main-menu-open");
     await page.click("#settings-open");
     await page.check("#project-preview-toggle");
-    await page.waitForFunction(async () => (await settingsDb.projectPreview()) === true);
+    await waitInPage(page, async () => (await settingsDb.projectPreview()) === true);
     await page.reload({ waitUntil: "networkidle" });
     await page.click("#main-menu-open");
     await page.click("#settings-open");

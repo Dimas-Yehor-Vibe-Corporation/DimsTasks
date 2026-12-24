@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const { readFile } = require("node:fs/promises");
-const { openTestApp } = require("./e2e-helper");
+const { openTestApp, waitInPage } = require("./e2e-helper");
 
 const title = "ПРИВАТНЕ_SYNTH_TASK_7049";
 const listTitle = "ПРИВАТНЕ_SYNTH_LIST_3915";
@@ -43,7 +43,7 @@ async function readStoredJournal(page) {
     assert.equal(moved.listId, listId);
     assert.equal(await row.count(), 0);
     await page.waitForFunction(() => document.querySelector("#task-list-options").hidden);
-    await page.waitForFunction(async () => {
+    await waitInPage(page, async () => {
       const stored = await new Promise((resolve, reject) => {
         const request = indexedDB.open("dims-tasks-diagnostics", 1);
         request.onerror = () => reject(request.error);
@@ -102,7 +102,7 @@ async function readStoredJournal(page) {
     await other.waitForFunction(() => typeof diagnostics === "object");
     await page.selectOption("#diagnostics-retention", "0");
     await page.locator("#diagnostics-coverage").filter({ hasText: "Журнал вимкнено" }).waitFor();
-    await other.waitForFunction(async () => {
+    await waitInPage(other, async () => {
       diagnostics.start("task.synthetic");
       const report = await diagnostics.report();
       return diagnostics.hours() === 0 && report.count === 0;

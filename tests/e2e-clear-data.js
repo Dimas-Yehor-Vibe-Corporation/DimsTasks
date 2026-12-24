@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const { openTestApp } = require("./e2e-helper");
+const { openTestApp, waitInPage } = require("./e2e-helper");
 
 (async () => {
   const { browser, page, errors } = await openTestApp();
@@ -28,7 +28,7 @@ const { openTestApp } = require("./e2e-helper");
     assert.deepEqual((await page.evaluate(() => taskDb.all())).map(task => task.id), ["active"]);
     assert.equal(await page.locator("#toast").evaluate(element => element.style.getPropertyValue("--toast-duration")), "3000ms");
     await page.click("#toast-action");
-    await page.waitForFunction(async () => (await taskDb.all()).length === 2);
+    await waitInPage(page, async () => (await taskDb.all()).length === 2);
 
     await page.click("#clear-data-open");
     await page.uncheck("#clear-completed");
@@ -36,14 +36,14 @@ const { openTestApp } = require("./e2e-helper");
     await page.check("#clear-projects");
     await page.fill("#clear-data-phrase", "так, видалити");
     await page.click("#clear-data-confirm");
-    await page.waitForFunction(async () => (await listDb.all()).length === 1 && (await projectDb.all()).length === 0);
+    await waitInPage(page, async () => (await listDb.all()).length === 1 && (await projectDb.all()).length === 0);
     const detached = await page.evaluate(async () => ({ tasks: await taskDb.all(), theme: await settingsDb.theme() }));
     assert.equal(detached.tasks.length, 2);
     assert.equal(detached.tasks.find(task => task.id === "active").listId, "system-list-inbox");
     assert.equal(detached.tasks.find(task => task.id === "active").projectId, null);
     assert.equal(detached.theme, "dark");
     await page.click("#toast-action");
-    await page.waitForFunction(async () => (await projectDb.all()).length === 1);
+    await waitInPage(page, async () => (await projectDb.all()).length === 1);
 
     await page.click("#clear-data-open");
     for (const id of ["#clear-active", "#clear-lists", "#clear-projects", "#clear-settings"]) await page.check(id);
@@ -55,7 +55,7 @@ const { openTestApp } = require("./e2e-helper");
     assert.equal(await page.locator("#clear-data-confirm").isEnabled(), false);
     await page.fill("#clear-data-phrase", "так, видалити");
     await page.click("#clear-data-confirm");
-    await page.waitForFunction(async () => (await taskDb.all()).length === 0 && !document.querySelector("#clear-data-dialog").open);
+    await waitInPage(page, async () => (await taskDb.all()).length === 0 && !document.querySelector("#clear-data-dialog").open);
     const empty = await page.evaluate(async () => ({ lists: await listDb.all(), projects: await projectDb.all(), theme: await settingsDb.theme() }));
     assert.deepEqual(empty.lists.map(item => item.id), ["system-list-inbox"]);
     assert.equal(empty.projects.length, 0);

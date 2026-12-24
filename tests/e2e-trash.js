@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const { openTestApp } = require("./e2e-helper");
+const { openTestApp, waitInPage } = require("./e2e-helper");
 
 (async () => {
   const { browser, page, errors } = await openTestApp({ initScript: () => {
@@ -28,7 +28,7 @@ const { openTestApp } = require("./e2e-helper");
   page.setDefaultTimeout(8000);
   const waitReady = () => page.waitForFunction(() => Boolean(history.state?.dimsTasksNavigation));
   const byTitle = title => page.locator("#trash-list button").filter({ hasText: title });
-  const waitTask = (id, present = true) => page.waitForFunction(async ([id, present]) =>
+  const waitTask = (id, present = true) => waitInPage(page, async ([id, present]) =>
     Boolean(await appDb.get("tasks", id)) === present, [id, present]);
   const settings = async () => {
     if (!await page.locator("#settings-screen").isVisible()) {

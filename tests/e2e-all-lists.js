@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const { openTestApp } = require("./e2e-helper");
+const { openTestApp, waitInPage } = require("./e2e-helper");
 
 async function scenario(desktop) {
   const { browser, page, errors } = await openTestApp();
@@ -94,7 +94,7 @@ async function scenario(desktop) {
     await page.waitForFunction(() => selectedListIds.size === 1);
     await page.mouse.move(first.x + 12, first.y + 8, { steps: 12 });
     await page.mouse.up();
-    await page.waitForFunction(async () => (await listDb.all()).find(l => l.id === "test-1").position < (await listDb.all()).find(l => l.id === "test-0").position);
+    await waitInPage(page, async () => (await listDb.all()).find(l => l.id === "test-1").position < (await listDb.all()).find(l => l.id === "test-0").position);
     await page.reload();
     await open();
     assert.equal(await rows.first().getAttribute("data-list-id"), "test-1", JSON.stringify(await page.evaluate(() => lists.filter(l => ["test-1", "test-0"].includes(l.id)))));
@@ -102,13 +102,13 @@ async function scenario(desktop) {
     if (desktop) {
       const control = page.locator("#all-lists-columns");
       await control.selectOption("3");
-      await page.waitForFunction(async () => await settingsDb.allListsColumns() === 3);
+      await waitInPage(page, async () => await settingsDb.allListsColumns() === 3);
       assert.equal(await columns(), 3);
       var positions = await rows.evaluateAll(elements => elements.filter(el => el.dataset.listArchived === "false").map(el => ({ x: el.offsetLeft, y: el.offsetTop })));
       assert.equal(positions[0].x, positions[1].x);
       assert.ok(positions[0].y < positions[1].y);
       await nav.locator(".list-archive-trigger").click();
-      await page.waitForFunction(async () => !(await settingsDb.listArchiveExpansion()).allLists);
+      await waitInPage(page, async () => !(await settingsDb.listArchiveExpansion()).allLists);
       await page.reload();
       await open();
       assert.equal(await control.inputValue(), "3");
@@ -120,7 +120,7 @@ async function scenario(desktop) {
       const view = page.locator("#all-lists-view");
       assert.equal(await view.inputValue(), "stacked");
       await view.selectOption("active-left");
-      await page.waitForFunction(async () => await settingsDb.allListsView() === "active-left");
+      await waitInPage(page, async () => await settingsDb.allListsView() === "active-left");
       await page.waitForFunction(() => document.querySelector("#main-menu-lists").classList.contains("all-lists-split"));
       const archiveColumns = () => nav.locator(".list-archive-items").evaluate(el => getComputedStyle(el).gridTemplateColumns.split(" ").length);
       assert.equal(await columns(), 1);
@@ -145,7 +145,7 @@ async function scenario(desktop) {
         if (cancel) await page.keyboard.press("Escape");
         await page.mouse.up();
         await page.locator(".list-drag-preview").waitFor({ state: "detached" });
-        if (!cancel) await page.waitForFunction(async ({ source, target, archived }) => {
+        if (!cancel) await waitInPage(page, async ({ source, target, archived }) => {
           const records = await listDb.all();
           const moved = records.find(list => list.id === `test-${source}`);
           const next = records.find(list => list.id === `test-${target}`);
@@ -186,17 +186,17 @@ async function scenario(desktop) {
       assert.equal(await nav.evaluate(el => el.classList.contains("all-lists-split")), false);
       await control.selectOption("3");
       await view.selectOption("stacked");
-      await page.waitForFunction(async () => await settingsDb.allListsView() === "stacked");
+      await waitInPage(page, async () => await settingsDb.allListsView() === "stacked");
       assert.equal(await columns(), 3);
       assert.equal(await archiveColumns(), 3);
       await control.selectOption("0");
-      await page.waitForFunction(async () => await settingsDb.allListsColumns() === 0);
+      await waitInPage(page, async () => await settingsDb.allListsColumns() === 0);
       assert.equal(await page.locator("#desktop-nav-lists [data-list-id]").first().getAttribute("data-list-id"), "test-1");
     } else {
       assert.equal(await page.locator("#all-lists-columns").isVisible(), false);
       const view = page.locator("#all-lists-view");
       await view.selectOption("active-left");
-      await page.waitForFunction(async () => await settingsDb.allListsView() === "active-left");
+      await waitInPage(page, async () => await settingsDb.allListsView() === "active-left");
       assert.equal(await columns(), 1);
       assert.equal(await nav.evaluate(el => el.scrollWidth <= el.clientWidth), true);
       await page.reload();

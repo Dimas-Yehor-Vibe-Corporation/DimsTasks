@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const { openTestApp } = require("./e2e-helper");
+const { openTestApp, waitInPage } = require("./e2e-helper");
 
 (async () => {
   const { browser, page, errors } = await openTestApp();
@@ -35,7 +35,7 @@ const { openTestApp } = require("./e2e-helper");
     const listOption = (menu, id) => menu.locator(`[data-list-id="${id}"]`);
     const sectionOption = (menu, id) => menu.locator(`[data-section-id="${id}"]`);
     const read = () => page.evaluate(async () => Object.fromEntries((await taskDb.all()).map(task => [task.id, task])));
-    const waitForMove = (id, listId, sectionId) => page.waitForFunction(async ({ id, listId, sectionId }) => {
+    const waitForMove = (id, listId, sectionId) => waitInPage(page, async ({ id, listId, sectionId }) => {
       const task = (await taskDb.all()).find(task => task.id === id);
       return task?.listId === listId && task.sectionId === sectionId;
     }, { id, listId, sectionId });

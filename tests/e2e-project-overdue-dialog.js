@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const { openTestApp } = require("./e2e-helper");
+const { openTestApp, waitInPage } = require("./e2e-helper");
 
 (async () => {
   const { browser, page, errors } = await openTestApp();
@@ -34,17 +34,17 @@ const { openTestApp } = require("./e2e-helper");
     await dialog.waitFor({ state: "visible" });
     await page.locator("#project-overdue-clear").click();
     await dialog.waitFor({ state: "hidden" });
-    await page.waitForFunction(async () => (await taskDb.all()).filter(task => ["overdue-a", "overdue-b"].includes(task.id)).every(task => task.dueDate === null && task.dueTime === null));
+    await waitInPage(page, async () => (await taskDb.all()).filter(task => ["overdue-a", "overdue-b"].includes(task.id)).every(task => task.dueDate === null && task.dueTime === null));
     assert.equal(await page.evaluate(async () => (await taskDb.all()).find(task => task.id === "future").dueDate !== null), true);
     assert.equal(await page.evaluate(async () => (await taskDb.all()).find(task => task.id === "done").status), "completed");
     await page.locator("#toast-action").click();
-    await page.waitForFunction(async () => (await taskDb.all()).filter(task => ["overdue-a", "overdue-b"].includes(task.id)).every(task => task.dueDate !== null));
+    await waitInPage(page, async () => (await taskDb.all()).filter(task => ["overdue-a", "overdue-b"].includes(task.id)).every(task => task.dueDate !== null));
 
     await page.locator("#project-back").click();
     await card.click();
     await dialog.waitFor({ state: "visible" });
     await page.locator("#project-overdue-clear").click();
-    await page.waitForFunction(async () => (await taskDb.all()).filter(task => ["overdue-a", "overdue-b"].includes(task.id)).every(task => task.dueDate === null));
+    await waitInPage(page, async () => (await taskDb.all()).filter(task => ["overdue-a", "overdue-b"].includes(task.id)).every(task => task.dueDate === null));
     await page.reload({ waitUntil: "networkidle" });
     await page.locator("#nav-projects").click();
     await card.click();
@@ -61,14 +61,14 @@ const { openTestApp } = require("./e2e-helper");
     await card.click();
     await dialog.waitFor({ state: "visible" });
     await page.locator("#project-overdue-delete").click();
-    await page.waitForFunction(async () => (await taskDb.all()).filter(task => ["overdue-a", "overdue-b"].includes(task.id)).length === 0);
+    await waitInPage(page, async () => (await taskDb.all()).filter(task => ["overdue-a", "overdue-b"].includes(task.id)).length === 0);
     await page.locator("#toast-action").click();
-    await page.waitForFunction(async () => (await taskDb.all()).filter(task => ["overdue-a", "overdue-b"].includes(task.id)).length === 2);
+    await waitInPage(page, async () => (await taskDb.all()).filter(task => ["overdue-a", "overdue-b"].includes(task.id)).length === 2);
     await page.locator("#project-back").click();
     await card.click();
     await dialog.waitFor({ state: "visible" });
     await page.locator("#project-overdue-delete").click();
-    await page.waitForFunction(async () => (await taskDb.all()).filter(task => ["overdue-a", "overdue-b"].includes(task.id)).length === 0);
+    await waitInPage(page, async () => (await taskDb.all()).filter(task => ["overdue-a", "overdue-b"].includes(task.id)).length === 0);
     await page.reload({ waitUntil: "networkidle" });
     await page.locator("#nav-projects").click();
     await card.click();

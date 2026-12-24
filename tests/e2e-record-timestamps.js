@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const { openTestApp } = require("./e2e-helper");
+const { openTestApp, waitInPage } = require("./e2e-helper");
 
 (async () => {
   const { browser, page, errors } = await openTestApp();
@@ -33,7 +33,7 @@ const { openTestApp } = require("./e2e-helper");
     assert.match(await page.locator("#task-timestamps").innerText(), /3 години тому/);
     await page.click("#task-editor-back");
     await card("Зміна часу").locator(".toggle").click();
-    await page.waitForFunction(async () => (await taskDb.all()).some(task => task.title === "Зміна часу" && task.completedAt));
+    await waitInPage(page, async () => (await taskDb.all()).some(task => task.title === "Зміна часу" && task.completedAt));
     await page.evaluate(async () => {
       const task = (await taskDb.all()).find(item => item.title === "Зміна часу");
       await taskDb.edit({ ...task, status: "active", completedAt: null, updatedAt: nowIso() }, task);

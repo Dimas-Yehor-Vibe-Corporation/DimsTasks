@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const { openTestApp } = require("./e2e-helper");
+const { openTestApp, waitInPage } = require("./e2e-helper");
 
 (async () => {
   const { browser, page, errors } = await openTestApp();
@@ -30,7 +30,7 @@ const { openTestApp } = require("./e2e-helper");
     await page.mouse.move(source.x + source.width / 2, source.y + source.height + 10, { steps: 2 });
     await page.mouse.move(source.x + source.width / 2, orange.y + orange.height - 2, { steps: 5 });
     await page.mouse.up();
-    await page.waitForFunction(async () => (await appDb.get("settings", dayPlanId(localDateValue()))).items.at(-1)?.id === "blue");
+    await waitInPage(page, async () => (await appDb.get("settings", dayPlanId(localDateValue()))).items.at(-1)?.id === "blue");
     let layout = await page.evaluate(() => appDb.get("settings", dayPlanId(localDateValue())));
     assert.deepEqual(layout.items.map(item => item.id), ["outer-c", "orange", "blue"]);
     await page.reload({ waitUntil: "networkidle" });
@@ -47,7 +47,7 @@ const { openTestApp } = require("./e2e-helper");
     const blueTarget = await page.locator('.today-group[data-group-id="blue"]').boundingBox();
     await page.mouse.move(taskSource.x + taskSource.width / 2, blueTarget.y + 2, { steps: 5 });
     await page.mouse.up();
-    await page.waitForFunction(async () => (await appDb.get("settings", dayPlanId(localDateValue()))).items[0]?.id === "orange");
+    await waitInPage(page, async () => (await appDb.get("settings", dayPlanId(localDateValue()))).items[0]?.id === "orange");
     assert.deepEqual((await page.evaluate(() => appDb.get("settings", dayPlanId(localDateValue())))).items.map(item => item.id), ["orange", "outer-c", "blue"]);
 
     await page.evaluate(() => { clearTaskSelection(); selectTodayGroup("blue"); });
@@ -58,7 +58,7 @@ const { openTestApp } = require("./e2e-helper");
     await page.click("#rename-selected-group");
     await page.fill("#today-group-rename-input", "Мої справи");
     await page.locator("#today-group-rename-form button[type=submit]").click();
-    await page.waitForFunction(async () => (await appDb.get("settings", dayPlanId(localDateValue()))).groups.find(group => group.id === "blue")?.title === "Мої справи");
+    await waitInPage(page, async () => (await appDb.get("settings", dayPlanId(localDateValue()))).groups.find(group => group.id === "blue")?.title === "Мої справи");
     assert.match(await page.locator('.today-group[data-group-id="blue"] .today-group-heading').innerText(), /Мої справи/);
     await page.reload({ waitUntil: "networkidle" });
     await page.click("#nav-today");
