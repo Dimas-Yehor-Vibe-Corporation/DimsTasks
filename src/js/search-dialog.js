@@ -27,6 +27,10 @@ const searchOverlays = [els.toast, els.taskRestoreGroupBackdrop].map(element => 
   element, anchor: element.nextElementSibling, parent: element.parentElement
 }));
 
+function isQuickSearch() {
+  return ["today", "upcoming"].includes(globalSearch.mode);
+}
+
 function openSearchDialogMode() {
   return globalSearch.dialog.open ? globalSearch.mode : null;
 }
@@ -79,7 +83,7 @@ function globalSearchEntries() {
   const date = localDateValue();
   const sources = [tasks, lists, projects, date, globalSearch.mode];
   if (globalSearch.prepared && sources.every((source, i) => source === globalSearch.sources[i])) return globalSearch.prepared;
-  const listNames = new Map(lists.map(list => [list.id, list.title]));
+  const listNames = new Map(lists.map(list => [list.id, displayListTitle(list)]));
   const archivedListIds = new Set(lists.filter(isListArchived).map(list => list.id));
   const projectNames = new Map(projects.map(project => [project.id, project.title]));
   const activeProjectIds = new Set(projects.filter(project => project.status === "active").map(project => project.id));
@@ -92,7 +96,7 @@ function globalSearchEntries() {
     id: project.id, title: project.title, type: "project", description: project.description || "",
     completed: project.status === "completed", meta: project.status === "completed" ? "Проєкт · Завершено" : "Проєкт"
   });
-  for (const task of globalSearch.mode === "global" ? tasks : visibleProjectTasks(tasks, projects)) {
+  for (const task of !isQuickSearch() ? tasks : visibleProjectTasks(tasks, projects)) {
     if (task.status === "archived") continue;
     if (quickToday && (task.status !== "active" || isTaskInDayPlan(task, date, date))) continue;
     if (globalSearch.mode === "upcoming" && (task.status !== "active" || isTaskCompleted(task))) continue;
@@ -124,8 +128,12 @@ function updateGlobalSearch({ reset = false, invalidate = false, diagnosticOp = 
     globalSearch.limit = 30;
     globalSearch.scroll.scrollTop = 0;
   }
+  if (globalSearch.mode === "duplicates") {
+    updateDuplicateSearch();
+    return;
+  }
   const query = globalSearch.input.value;
-  const quick = globalSearch.mode !== "global";
+  const quick = isQuickSearch();
   const ready = searchWords(query).some(word => word.value.length >= 2);
   const results = ready ? searchEntries(globalSearchEntries(), query, {
     type: quick ? "task" : globalSearch.type, includeCompleted: !quick && globalSearch.completed.checked,
@@ -229,10 +237,13 @@ function showGlobalSearch({ reset = false, mode = "global" } = {}) {
   if (globalSearch.dialog.open) return;
   globalSearch.mode = mode;
   globalSearch.targetDate = mode === "upcoming" ? upcomingDate : null;
-  globalSearch.dialog.classList.toggle("quick-search", mode !== "global");
+  globalSearch.dialog.classList.toggle("quick-search", isQuickSearch());
+  globalSearch.dialog.classList.toggle("duplicate-search", mode === "duplicates");
+  duplicates.open.hidden = mode !== "global";
+  duplicates.controls.hidden = mode !== "duplicates";
   globalSearch.dialog.querySelector("h2").textContent = globalSearch.targetDate
     ? `Додати на ${readableDueDate(globalSearch.targetDate)}`
-    : mode === "today" ? "Додати до «Сьогодні»" : "Пошук";
+    : mode === "today" ? "Додати до «Сьогодні»" : mode === "duplicates" ? "Дублікати" : "Пошук";
   if (reset) {
     globalSearch.input.value = "";
     globalSearch.completed.checked = false;
@@ -262,12 +273,20 @@ function hideGlobalSearch() {
   globalSearch.dialog.close();
 }
 
+function switchSearchMode(mode) {
+  hideGlobalSearch();
+  globalSearch.limit = 30;
+  globalSearch.scrollTop = 0;
+  showGlobalSearch({ mode });
+}
+
 function closeGlobalSearch() {
   if (!els.taskRestoreGroupBackdrop.hidden) {
     resolveDeletedTaskRestore(false);
     return;
   }
-  hideGlobalSearch();
+  if (globalSearch.mode === "duplicates") switchSearchMode("global");
+  else hideGlobalSearch();
   recordMobileNavigation();
 }
 
@@ -322,7 +341,7 @@ globalSearch.dialog.addEventListener("cancel", event => {
   closeGlobalSearch();
 });
 globalSearch.dialog.addEventListener("click", event => {
-  if (globalSearch.mode === "global" || event.target !== globalSearch.dialog) return;
+  if (!isQuickSearch() || event.target !== globalSearch.dialog) return;
   const bounds = globalSearch.dialog.getBoundingClientRect();
   if (event.clientX < bounds.left || event.clientX > bounds.right
     || event.clientY < bounds.top || event.clientY > bounds.bottom) closeGlobalSearch();
@@ -353,7 +372,7 @@ globalSearch.more.addEventListener("click", () => {
 });
 globalSearch.dialog.addEventListener("keydown", event => {
   if (event.isComposing || !["ArrowUp", "ArrowDown", "Enter"].includes(event.key)) return;
-  const selector = globalSearch.mode === "global" ? ".global-search-open" : ".global-search-quick-add";
+  const selector = isQuickSearch() ? ".global-search-quick-add" : ".global-search-open";
   const buttons = [...globalSearch.results.querySelectorAll(selector)];
   const index = buttons.indexOf(event.target);
   if (index < 0 && event.target !== globalSearch.input) return;
