@@ -77,12 +77,23 @@ test("overview section assignments are exclusive, support moving to the root, an
 });
 
 test("overview section backup retains grouping and rejects duplicate memberships", async () => {
-  const sections = [{ id: "work", title: "Робота", collapsed: true, projectIds: ["p"] }];
+  const sections = [{ id: "work", title: "Робота", collapsed: true, projectIds: ["p"], accentColor: "blue" }];
   const record = { ...base("project-overview-sections"), sections };
   const payload = { format: "local-first-pwa-backup", appId: "dims-tasks",
     formatVersion: BACKUP_FORMAT_VERSION, data: { ...data, settings: [...data.settings, record] } };
   const restored = await parseBackup(file(payload));
   assert.equal(JSON.stringify(restored.settings.at(-1).sections), JSON.stringify(sections));
+  const legacySection = { ...sections[0] };
+  delete legacySection.accentColor;
+  const legacy = await parseBackup(file({ ...payload, formatVersion: 36, data: {
+    ...payload.data, settings: [...data.settings, { ...record, sections: [legacySection] }]
+  } }));
+  assert.deepEqual(JSON.parse(JSON.stringify(legacy.settings.at(-1).sections)), [legacySection]);
+  const clearedSection = { ...sections[0], accentColor: null };
+  const cleared = await parseBackup(file({ ...payload, data: {
+    ...payload.data, settings: [...data.settings, { ...record, sections: [clearedSection] }]
+  } }));
+  assert.deepEqual(JSON.parse(JSON.stringify(cleared.settings.at(-1).sections)), [clearedSection]);
   sections.push({ id: "other", title: "Інше", collapsed: false, projectIds: ["p"] });
   await assert.rejects(parseBackup(file(payload)), /Некоректні секції/);
 });
@@ -530,7 +541,7 @@ test("backup 31 round-trips valid project list sections and safely reads older p
   context.appDb.exportAll = async () => current;
   t.after(() => { delete context.appDb.exportAll; });
   const payload = JSON.parse(await (await prepareBackup()).blob.text());
-  assert.equal(payload.formatVersion, 36);
+  assert.equal(payload.formatVersion, 37);
   assert.equal(payload.data.projects[0].defaultListSectionId, "prep");
   const imported = await parseBackup(file(payload));
   assert.equal(imported.projects[0].defaultListSectionId, "prep");

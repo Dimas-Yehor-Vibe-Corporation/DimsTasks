@@ -209,8 +209,9 @@ const scenarios = [
     assert.equal(await desktopAllLists.isVisible(), false);
     assert.equal(await gm.evaluate(button => button.closest("header")?.classList.contains("main-menu-header")), true);
     await menu.locator('[data-list-id="section-list"]').waitFor();
-    await menu.locator(".list-archive-trigger").click();
+    assert.equal(await menu.locator(".menu-lists-heading").count(), 0);
     await gm.click();
+    assert.equal(await menu.locator(".list-archive-trigger").getAttribute("aria-expanded"), "true");
     assert.deepEqual(await links.allTextContents(), ["Перша", "Друга", "Минуле"]);
     assert.deepEqual(await menu.locator(".menu-list-section-count").allTextContents(), ["2", "0", "1"]);
     assert.equal(await menu.locator('[data-list-id="plain-list"] [data-menu-section-id]').count(), 0);
@@ -218,7 +219,7 @@ const scenarios = [
       await menu.locator(`[data-menu-section-id="${id}"]`).waitFor();
     }
     await gm.click();
-    assert.equal(await links.count(), 0);
+    assert.equal(await menu.locator(".menu-list-sections-panel:not([inert])").count(), 0);
     await menu.locator('[data-list-id="section-list"]').waitFor();
     await gm.click();
     await menu.locator('[data-menu-section-id="second-section"]').click();
