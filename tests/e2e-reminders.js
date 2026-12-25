@@ -235,10 +235,17 @@ const scenarios = {
     assert.match(await section.filter({ hasText: "First" }).locator(".reminder-card-time").textContent(), /Відкладено.*13:00/);
     assert.equal((await stored("Third")).addedToTodayDate ?? null, null);
     await shot("today-section");
-
+    const toggle = page.locator("#today-reminders-toggle");
+    assert.equal(await page.locator("#today-reminders-count").textContent(), "2");
+    await toggle.click();
+    await page.locator("#today-reminders-list").waitFor({ state: "hidden" });
+    assert.equal(await toggle.getAttribute("aria-expanded"), "false");
     await reload();
     await showToday();
+    assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+    await toggle.click();
     await section.first().waitFor();
+    assert.equal(await toggle.getAttribute("aria-expanded"), "true");
     await page.waitForTimeout(400);
     assert.equal(await page.locator("#reminder-due-dialog").isVisible(), false);
     assert.equal(await section.count(), 2);
@@ -290,13 +297,18 @@ const scenarios = {
     await page.click("#main-menu-reminders");
     const group = key => page.locator(`.reminders-group[data-group="${key}"] .task-text`).allTextContents();
     assert.deepEqual([await group("past"), await group("today"), await group("later")], [["Old"], ["Soon"], ["Later", "Relative"]]);
+    const count = key => page.locator(`.reminders-group[data-group="${key}"] .list-section-count`).textContent();
+    assert.deepEqual([await count("past"), await count("today"), await count("later")], ["1", "1", "2"]);
+    assert.equal(await page.locator("#reminders-groups [data-reminder-action] svg").count(), 8);
     await shot("all-reminders");
 
     await page.locator("#reminders-groups li", { hasText: "Soon" }).locator('[data-reminder-action="edit"]').click();
     await setReminder("2026-03-11", "09:00");
     await page.waitForFunction(() => !document.querySelector('.reminders-group[data-group="today"]'));
+    assert.equal(await count("later"), "3");
     await page.locator("#reminders-groups li", { hasText: "Later" }).locator('[data-reminder-action="delete"]').click();
     await page.waitForFunction(() => !tasks.find(task => task.title === "Later").reminder);
+    assert.equal(await count("later"), "2");
     await page.click("#toast-action");
     await page.waitForFunction(() => tasks.find(task => task.title === "Later").reminder);
 

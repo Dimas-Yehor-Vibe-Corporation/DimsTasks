@@ -1,6 +1,6 @@
 const BACKUP_FORMAT = "local-first-pwa-backup";
 const APP_ID = "dims-tasks";
-const BACKUP_FORMAT_VERSION = 36;
+const BACKUP_FORMAT_VERSION = 37;
 const LIST_ARCHIVE_BACKUP_VERSION = 32;
 const BACKUP_MAX_BYTES = 50 * 1024 * 1024;
 

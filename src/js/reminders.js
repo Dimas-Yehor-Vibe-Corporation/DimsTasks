@@ -8,6 +8,24 @@ const reminderDueContent = document.querySelector("#reminder-due-content");
 const reminderDialogs = [reminderDialog, reminderDeadlineDialog, reminderTimeDialog, reminderDueDialog];
 const REMINDER_CHECK_INTERVAL = 30000;
 let remindersStarted = false;
+let todayRemindersCollapsed = false;
+let todayRemindersAnimating = false;
+try { todayRemindersCollapsed = localStorage.getItem("dimsTasks.todayRemindersCollapsed") === "true"; } catch {}
+
+async function toggleTodayReminders() {
+  if (todayRemindersAnimating) return;
+  todayRemindersAnimating = true;
+  todayRemindersCollapsed = !todayRemindersCollapsed;
+  try { localStorage.setItem("dimsTasks.todayRemindersCollapsed", String(todayRemindersCollapsed)); } catch {}
+  const section = document.querySelector("#today-reminders");
+  const toggle = document.querySelector("#today-reminders-toggle");
+  toggle.setAttribute("aria-expanded", String(!todayRemindersCollapsed));
+  try {
+    await animateGroup(section, todayRemindersCollapsed);
+  } finally {
+    todayRemindersAnimating = false;
+  }
+}
 let reminderCheckTimer = null;
 let reminderQueueBusy = false;
 let dueReminder = null;
@@ -101,7 +119,11 @@ function renderReminderViews() {
   button.setAttribute("aria-label", `Всі нагадування, активних: ${activeReminderCount()}`);
   const triggered = activeListId === TODAY_LIST_ID ? todayReminderTasks(tasks, Date.now(), reminderDefaultTime) : [];
   document.querySelector("#today-reminders").hidden = !triggered.length;
-  document.querySelector("#today-reminders-list").replaceChildren(...triggered.map(createTimedReminderCard));
+  document.querySelector("#today-reminders-count").textContent = String(triggered.length);
+  document.querySelector("#today-reminders-toggle").setAttribute("aria-expanded", String(!todayRemindersCollapsed));
+  const todayList = document.querySelector("#today-reminders-list");
+  todayList.replaceChildren(...triggered.map(createTimedReminderCard));
+  if (!todayRemindersAnimating) todayList.hidden = todayRemindersCollapsed;
   renderRemindersScreen();
   queueReminderCheck();
 }
@@ -118,6 +140,11 @@ function renderRemindersScreen() {
     section.dataset.group = key;
     const heading = document.createElement("h3");
     heading.textContent = title;
+    const count = document.createElement("span");
+    count.className = "list-section-count";
+    count.textContent = String(groups[key].length);
+    count.setAttribute("aria-label", `Нагадувань: ${groups[key].length}`);
+    heading.append(count);
     const list = document.createElement("ul");
     list.className = "reminder-list";
     list.append(...groups[key].map(createReminderItem));
@@ -138,11 +165,13 @@ function createReminderItem(task) {
     const button = document.createElement("button");
     button.type = "button";
     button.dataset.reminderAction = action;
-    button.textContent = label;
+    button.innerHTML = action === "edit"
+      ? '<svg class="selection-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 4.5 5 5M4 20l1-5L16 4a2 2 0 0 1 3 0l1 1a2 2 0 0 1 0 3L9 19z"/></svg>'
+      : '<svg class="selection-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#selection-icon-delete"/></svg>';
     button.setAttribute("aria-label", `${label} нагадування: ${task.title}`);
     return button;
   }));
-  row.append(footer);
+  row.querySelector(".task-card").append(footer);
   return row;
 }
 
@@ -385,6 +414,7 @@ for (const dialog of reminderDialogs) {
 }
 
 document.querySelector("#today-reminders-list").addEventListener("click", handleReminderCardClick);
+document.querySelector("#today-reminders-toggle").addEventListener("click", toggleTodayReminders);
 document.querySelector("#reminders-groups").addEventListener("click", async event => {
   const action = event.target.closest("[data-reminder-action]")?.dataset.reminderAction;
   if (!action) { handleReminderCardClick(event); return; }

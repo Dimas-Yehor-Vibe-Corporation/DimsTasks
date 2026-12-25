@@ -220,7 +220,11 @@ function renderOverviewProjectSections(active) {
     const count = document.createElement("span");
     count.className = "list-section-count";
     count.textContent = members.length;
-    toggle.append(title, count);
+    const dot = document.createElement("span");
+    dot.className = "list-color-dot";
+    dot.style.backgroundColor = listColor(section.accentColor);
+    dot.setAttribute("aria-hidden", "true");
+    toggle.append(dot, title, count);
     heading.classList.toggle("selected", draggedOverviewSectionId === section.id && section.collapsed);
     heading.append(toggle);
     container.append(heading);
@@ -292,12 +296,13 @@ function renderOverviewSectionDialog() {
   const edited = projectOverviewSections.find(section => section.id === editedOverviewSectionId);
   document.querySelector("#projects-sections-title").textContent = moving ? "Перемістити в секцію" : "Секції проєктів";
   document.querySelector("#projects-section-label").textContent = edited ? "Перейменування секції" : "Нова секція";
-  overviewSectionSubmit.textContent = edited ? "Зберегти назву" : moving ? "Створити й перемістити" : "Створити секцію";
+  overviewSectionSubmit.textContent = edited ? "Зберегти" : moving ? "Створити й перемістити" : "Створити секцію";
   overviewSectionSubmit.classList.toggle("section-create-submit", !edited && !moving);
   overviewSectionRenameCancel.hidden = !edited;
   if (moving) overviewSectionOptions.after(overviewSectionForm);
   else overviewSectionOptions.before(overviewSectionForm);
   overviewSectionName.value = edited?.title ?? "";
+  renderListColorOptions(document.querySelector("#projects-section-color-options"), edited?.accentColor, { listSettings: true });
   overviewSectionName.removeAttribute("aria-invalid");
   overviewSectionError.hidden = true;
   overviewSectionOptions.replaceChildren();
@@ -1683,9 +1688,11 @@ overviewSectionForm.addEventListener("submit", async event => {
   event.preventDefault();
   const title = overviewSectionName.value.trim();
   const editedId = editedOverviewSectionId;
-  const section = { id: editedId ?? crypto.randomUUID(), title, collapsed: false, projectIds: [] };
+  const picker = document.querySelector("#projects-section-color-options");
+  const color = picker.dataset.pickedColor;
+  const section = { id: editedId ?? crypto.randomUUID(), title, collapsed: false, projectIds: [], accentColor: color || null };
   const renameOrAdd = sections => editedId
-    ? sections.map(item => item.id === editedId ? { ...item, title } : item)
+    ? sections.map(item => item.id === editedId ? { ...item, title, ...(color !== undefined ? { accentColor: color || null } : {}) } : item)
     : [...sections, section];
   if (!title || !validProjectOverviewSections(renameOrAdd(projectOverviewSections))) {
     overviewSectionError.textContent = title ? "Секція з такою назвою вже є." : "Введіть назву секції.";
