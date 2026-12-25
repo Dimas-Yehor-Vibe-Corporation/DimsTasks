@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const { openTestApp } = require("./e2e-helper");
+const { openTestApp, waitInPage } = require("./e2e-helper");
 
 (async () => {
   const { browser, page, errors } = await openTestApp({ executablePath: null });
@@ -48,7 +48,7 @@ const { openTestApp } = require("./e2e-helper");
     await rename.click();
     await dialog.locator("#projects-section-color-options input[value=red]").check();
     await dialog.locator("#projects-section-submit").click();
-    await page.waitForFunction(async () => (await settingsDb.projectOverviewSections()).sections[0].accentColor === "red");
+    await waitInPage(page, async () => (await settingsDb.projectOverviewSections()).sections[0].accentColor === "red");
     await dissolve.click();
     await dissolve.waitFor({ state: "detached" });
     await close.click();
