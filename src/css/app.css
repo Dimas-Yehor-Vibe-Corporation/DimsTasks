@@ -2020,6 +2020,9 @@ body.project-editor-open .projects-overview { visibility:hidden; }
 #reminders-groups .swipe-row { background:var(--surface); }
 .reminders-group h3 { display:flex; align-items:center; justify-content:space-between; }
 .reminder-list .task-card { grid-template-columns:40px minmax(0,1fr) auto; gap:6px; padding-inline-end:6px; }
+.reminder-list .task-meta-primary,.reminder-list .task-project-badges { flex-wrap:wrap; gap:4px; }
+.reminder-list .task-date { min-width:0; max-width:100%; overflow-wrap:anywhere; }
+.reminder-list .task-list { margin-left:0; }
 .reminder-item-footer { display:flex; justify-content:flex-end; }
 .reminder-item-footer button { display:grid; place-items:center; width:44px; min-height:44px; padding:0; border:0; border-radius:10px; background:transparent; color:var(--accent); }
 .reminder-item-footer .selection-glyph { width:22px; height:22px; }

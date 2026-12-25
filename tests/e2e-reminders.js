@@ -328,6 +328,38 @@ const scenarios = {
     assert.equal(await page.locator("#main-menu").isVisible(), true);
   },
 
+  "Compact reminder cards keep metadata clear of actions on narrow screens": async ({ page, seed }) => {
+    await page.evaluate(async () => {
+      await listDb.put(createList({ id: "long-list", title: "Довга назва списку для перевірки вузького екрана" }));
+    });
+    await seed([{
+      title: "Long reminder task title", listId: "long-list", dueDate: "2026-03-13", dueTime: "17:30",
+      addedToTodayDate: "2026-03-10", reminder: { kind: "at", at: "2026-03-11T18:00" }
+    }]);
+    await page.evaluate(() => openMainMenu());
+    await page.click("#main-menu-reminders");
+    const card = page.locator("#reminders-groups .task-card");
+    await card.waitFor();
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      const fits = await card.evaluate(element => {
+        const bounds = element.getBoundingClientRect();
+        const content = element.querySelector(".task-open").getBoundingClientRect();
+        const actions = element.querySelector(".reminder-item-footer").getBoundingClientRect();
+        const metadata = [...element.querySelectorAll(".task-meta-primary > *")].filter(item => !item.hidden);
+        return metadata.length === 4 && metadata.every(item => {
+          const rectangle = item.getBoundingClientRect();
+          return rectangle.width > 0 && rectangle.right <= content.right + 1;
+        }) && content.right <= actions.left && actions.right <= bounds.right + 1
+          && [...element.querySelectorAll("[data-reminder-action]")].every(button => {
+            const rectangle = button.getBoundingClientRect();
+            return rectangle.width >= 44 && rectangle.height >= 44;
+          });
+      });
+      assert.equal(fits, true, `Reminder card content overlaps at ${width}px`);
+    }
+  },
+
   "A day change while a reminder is being stored keeps it due": async ({ page, seed, stored, setTime, dueTitle }) => {
     await seed([{ title: "Race", reminder: { kind: "at", at: "2026-03-10T23:59" } }]);
     await page.evaluate(() => {

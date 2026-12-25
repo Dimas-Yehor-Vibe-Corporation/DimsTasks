@@ -83,6 +83,17 @@ test("overview section backup retains grouping and rejects duplicate memberships
     formatVersion: BACKUP_FORMAT_VERSION, data: { ...data, settings: [...data.settings, record] } };
   const restored = await parseBackup(file(payload));
   assert.equal(JSON.stringify(restored.settings.at(-1).sections), JSON.stringify(sections));
+  const legacySection = { ...sections[0] };
+  delete legacySection.accentColor;
+  const legacy = await parseBackup(file({ ...payload, formatVersion: 36, data: {
+    ...payload.data, settings: [...data.settings, { ...record, sections: [legacySection] }]
+  } }));
+  assert.deepEqual(JSON.parse(JSON.stringify(legacy.settings.at(-1).sections)), [legacySection]);
+  const clearedSection = { ...sections[0], accentColor: null };
+  const cleared = await parseBackup(file({ ...payload, data: {
+    ...payload.data, settings: [...data.settings, { ...record, sections: [clearedSection] }]
+  } }));
+  assert.deepEqual(JSON.parse(JSON.stringify(cleared.settings.at(-1).sections)), [clearedSection]);
   sections.push({ id: "other", title: "Інше", collapsed: false, projectIds: ["p"] });
   await assert.rejects(parseBackup(file(payload)), /Некоректні секції/);
 });
