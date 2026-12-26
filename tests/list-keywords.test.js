@@ -166,6 +166,10 @@ test("a reminder uses the deadline the task already has", () => {
   assert.equal(reminder("Звіт нагадай о 9").at, "2026-09-07T09:00");
   assert.equal(reminder("Звіт нагадай о 13").at, "2026-09-03T13:00");
   assert.equal(reminder("Звіт нагадай за годину").offsetMinutes, 60);
+  // A title that names only a new date keeps the time of the task: Friday 12:00.
+  assert.equal(reminder("Звіт завтра нагадай о 18").at, "2026-09-03T18:00");
+  assert.equal(reminder("Звіт завтра нагадай о 9").at, "2026-09-04T09:00");
+  assert.equal(reminder("Звіт завтра о 19 нагадай о 18").at, "2026-09-04T18:00");
 });
 
 test("a full stop or «крапка» separates commands and stays in ordinary text", () => {

@@ -315,7 +315,8 @@ function parseTitleReminders(title, referenceDate, referenceTime = "00:00", defa
   });
   if (!found.length) return [];
   const deadline = parseTitleDate(title, referenceDate, referenceTime, [...ignored, ...found.flatMap(item => item.parts)], base.date);
-  const due = deadline.date ? deadline : base;
+  // The editors keep the time of the task when the title names only a new date.
+  const due = deadline.date ? { date: deadline.date, time: deadline.time || base.time } : base;
   return found.flatMap(({ before, phrase, parts }, index) => {
     let reminder = null;
     // Without a deadline «за годину» can only count from now, as «через годину» does.
