@@ -53,9 +53,14 @@ function prepareTitleDateDrafts(value, accepted) {
   });
 }
 
+// A reminder phrase split by title words has two spans that are accepted and dismissed together.
+function isSameTitlePhrase(a, b) {
+  return a === b || (a.phrase !== undefined && a.phrase === b.phrase);
+}
+
 // Keep the native textarea as the only editable surface. The mirror is used
 // solely for painting and hit testing, so editing and composition stay native.
-function createTitleDateField(field, mirror, dismissButton, onChange, getBaseDate = () => null) {
+function createTitleDateField(field, mirror, dismissButton, onChange, getBaseDate = () => null, getBaseTime = () => null) {
   let previous = "";
   let dismissed = [];
   let accepted = [];
@@ -69,16 +74,21 @@ function createTitleDateField(field, mirror, dismissButton, onChange, getBaseDat
     return value.split("\n").map(line => {
       const ignored = dismissed.filter(span => span.start >= offset && span.end <= offset + line.length)
         .map(span => ({ ...span, start: span.start - offset, end: span.end - offset }));
-      const phrases = parseTitleReminders(line, localDateValue(now), localTimeValue(now), reminderDefaultTime);
       const literal = ignored.filter(span => !span.destination);
+      const phrases = parseTitleReminders(line, localDateValue(now), localTimeValue(now), reminderDefaultTime, literal,
+        { date: getBaseDate(), time: getBaseTime() });
       const parsed = parseTitleDate(line, localDateValue(now), localTimeValue(now), [...literal, ...phrases], getBaseDate());
       // A phrase that cannot set a reminder stays in the title and still never becomes a deadline.
       // «До терміну» needs a deadline. Without one the phrase stays in the title.
-      parsed.spans.push(...phrases.filter(span => span.reminder && !literal.some(item => item.start < span.end && item.end > span.start)
+      parsed.spans.push(...phrases.filter(span => span.reminder && !phrases.some(part => isSameTitlePhrase(part, span) &&
+        literal.some(item => item.start < part.end && item.end > part.start))
         && (span.reminder.kind === "at" || parsed.date || getBaseDate())));
       const places = matchListKeywords(line, ignored, parsed.spans);
       parsed.spans.push(...places);
-      const spans = parsed.spans.map(span => ({ ...span, start: span.start + offset, end: span.end + offset }));
+      const spans = joinTitleSeparators(line, parsed.spans).map(span => ({
+        ...span, start: span.start + offset, end: span.end + offset,
+        ...(span.phrase !== undefined && { phrase: `${offset}:${span.phrase}` })
+      }));
       offset += line.length + 1;
       return { ...parsed, spans, place: spans.findLast(span => span.destination),
         phrase: spans.findLast(span => span.reminder) };
@@ -117,7 +127,7 @@ function createTitleDateField(field, mirror, dismissButton, onChange, getBaseDat
     const lines = parseLines(next);
     candidates = lines.flatMap(line => line.spans);
     accepted = composing ? [] : lines.flatMap(line => line.spans.filter(span => span.destination
-      ? span === line.place : span.reminder ? span === line.phrase : span.date === line.date && (!span.time || span.time === line.time))
+      ? span === line.place : span.reminder ? isSameTitlePhrase(span, line.phrase) : span.date === line.date && (!span.time || span.time === line.time))
       .sort((a, b) => a.start - b.start));
     const last = composing ? null : lines.findLast(line => line.date);
     render();
@@ -125,7 +135,7 @@ function createTitleDateField(field, mirror, dismissButton, onChange, getBaseDat
     field.dispatchEvent(new CustomEvent("titlereminder", { detail: accepted.findLast(span => span.reminder)?.reminder || null }));
   }
   function dismiss(span) {
-    dismissed.push(...(span ? [span] : candidates));
+    dismissed.push(...(span ? candidates.filter(item => item === span || isSameTitlePhrase(item, span)) : candidates));
     update();
   }
   field.addEventListener("beforeinput", event => {

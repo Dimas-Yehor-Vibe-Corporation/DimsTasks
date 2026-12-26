@@ -184,6 +184,10 @@ const scenarios = {
     task = await add("Pay rent завтра о 18:00 нагадай за годину до терміну", "Pay rent");
     assert.equal(task.dueDate, "2026-03-11");
     assert.equal(task.reminder.offsetMinutes, 60);
+    task = await add("Report у понеділок о 12. Нагадай за годину", "Report");
+    assert.deepEqual([task.dueDate, task.dueTime, task.reminder.offsetMinutes], ["2026-03-16", "12:00", 60]);
+    task = await add("Нагадай send invoice завтра о 10", "send invoice");
+    assert.deepEqual([task.dueDate, task.reminder.at], [null, "2026-03-11T10:00"]);
     await seed([{ title: "Plain" }]);
     await openTask("Plain");
     await page.fill("#task-title", "Plain нагадай у п’ятницю о 18:00");

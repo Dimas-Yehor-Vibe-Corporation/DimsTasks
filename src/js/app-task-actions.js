@@ -291,7 +291,7 @@ const taskTitleRecognition = createTitleDateField(els.input, document.querySelec
   els.dateLabel.textContent = readableDueDate(els.date.value, els.time.value);
   applyDateTone(els.datePickerOpen, els.date.value, els.time.value);
   updateDesktopSaveState();
-}, () => taskTitleBaseDate);
+}, () => taskTitleBaseDate, () => taskTitleBaseTime);
 
 function resetTaskTitleRecognition(options = {}) {
   editorPlacementBeforeKeyword = null;

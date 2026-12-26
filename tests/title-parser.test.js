@@ -5,7 +5,7 @@ const test = require("node:test");
 const vm = require("node:vm");
 
 const context = vm.createContext({ crypto: { randomUUID: () => "id" }, INBOX_LIST_ID: "inbox" });
-for (const file of ["model.js", "title-parser.js"]) {
+for (const file of ["model.js", "title-commands.js", "title-parser.js"]) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, "../src/js", file), "utf8"), context);
 }
 const parse = (title, date = "2026-12-21", time = "10:00") => JSON.parse(JSON.stringify(context.parseTitleDate(title, date, time)));

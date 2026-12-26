@@ -6,7 +6,7 @@ const vm = require("node:vm");
 
 let nextId = 0;
 const context = vm.createContext({ crypto: { randomUUID: () => `id-${++nextId}` }, INBOX_LIST_ID: "inbox" });
-for (const file of ["model.js", "reminder-model.js", "title-parser.js"]) {
+for (const file of ["model.js", "reminder-model.js", "title-commands.js", "title-parser.js"]) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, "../src/js", file), "utf8"), context);
 }
 const plain = value => JSON.parse(JSON.stringify(value));
@@ -123,8 +123,9 @@ test("reminder phrases with a date or time", () => {
     ["Нагадай о 15:30", "2026-12-24T15:30"], ["нагадай о 9", "2026-12-25T09:00"],
     ["Нагадай через 20 хвилин", "2026-12-24T10:20"], ["Нагадай завтра о 9", "2026-12-25T09:00"],
     ["Нагадай у п’ятницю о 18:00", "2026-12-25T18:00"], ["Купити хліб, нагадай завтра", "2026-12-25T10:00"],
-    ["Нагадай о 9 купити хліб", "2026-12-25T09:00"], ["Нагадай мені 15:30 зустріч 5 травня", "2026-12-24T15:30"],
-    ["Нагадай о 9 вечора подзвонити", "2026-12-24T21:00"], ["нагадати через годину", "2026-12-24T11:00"]
+    ["Нагадай о 9 купити хліб", "2026-12-25T09:00"], ["Нагадай мені 15:30 зустріч 5 травня", "2027-05-05T15:30"],
+    ["Нагадай о 9 вечора подзвонити", "2026-12-24T21:00"], ["нагадай через годину", "2026-12-24T11:00"],
+    ["Звіт нагадай за годину", "2026-12-24T11:00"]
   ]) assert.deepEqual(phrases(title).map(span => span.reminder), [{ kind: "at", at: value }], title);
 });
 
@@ -136,7 +137,8 @@ test("reminder phrases relative to the deadline", () => {
 });
 
 test("ordinary text is not a reminder, unusable phrases carry none", () => {
-  for (const title of ["Купити хліб завтра", "Нагадай купити хліб", "Нагадайло завтра"]) {
+  for (const title of ["Купити хліб завтра", "Нагадай купити хліб", "Нагадайло завтра",
+    "Нагадати завтра Олені", "Звіт з нагадуванням о 15", "Завтра о 9 нагадай здати звіт", "Нагадай здати звіт. Завтра о 10"]) {
     assert.deepEqual(phrases(title), [], title);
   }
   for (const title of ["Нагадай сьогодні о 9", "Нагадай за 0 хвилин до терміну"]) {
