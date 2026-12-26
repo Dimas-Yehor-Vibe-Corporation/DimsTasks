@@ -90,6 +90,7 @@ async function updateSelectedTaskDates(dueDate, dueTime) {
   const previousPositions = captureTaskPositions();
   const updatedAt = new Date().toISOString();
   const updatedTasks = tasks.map(task => selectedIds.has(task.id) ? { ...task, dueDate: dueDate || null, dueTime: dueDate && dueTime ? dueTime : null, updatedAt,
+    ...(!dueDate && { recurrence: null }),
     ...(reminders.has(task.id) && { reminder: reminders.get(task.id) }) } : task);
   const changed = updatedTasks.filter(task => selectedIds.has(task.id));
   if (!changed.length) return;
@@ -600,12 +601,13 @@ function openTaskTextEdits(initial = JSON.parse(els.editor.dataset.initialState 
   const title = preparedTaskEditorTitle();
   if (title === null) return null;
   const { description, dueDate, dueTime, reminder, recurrence } = JSON.parse(editorState());
+  const repeatChanged = JSON.stringify(recurrence) !== JSON.stringify(initial.recurrence);
   return {
     ...(editorPlacementBeforeKeyword && currentEditorPlacement()),
     ...(title.trim() && title !== initial.title && { title: title.trim() }),
-    ...(JSON.stringify(recurrence) !== JSON.stringify(initial.recurrence) && { recurrence }),
+    ...(repeatChanged && { recurrence }),
     ...(description !== initial.description && { description: description.trim() }),
-    ...((dueDate !== initial.dueDate || recurrence && !dueDate) && { dueDate: dueDate || recurrence?.anchor || null }),
+    ...((dueDate !== initial.dueDate || repeatChanged && recurrence && !dueDate) && { dueDate: dueDate || repeatChanged && recurrence?.anchor || null }),
     ...((dueTime !== initial.dueTime || dueDate !== initial.dueDate) && { dueTime: dueDate && dueTime || null }),
     ...(!sameReminderSchedule(reminder, initial.reminder) && { reminder: reminder && createReminder(reminder) })
   };

@@ -4,6 +4,8 @@ let manualRepeat = null;
 let recognizedRepeat = null;
 let overriddenRepeatPhrase = null;
 let repeatTaskId = null;
+// Repetition switched off together with the deadline. A new deadline brings it back.
+let repeatWithoutDeadline = null;
 
 for (const [index, label] of ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд"].entries()) {
   const wrapper = document.createElement("label");
@@ -22,6 +24,16 @@ function applyRecurringDraft(task, rule) {
 
 function readManualRecurrence() { return manualRepeat; }
 function readEditorRecurrence() { return recognizedRepeat || manualRepeat; }
+
+// Repetition needs a deadline, so «Без дати» removes both.
+function stopEditorRecurrence() {
+  if (!readEditorRecurrence()) return;
+  repeatWithoutDeadline = manualRepeat;
+  manualRepeat = null;
+  if (recognizedRepeat) taskTitleRecognition.overrideRecurrence();
+  renderRepeatControls(null);
+  toast("Повторення вимкнено, бо терміну немає");
+}
 
 function renderRepeatControls(rule) {
   repeatControl("mode").value = rule?.mode || "";
@@ -55,6 +67,7 @@ function renderRepeatControls(rule) {
 
 function loadEditorRecurrence(task) {
   overriddenRepeatPhrase = null;
+  repeatWithoutDeadline = null;
   manualRepeat = task?.recurrence || null;
   recognizedRepeat = null;
   repeatTaskId = task?.id || null;
@@ -67,10 +80,15 @@ els.input.addEventListener("titlerecurrence", event => {
   const phrase = JSON.stringify(event.detail);
   if (phrase !== overriddenRepeatPhrase) overriddenRepeatPhrase = null;
   recognizedRepeat = overriddenRepeatPhrase ? null : event.detail;
+  if (repeatWithoutDeadline && els.date.value) {
+    manualRepeat = repeatWithoutDeadline;
+    repeatWithoutDeadline = null;
+  }
   renderRepeatControls(readEditorRecurrence());
 });
 repeatPanel.addEventListener("change", event => {
   const activeRepeatPhrase = recognizedRepeat;
+  repeatWithoutDeadline = null;
   const previousRule = readEditorRecurrence();
   const mode = repeatControl("mode").value;
   const anchor = repeatControl("anchor").value || els.date.value || localDateValue();
