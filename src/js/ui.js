@@ -548,7 +548,7 @@ function renderMainMenuLists(lists, activeListId, selectedIds = new Set(), tasks
     label.className = "main-menu-label";
     label.textContent = displayListTitle(list);
     button.append(icon, count, label);
-    const available = list.kind === "regular" && menuSectionsExpanded() && !selectedIds.size
+    const available = list.kind === "regular" && (!isAllLists() || menuSectionsExpanded()) && !selectedIds.size
       ? listSectionOrder(sections, list.id) : [];
     if (!available.length) return button;
     const row = document.createElement("div");
@@ -558,6 +558,13 @@ function renderMainMenuLists(lists, activeListId, selectedIds = new Set(), tasks
       delete button.dataset[key];
     }
     row.append(button);
+    const panel = document.createElement("div");
+    panel.className = "menu-list-sections-panel";
+    panel.inert = !menuSectionsExpanded();
+    const items = document.createElement("div");
+    items.className = "menu-list-sections-items";
+    panel.append(items);
+    row.append(panel);
     for (const section of available) {
       const link = document.createElement("button");
       link.type = "button";
@@ -574,7 +581,7 @@ function renderMainMenuLists(lists, activeListId, selectedIds = new Set(), tasks
       sectionCount.textContent = String(sectionCounts.get(section.id) || 0);
       sectionCount.setAttribute("aria-label", `Завдань: ${sectionCount.textContent}`);
       link.append(glyph, title, sectionCount);
-      row.append(link);
+      items.append(link);
     }
     return row;
   }, els.mainMenuLists, allListsFiltered() ? allListsSearchArchive : archive));
@@ -611,10 +618,9 @@ function renderMainMenuLists(lists, activeListId, selectedIds = new Set(), tasks
     });
     activeTrigger.append(activeLabel, activeCount);
     heading.append(activeTrigger);
-  } else {
-    heading.append(activeLabel, activeCount);
   }
-  activeGroup.append(heading, active);
+  if (allLists) activeGroup.append(heading);
+  activeGroup.append(active);
   els.mainMenuLists.insertBefore(activeGroup, archiveGroup);
   if (!allLists) els.mainMenuLists.insertBefore(createRemindersMenuItem(), activeGroup);
   if (isAllLists()) layoutAllListsColumns();
@@ -663,6 +669,9 @@ function updateMainMenuTaskCounts(tasks, lists) {
 function setActiveListUI(list) {
   const title = displayListTitle(list);
   els.currentListHeading.textContent = title;
+  const headingDot = document.querySelector("#current-list-color");
+  headingDot.hidden = list.kind !== "regular";
+  setListGlyph(headingDot, list);
   const primaryNav = list.kind === "today" ? "today" : list.kind === "inbox" ? "inbox" : "overview";
   els.mainMenuOpen.dataset.currentPrimaryNav = primaryNav;
   if (els.mainMenu.hidden) setActivePrimaryNav(primaryNav);

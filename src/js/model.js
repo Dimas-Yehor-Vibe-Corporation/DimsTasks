@@ -269,7 +269,7 @@ function validProjectOverviewSections(sections) {
   const titles = new Set();
   for (const section of sections) {
     const title = section.title.trim().toLocaleLowerCase("uk");
-    if (titles.has(title) || !Array.isArray(section.projectIds)) return false;
+    if (titles.has(title) || !Array.isArray(section.projectIds) || section.accentColor != null && (typeof section.accentColor !== "string" || !section.accentColor)) return false;
     titles.add(title);
     for (const id of section.projectIds) {
       if (typeof id !== "string" || !id || assigned.has(id)) return false;

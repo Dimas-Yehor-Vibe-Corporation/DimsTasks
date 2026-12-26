@@ -31,7 +31,21 @@ function toggleMenuSections() {
   const key = isAllLists() ? "allLists" : "mainMenu";
   listSectionVisibility[key] = !listSectionVisibility[key];
   try { localStorage.setItem(`dimsTasks.listSections.${key}`, String(listSectionVisibility[key])); } catch {}
-  renderListMenu();
+  if (isAllLists()) {
+    renderListMenu();
+    return;
+  }
+  const expanded = menuSectionsExpanded();
+  syncMenuSectionsToggle(mainMenuSectionsToggle, expanded);
+  const archive = els.mainMenuLists.querySelector(".list-archive-group");
+  if (archive && !archive.classList.contains("list-archive-empty") && expanded) {
+    rememberArchiveExpansion(mainMenuArchive, true);
+    archive.dataset.manualExpanded = "true";
+    setArchiveGroupExpanded(archive, true);
+  }
+  for (const panel of els.mainMenuLists.querySelectorAll(".menu-list-sections-panel")) {
+    panel.inert = !expanded;
+  }
 }
 let activeAllListsVisible = true;
 try { activeAllListsVisible = localStorage.getItem("dimsTasks.activeLists.allLists") !== "false"; } catch {}

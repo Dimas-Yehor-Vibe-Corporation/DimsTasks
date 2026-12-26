@@ -239,10 +239,17 @@ const scenarios = {
     assert.match(await section.filter({ hasText: "First" }).locator(".reminder-card-time").textContent(), /Відкладено.*13:00/);
     assert.equal((await stored("Third")).addedToTodayDate ?? null, null);
     await shot("today-section");
-
+    const toggle = page.locator("#today-reminders-toggle");
+    assert.equal(await page.locator("#today-reminders-count").textContent(), "2");
+    await toggle.click();
+    await page.locator("#today-reminders-list").waitFor({ state: "hidden" });
+    assert.equal(await toggle.getAttribute("aria-expanded"), "false");
     await reload();
     await showToday();
+    assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+    await toggle.click();
     await section.first().waitFor();
+    assert.equal(await toggle.getAttribute("aria-expanded"), "true");
     await page.waitForTimeout(400);
     assert.equal(await page.locator("#reminder-due-dialog").isVisible(), false);
     assert.equal(await section.count(), 2);
@@ -294,13 +301,18 @@ const scenarios = {
     await page.click("#main-menu-reminders");
     const group = key => page.locator(`.reminders-group[data-group="${key}"] .task-text`).allTextContents();
     assert.deepEqual([await group("past"), await group("today"), await group("later")], [["Old"], ["Soon"], ["Later", "Relative"]]);
+    const count = key => page.locator(`.reminders-group[data-group="${key}"] .list-section-count`).textContent();
+    assert.deepEqual([await count("past"), await count("today"), await count("later")], ["1", "1", "2"]);
+    assert.equal(await page.locator("#reminders-groups [data-reminder-action] svg").count(), 8);
     await shot("all-reminders");
 
     await page.locator("#reminders-groups li", { hasText: "Soon" }).locator('[data-reminder-action="edit"]').click();
     await setReminder("2026-03-11", "09:00");
     await page.waitForFunction(() => !document.querySelector('.reminders-group[data-group="today"]'));
+    assert.equal(await count("later"), "3");
     await page.locator("#reminders-groups li", { hasText: "Later" }).locator('[data-reminder-action="delete"]').click();
     await page.waitForFunction(() => !tasks.find(task => task.title === "Later").reminder);
+    assert.equal(await count("later"), "2");
     await page.click("#toast-action");
     await page.waitForFunction(() => tasks.find(task => task.title === "Later").reminder);
 
@@ -318,6 +330,38 @@ const scenarios = {
     await page.goBack();
     await page.locator("#reminders-screen").waitFor({ state: "hidden" });
     assert.equal(await page.locator("#main-menu").isVisible(), true);
+  },
+
+  "Compact reminder cards keep metadata clear of actions on narrow screens": async ({ page, seed }) => {
+    await page.evaluate(async () => {
+      await listDb.put(createList({ id: "long-list", title: "Довга назва списку для перевірки вузького екрана" }));
+    });
+    await seed([{
+      title: "Long reminder task title", listId: "long-list", dueDate: "2026-03-13", dueTime: "17:30",
+      addedToTodayDate: "2026-03-10", reminder: { kind: "at", at: "2026-03-11T18:00" }
+    }]);
+    await page.evaluate(() => openMainMenu());
+    await page.click("#main-menu-reminders");
+    const card = page.locator("#reminders-groups .task-card");
+    await card.waitFor();
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      const fits = await card.evaluate(element => {
+        const bounds = element.getBoundingClientRect();
+        const content = element.querySelector(".task-open").getBoundingClientRect();
+        const actions = element.querySelector(".reminder-item-footer").getBoundingClientRect();
+        const metadata = [...element.querySelectorAll(".task-meta-primary > *")].filter(item => !item.hidden);
+        return metadata.length === 4 && metadata.every(item => {
+          const rectangle = item.getBoundingClientRect();
+          return rectangle.width > 0 && rectangle.right <= content.right + 1;
+        }) && content.right <= actions.left && actions.right <= bounds.right + 1
+          && [...element.querySelectorAll("[data-reminder-action]")].every(button => {
+            const rectangle = button.getBoundingClientRect();
+            return rectangle.width >= 44 && rectangle.height >= 44;
+          });
+      });
+      assert.equal(fits, true, `Reminder card content overlaps at ${width}px`);
+    }
   },
 
   "A day change while a reminder is being stored keeps it due": async ({ page, seed, stored, setTime, dueTitle }) => {

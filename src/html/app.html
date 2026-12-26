@@ -16,7 +16,7 @@
   </svg>
   <header class="page-header">
     <div id="normal-header">
-      <div class="page-title-row"><div class="collapse-title-row"><h1 id="current-list-heading">Нові</h1></div><button id="today-reminders-open" class="day-switch reminders-entry" type="button" hidden><svg class="selection-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#selection-icon-bell"/></svg><span data-reminders-count></span></button><button id="day-switch" class="day-switch" type="button" hidden>Завтра →</button><button id="list-editor-open" class="list-editor-open" type="button" aria-label="Налаштування списку" aria-controls="list-editor" aria-expanded="false" hidden><svg class="selection-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 2h4l.5 2.3 1.5.6 2-1.2 2.8 2.8-1.2 2 .6 1.5 2.3.5v4l-2.3.5-.6 1.5 1.2 2-2.8 2.8-2-1.2-1.5.6L14 22h-4l-.5-2.3-1.5-.6-2 1.2-2.8-2.8 1.2-2-.6-1.5L1.5 14v-4l2.3-.5.6-1.5-1.2-2L6 3.2l2 1.2 1.5-.6z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+      <div class="page-title-row"><div class="collapse-title-row"><span id="current-list-color" class="list-color-dot" aria-hidden="true" hidden></span><h1 id="current-list-heading">Нові</h1></div><button id="today-reminders-open" class="day-switch reminders-entry" type="button" hidden><svg class="selection-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#selection-icon-bell"/></svg><span data-reminders-count></span></button><button id="day-switch" class="day-switch" type="button" hidden>Завтра →</button><button id="list-editor-open" class="list-editor-open" type="button" aria-label="Налаштування списку" aria-controls="list-editor" aria-expanded="false" hidden><svg class="selection-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 2h4l.5 2.3 1.5.6 2-1.2 2.8 2.8-1.2 2 .6 1.5 2.3.5v4l-2.3.5-.6 1.5 1.2 2-2.8 2.8-2-1.2-1.5.6L14 22h-4l-.5-2.3-1.5-.6-2 1.2-2.8-2.8 1.2-2-.6-1.5L1.5 14v-4l2.3-.5.6-1.5-1.2-2L6 3.2l2 1.2 1.5-.6z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
       <p id="task-count">0 завдань</p>
     </div>
     <div id="selection-toolbar" class="selection-toolbar" hidden>
@@ -58,7 +58,7 @@
   <main><section class="task-section" aria-labelledby="current-list-heading">
     <ul id="task-list" aria-live="polite"></ul>
     <div id="empty-state" class="empty"><span class="empty-icon" aria-hidden="true">✓</span><p>У цьому списку поки немає завдань</p><small>Натисніть кнопку внизу, щоб додати перше.</small></div>
-    <section id="today-reminders" class="today-reminders" aria-labelledby="today-reminders-title" hidden><h2 id="today-reminders-title"><svg class="selection-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#selection-icon-bell"/></svg><span>Нагадування</span></h2><ul id="today-reminders-list"></ul></section>
+    <section id="today-reminders" class="today-reminders" aria-labelledby="today-reminders-title" hidden><h2 id="today-reminders-title" class="today-group-heading"><button id="today-reminders-toggle" class="today-group-toggle" type="button" aria-controls="today-reminders-list" aria-expanded="true"><svg class="selection-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#selection-icon-bell"/></svg><span class="today-group-label">Нагадування&nbsp;<span id="today-reminders-count" class="today-group-count"></span></span></button></h2><ul id="today-reminders-list" class="today-group-tasks"></ul></section>
     <div id="list-main-actions" hidden><button id="list-main-create-section" class="create-section-action" type="button" aria-haspopup="dialog">Створити секцію</button></div>
   </section><div id="list-swipe-zone" class="list-swipe-zone" aria-hidden="true"></div></main>
   <section id="upcoming-screen" class="upcoming-screen" aria-labelledby="upcoming-title" hidden>
@@ -486,7 +486,7 @@
         </div>
       </details>
     </div>
-    <p class="settings-version"><span>Версія 0.48 · 21 грудня 2026</span><button id="check-app-update" type="button" data-settings-keywords="нова версія">Перевірити оновлення</button></p>
+    <p class="settings-version"><span>Версія 0.49 · 25 грудня 2026</span><button id="check-app-update" type="button" data-settings-keywords="нова версія">Перевірити оновлення</button></p>
   </div>
 </section>
 <dialog id="keyword-picker" class="list-dropdown-options list-picker-sheet" hidden></dialog>
@@ -993,6 +993,7 @@
   <form id="projects-section-form" novalidate>
     <label for="projects-section-name" id="projects-section-label">Нова секція</label>
     <input id="projects-section-name" maxlength="80" required autocomplete="off" aria-describedby="projects-section-error">
+    <fieldset class="list-color-field"><legend>Колір</legend><div id="projects-section-color-options" class="color-options list-color-options"></div></fieldset>
     <p id="projects-section-error" class="form-error" role="alert" hidden></p>
     <div class="projects-section-form-actions">
       <button id="projects-section-rename-cancel" type="button" hidden>Скасувати</button>
