@@ -295,6 +295,18 @@ function reminderPhraseMoment(phrase, referenceDate, referenceTime, defaultTime,
   return at > now ? { kind: "at", at } : null;
 }
 
+function parseReminderInput(text, referenceDate, referenceTime, defaultTime, base) {
+  // Numeric dates are explicit in this dedicated field; task titles keep their existing grammar.
+  const months = ["січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада", "грудня"];
+  const normalized = text.replace(/(?<![\p{L}\d.,])([0-3]?\d)\.([01]?\d)(?:\.(\d{4}))?(?![\p{L}\d]|\.\d)/gu,
+    (match, day, month, year) => months[Number(month) - 1] ? `${day} ${months[Number(month) - 1]}${year ? ` ${year}` : ""}` : match);
+  const phrase = /^нагадай(?:\s|:)/iu.test(normalized) ? normalized : `Нагадай ${normalized}`;
+  const spans = parseTitleReminders(phrase, referenceDate, referenceTime, defaultTime, [], base);
+  const joined = joinTitleSeparators(phrase, spans);
+  if (joined.length !== 1 || phrase.slice(0, joined[0].start).trim() || phrase.slice(joined[0].end).trim()) return null;
+  return joined[0].reminder;
+}
+
 /**
  * Find «Нагадай …» phrases. Their inner dates and times never become a deadline.
  * Each span carries `reminder`: { kind: "at", at } or { kind: "before-due", offsetMinutes }.

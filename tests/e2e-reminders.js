@@ -38,9 +38,16 @@ async function app(time) {
     await page.evaluate(() => saveAndLeaveTaskEditor());
     await page.locator("#task-editor").waitFor({ state: "hidden" });
   };
+  session.pickTime = async (selector, time) => {
+    await page.click(selector);
+    await page.fill("#time-display-hour", time.slice(0, 2));
+    await page.fill("#time-display-minute", time.slice(3));
+    await page.click("#time-dialog-save");
+    await page.locator("#time-dialog-backdrop").waitFor({ state: "hidden" });
+  };
   session.setReminder = async (date, time) => {
     await page.fill("#reminder-date", date);
-    await page.fill("#reminder-time", time);
+    await session.pickTime("#reminder-time", time);
     await page.click("#reminder-form [type=submit]");
   };
   session.label = pattern => page.locator("#task-reminder-label", { hasText: pattern }).waitFor();
@@ -93,6 +100,35 @@ const scenarios = {
     await label(/12:15/);
     await leaveEditor();
     assert.equal((await stored("Report")).reminder.at, "2026-03-10T12:15");
+  },
+
+  "Shared picker and recognized values are drafts until saved": async ({ page, seed, stored, openTask, leaveEditor, reload }) => {
+    await seed([{ title: "Smart", dueDate: "2026-03-12", dueTime: "18:00" }]);
+    await openTask("Smart");
+    await page.click("#task-reminder");
+    await page.fill("#reminder-phrase", "завтра о 14:00");
+    assert.equal(await page.inputValue("#reminder-date"), "2026-03-11");
+    assert.equal(await page.inputValue("#reminder-time"), "14:00");
+    assert.match(await page.textContent("#reminder-preview"), /14:00/);
+    await page.click("#reminder-time");
+    await page.fill("#time-display-hour", "16");
+    await page.click("#time-dialog-cancel");
+    assert.equal(await page.inputValue("#reminder-time"), "14:00");
+    await page.click("#reminder-time");
+    await page.click('[data-time-value="17"]');
+    await page.click('[data-time-value="25"]');
+    await page.click("#time-dialog-save");
+    await page.locator("#time-dialog-backdrop").waitFor({ state: "hidden" });
+    assert.equal(await page.inputValue("#reminder-time"), "17:25");
+    await page.fill("#reminder-phrase", "за 2 години до терміну");
+    assert.match(await page.textContent("#reminder-preview"), /16:00/);
+    await page.click("#reminder-form [type=submit]");
+    await page.locator("#task-reminder-label", { hasText: /16:00/ }).waitFor();
+    await leaveEditor();
+    await reload();
+    const task = await stored("Smart");
+    assert.equal(task.reminder.offsetMinutes, 120);
+    assert.equal(task.dueTime, "18:00");
   },
 
   "Closing the reminder dialog steps back in history once": async ({ page, seed, openTask }) => {
@@ -283,7 +319,7 @@ const scenarios = {
     await page.locator("#task-editor").waitFor({ state: "hidden" });
   },
 
-  "All reminders: groups, editing, deletion with undo, default time": async ({ page, seed, stored, setReminder, reload, shot }) => {
+  "All reminders: groups, editing, deletion with undo, default time": async ({ page, seed, stored, setReminder, reload, shot, pickTime }) => {
     await seed([
       { title: "Later", reminder: { kind: "at", at: "2026-03-12T09:00" } },
       { title: "Soon", reminder: { kind: "at", at: "2026-03-10T18:00" } },
@@ -318,7 +354,7 @@ const scenarios = {
 
     await page.click("#reminders-menu-trigger");
     await page.click("#reminders-time-open");
-    await page.fill("#reminder-default-time", "08:30");
+    await pickTime("#reminder-default-time", "08:30");
     await page.click("#reminder-time-form [type=submit]");
     await page.waitForFunction(() => /07:30/.test(document.querySelector("#reminders-groups").textContent));
     await reload();

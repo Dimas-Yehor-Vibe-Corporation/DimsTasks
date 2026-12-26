@@ -141,7 +141,11 @@ async function restoreMobileNavigation(view) {
         openDatePicker(view.projectEditor ? projectEls.dueDate.value : els.date.value,
           view.projectEditor ? projectEls.dueTime.value : els.time.value);
       }
-      if (view.timeDialog && !current.timeDialog) openTimeDialog();
+      if (view.timeDialog && !current.timeDialog) {
+        if (reminderDialog.open) reminderTime.click();
+        else if (reminderTimeDialog.open) document.querySelector("#reminder-default-time").click();
+        else if (view.datePicker) openTimeDialog();
+      }
       if (view.attachDialog && !current.attachDialog) openAttachDialog(view.attachSectionId || null,
         projectEls.taskList.querySelector(`[data-section-id="${view.attachSectionId || PROJECT_ROOT_SECTION_ID}"] .list-section-add`) || projectEls.editOpen);
       if (view.convertDialog && !current.convertDialog) openProjectConvertDialog();

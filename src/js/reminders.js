@@ -439,6 +439,8 @@ document.addEventListener("keydown", event => {
   else closeReminders();
 }, true);
 
+bindRequiredTimePicker(document.querySelector("#reminder-default-time"));
+
 function openReminderTimeDialog() {
   setRemindersMenu(false);
   document.querySelector("#reminder-default-time").value = reminderDefaultTime;

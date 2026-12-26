@@ -3,6 +3,8 @@ const reminderDialog = document.querySelector("#reminder-dialog");
 const reminderForm = document.querySelector("#reminder-form");
 const reminderDate = document.querySelector("#reminder-date");
 const reminderTime = document.querySelector("#reminder-time");
+const reminderPhrase = document.querySelector("#reminder-phrase");
+bindRequiredTimePicker(reminderTime, () => { reminderPhrase.value = ""; renderReminderDialog(); });
 const reminderAmount = document.querySelector("#reminder-amount");
 const reminderUnit = document.querySelector("#reminder-unit");
 const reminderError = document.querySelector("#reminder-error");
@@ -167,6 +169,7 @@ function openReminderDialog({ reminder, dues }) {
   const relative = dues.length > 0 && dues.every(due => due.dueDate);
   const initial = reminder?.kind === "at" && validLocalDateTime(reminder.at)
     ? reminder.at : localDateTimeValue(new Date(Date.now() + 3600000));
+  reminderPhrase.value = "";
   reminderDate.value = initial.slice(0, 10);
   reminderTime.value = initial.slice(11);
   setReminderOffset(reminder?.offsetMinutes || 60);
@@ -198,8 +201,33 @@ function showReminderError(message) {
   reminderError.hidden = false;
 }
 
-reminderForm.addEventListener("submit", event => { event.preventDefault(); submitReminder(reminderDialogConfig()); });
-reminderForm.addEventListener("input", renderReminderDialog);
+reminderForm.addEventListener("submit", event => {
+  event.preventDefault();
+  if (reminderPhrase.value.trim() && !reminderError.hidden) return;
+  submitReminder(reminderDialogConfig());
+});
+reminderForm.addEventListener("input", event => {
+  if (event.target !== reminderPhrase) {
+    reminderPhrase.value = "";
+    renderReminderDialog();
+    return;
+  }
+  const phrase = reminderPhrase.value.trim();
+  if (!phrase) { renderReminderDialog(); return; }
+  const { dues } = reminderRequest;
+  const config = parseReminderInput(phrase, localDateValue(), localTimeValue(new Date()), reminderDefaultTime,
+    dues.length === 1 ? { date: dues[0].dueDate, time: dues[0].dueTime } : {});
+  if (!config || (config.kind === "before-due" && reminderForm.querySelector('[data-reminder-mode="before-due"]').disabled)) {
+    document.querySelector("#reminder-preview").textContent = "";
+    showReminderError("Не вдалося розпізнати час нагадування. Уточніть фразу або виберіть час вручну");
+    return;
+  }
+  reminderForm.dataset.mode = config.kind;
+  if (config.kind === "at") {
+    [reminderDate.value, reminderTime.value] = config.at.split("T");
+  } else setReminderOffset(config.offsetMinutes);
+  renderReminderDialog();
+});
 reminderForm.addEventListener("click", event => {
   const button = event.target.closest("button");
   if (!button) return;
@@ -209,6 +237,7 @@ reminderForm.addEventListener("click", event => {
     submitReminder({ kind: "at", at: localDateTimeValue(new Date(Date.now() + Number(button.dataset.reminderAfter) * 60000)) });
     return;
   } else return;
+  reminderPhrase.value = "";
   renderReminderDialog();
 });
 document.querySelector("#reminder-delete").addEventListener("click", () => {

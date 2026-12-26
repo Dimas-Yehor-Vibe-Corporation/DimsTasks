@@ -1120,6 +1120,7 @@
 <dialog id="reminder-dialog" class="project-settings-dialog reminder-dialog" aria-labelledby="reminder-dialog-title">
   <header><h3 id="reminder-dialog-title">Нагадування</h3><button class="editor-modal-close" type="button" data-reminder-cancel aria-label="Скасувати">×</button></header>
   <form id="reminder-form" novalidate>
+    <label class="reminder-phrase">Коли нагадати<input id="reminder-phrase" type="text" autocomplete="off" placeholder="Завтра о 14:00"></label>
     <div class="reminder-modes" role="group" aria-label="Коли нагадати">
       <button type="button" data-reminder-mode="at">Дата й час</button>
       <button type="button" data-reminder-mode="before-due">До терміну</button>
@@ -1129,7 +1130,7 @@
       <div class="reminder-choices" role="group" aria-label="Нагадати через">
         <button type="button" data-reminder-after="5">5 хв</button><button type="button" data-reminder-after="15">15 хв</button><button type="button" data-reminder-after="30">30 хв</button><button type="button" data-reminder-after="60">1 год</button>
       </div>
-      <div class="reminder-fields"><label>Дата<input id="reminder-date" type="date"></label><label>Час<input id="reminder-time" type="time"></label></div>
+      <div class="reminder-fields"><label>Дата<input id="reminder-date" type="date"></label><label>Час<input id="reminder-time" type="button" aria-haspopup="dialog"></label></div>
     </div>
     <div data-reminder-panel="before-due" hidden>
       <div class="reminder-choices" role="group" aria-label="Нагадати за">
@@ -1149,7 +1150,7 @@
 </dialog>
 <dialog id="reminder-time-dialog" class="project-settings-dialog reminder-dialog" aria-labelledby="reminder-time-title">
   <header><h3 id="reminder-time-title">Час для термінів без часу</h3><button class="editor-modal-close" type="button" data-reminder-cancel aria-label="Скасувати">×</button></header>
-  <form id="reminder-time-form"><div class="reminder-fields"><label>Час<input id="reminder-default-time" type="time" required></label></div><p class="reminder-hint">Нагадування «До терміну» відлічуються від цього часу, якщо термін не має власного.</p><footer class="reminder-actions"><button class="primary-action" type="submit">Зберегти</button></footer></form>
+  <form id="reminder-time-form"><div class="reminder-fields"><label>Час<input id="reminder-default-time" type="button" aria-haspopup="dialog"></label></div><p class="reminder-hint">Нагадування «До терміну» відлічуються від цього часу, якщо термін не має власного.</p><footer class="reminder-actions"><button class="primary-action" type="submit">Зберегти</button></footer></form>
 </dialog>
 <dialog id="reminder-due-dialog" class="project-settings-dialog reminder-dialog" aria-labelledby="reminder-due-title">
   <header><h3 id="reminder-due-title" tabindex="-1" autofocus>Нагадування</h3><button id="reminder-due-close" class="editor-modal-close" type="button" aria-label="Закрити">×</button></header>

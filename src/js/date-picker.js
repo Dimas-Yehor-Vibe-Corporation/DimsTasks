@@ -98,16 +98,28 @@ window.visualViewport?.addEventListener("scroll", syncTimeDialogViewport);
 window.addEventListener("resize", syncTimeDialogViewport);
 
 let timeExit;
-function openTimeDialog() {
+let timeDialogCommit = null;
+const timeModal = document.createElement("dialog");
+timeModal.className = "time-picker-modal";
+timeModal.setAttribute("aria-labelledby", "time-dialog-title");
+document.body.append(timeModal);
+timeModal.addEventListener("cancel", event => { event.preventDefault(); closeTimeDialog(); });
+
+function openTimeDialog({ value = pendingTimeValue, commit = null } = {}) {
   if (!els.timeDialogBackdrop.hidden) return;
   const now = new Date();
   const roundedMinutes = Math.ceil(now.getMinutes() / 5) * 5;
-  const [hour, minute] = pendingTimeValue ? pendingTimeValue.split(":").map(Number) : [(now.getHours() + (roundedMinutes === 60 ? 1 : 0)) % 24, roundedMinutes % 60];
+  const [hour, minute] = value ? value.split(":").map(Number) : [(now.getHours() + (roundedMinutes === 60 ? 1 : 0)) % 24, roundedMinutes % 60];
   draftTimeHour = hour;
   draftTimeMinute = minute;
   timePickerPhase = "hour";
   timeDialogReturnFocus = document.activeElement;
+  timeDialogCommit = commit;
   renderTimeDial();
+  if (commit) {
+    timeModal.append(els.timeDialogBackdrop);
+    timeModal.showModal();
+  }
   els.timeDialogBackdrop.hidden = false;
   document.body.classList.add("time-dialog-open");
   syncTimeDialogViewport();
@@ -134,16 +146,36 @@ async function closeTimeDialog({ restoreFocus = true, animate = false } = {}) {
     timeExit = null;
   }
   els.timeDialogBackdrop.hidden = true;
+  if (timeModal.open) {
+    timeModal.close();
+    document.body.append(els.timeDialogBackdrop);
+  }
+  timeDialogCommit = null;
   document.body.classList.remove("time-dialog-open");
   if (restoreFocus) timeDialogReturnFocus?.focus();
 }
 
 async function saveTimeDialog() {
   normalizeDraftTimeInputs();
-  pendingTimeValue = `${String(draftTimeHour).padStart(2, "0")}:${String(draftTimeMinute).padStart(2, "0")}`;
+  const value = `${String(draftTimeHour).padStart(2, "0")}:${String(draftTimeMinute).padStart(2, "0")}`;
+  if (timeDialogCommit) {
+    const commit = timeDialogCommit;
+    await closeTimeDialog({ animate: true });
+    commit(value);
+    return;
+  }
+  pendingTimeValue = value;
   setPendingDate(pendingDateValue || localDateValue());
   await closeTimeDialog({ restoreFocus: false, animate: true });
   await savePendingDateSelection();
+}
+
+// Required reminder times use the same picker without changing the deadline draft.
+function bindRequiredTimePicker(field, onChange = () => {}) {
+  field.addEventListener("click", () => openTimeDialog({ value: field.value, commit: value => {
+    field.value = value;
+    onChange();
+  } }));
 }
 
 function calendarWeekStart(date) {
