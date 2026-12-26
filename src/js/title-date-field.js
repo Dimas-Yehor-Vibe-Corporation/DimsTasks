@@ -85,7 +85,10 @@ function createTitleDateField(field, mirror, dismissButton, onChange, getBaseDat
         && (span.reminder.kind === "at" || parsed.date || getBaseDate())));
       const places = matchListKeywords(line, ignored, parsed.spans);
       parsed.spans.push(...places);
-      const spans = joinTitleSeparators(line, parsed.spans).map(span => ({ ...span, start: span.start + offset, end: span.end + offset }));
+      const spans = joinTitleSeparators(line, parsed.spans).map(span => ({
+        ...span, start: span.start + offset, end: span.end + offset,
+        ...(span.phrase !== undefined && { phrase: `${offset}:${span.phrase}` })
+      }));
       offset += line.length + 1;
       return { ...parsed, spans, place: spans.findLast(span => span.destination),
         phrase: spans.findLast(span => span.reminder) };

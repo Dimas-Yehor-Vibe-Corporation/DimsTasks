@@ -82,10 +82,19 @@ function titleField(baseDate = () => null, baseTime = () => null) {
   Object.assign(ctx, {
     localDateValue: () => "2026-09-03", localTimeValue: () => "09:00",
     getComputedStyle: () => ({}), ResizeObserver: class { observe() {} },
-    document: { createElement: () => ({ dataset: {} }) }
+    performance,
+    document: { createElement: () => ({ dataset: {}, getClientRects() {
+      const left = Number(this.dataset.start);
+      return [{ left, right: left + 1, top: 0, bottom: 1 }];
+    } }) }
   });
   const field = { value: "", addEventListener(name, callback) { this[name] = callback; }, focus() {}, dispatchEvent() {} };
-  const mirror = { style: {}, append() {}, replaceChildren() {} };
+  const mirror = {
+    style: {}, marks: [],
+    append(...items) { this.marks.push(...items.filter(item => typeof item !== "string")); },
+    replaceChildren() { this.marks = []; },
+    querySelectorAll() { return this.marks; }
+  };
   const dismiss = { addEventListener(name, callback) { this[name] = callback; } };
   const recognition = ctx.createTitleDateField(field, mirror, dismiss, () => {}, baseDate, baseTime);
   return { field, recognition, dismiss, ctx };
@@ -211,6 +220,30 @@ test("both marks of a split reminder phrase are dismissed together", () => {
   dismiss.click();
   const [draft] = recognition.prepare();
   assert.deepEqual([draft.title, draft.date, draft.reminder], [field.value, null, undefined]);
+});
+
+test("dismissing one highlighted split reminder leaves other task lines scheduled", () => {
+  const { field, recognition } = titleField();
+  const firstTitle = "Нагадай здати звіт завтра о 10";
+  const secondTitle = "Нагадай подзвонити другу післязавтра о 11";
+  field.value = firstTitle + "\n" + secondTitle;
+  field.input();
+  assert.equal(recognition.snapshot().spans.length, 4);
+  assert.equal(recognition.prepare()[0].reminder.at, "2026-09-04T10:00");
+  assert.equal(recognition.prepare()[1].reminder.at, "2026-09-05T11:00");
+
+  const event = { clientX: 0.5, clientY: 0.5 };
+  field.pointerdown(event);
+  field.click(event);
+
+  const [first, second] = recognition.prepare();
+  assert.equal(first.title, firstTitle);
+  assert.equal(first.reminder, undefined);
+  assert.equal(first.date, null);
+  assert.equal(second.title, "подзвонити другу");
+  assert.equal(second.reminder?.at, "2026-09-05T11:00");
+  assert.equal(second.date, null);
+  assert.equal(recognition.snapshot().spans.length, 2);
 });
 
 test("existing titles stay literal and pasted lines get separate destinations", () => {
