@@ -1,6 +1,6 @@
 const BACKUP_FORMAT = "local-first-pwa-backup";
 const APP_ID = "dims-tasks";
-const BACKUP_FORMAT_VERSION = 37;
+const BACKUP_FORMAT_VERSION = 38;
 const LIST_ARCHIVE_BACKUP_VERSION = 32;
 const BACKUP_MAX_BYTES = 50 * 1024 * 1024;
 
@@ -88,6 +88,7 @@ function validateBackupData(data, { strict = true, snapshots = false } = {}) {
       ids.add(record.id);
       if (!strict) continue;
       if (name === "trash") { validateTrashBackupEntry(record); continue; }
+      if (name === "settings" && record.id === ATTENTION_SETTINGS_ID && !validAttentionRecord(record)) throw new Error("Некоректні автоматичні нагадування");
       if (name === "settings" && record.id === TRASH_RETENTION_ID && !TRASH_RETENTION_DAYS.includes(record.days)) {
         throw new Error("Некоректний строк зберігання кошика");
       }
@@ -218,12 +219,18 @@ function completeBackupFields(data) {
 
 async function prepareBackup({ prefix = "Dimstasks", version = 1 } = {}) {
   const snapshot = normalizeBackupProjectListSections(completeBackupFields(await appDb.exportAll()));
+  const exportedAt = new Date().toISOString();
+  const attention = snapshot.settings.find(record => record.id === ATTENTION_SETTINGS_ID);
+  if (attention && validAttentionRecord(attention)) {
+    const saved = recordSuccessfulBackup(attention, Date.parse(exportedAt));
+    snapshot.settings = snapshot.settings.map(record => record === attention && saved !== attention ? { ...saved, updatedAt: exportedAt } : record);
+  }
   if (!snapshot.settings.some(record => record.id === TRASH_RETENTION_ID)) {
     const now = new Date().toISOString();
     snapshot.settings.push({ id: TRASH_RETENTION_ID, entityVersion: 1, days: DEFAULT_TRASH_RETENTION, createdAt: now, updatedAt: now });
   }
   const data = removeExpiredBackupTrash(validateBackupData(normalizeBackupTodayLayout(withBackupNaming(snapshot, prefix, version + 1))));
-  const payload = { format: BACKUP_FORMAT, appId: APP_ID, formatVersion: BACKUP_FORMAT_VERSION, databaseVersion: DB_VERSION, exportedAt: new Date().toISOString(), data };
+  const payload = { format: BACKUP_FORMAT, appId: APP_ID, formatVersion: BACKUP_FORMAT_VERSION, databaseVersion: DB_VERSION, exportedAt, data };
   const blob = new Blob([JSON.stringify(payload)], { type: "application/json" });
   if (blob.size > BACKUP_MAX_BYTES) throw new Error("Копія завелика для імпорту (понад 50 МБ)");
   return { blob, fileName: backupFileName(prefix, version), counts: backupCounts(data) };

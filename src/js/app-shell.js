@@ -543,6 +543,8 @@ window.addEventListener("popstate", event => {
   if (event.state?.overviewList) { openList(event.state.overviewList); return; }
   if (event.state?.mainMenu && isAllLists()) { openMainMenu({ fromHistory: true }); return; }
   if (restoreDesktopSearchDialog(event.state)) return;
+  if (event.state?.staleReview) { openStaleReview({ fromHistory: true }); return; }
+  if (!staleReviewScreen.hidden) { closeStaleReview({ fromHistory: true }); return; }
   if (event.state?.reminders) { openReminders({ fromHistory: true }); return; }
   if (!remindersScreen.hidden) { closeReminders({ fromHistory: true }); return; }
   if (event.state?.trash) { openTrash({ fromHistory: true, detailId: event.state.trashDetailId }); return; }

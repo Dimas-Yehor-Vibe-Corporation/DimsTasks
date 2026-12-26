@@ -28,6 +28,7 @@ function mobileNavigationState() {
     trash: !trashScreen.hidden,
     trashDetail: trashScreen.hidden ? null : trashDetailId,
     reminders: !remindersScreen.hidden,
+    staleReview: staleReviewScreen.hidden ? null : staleReviewTab,
     reminderDialog: isReminderDialogOpen(),
     completed: !els.completedTasksScreen.hidden,
     completedWeek: !els.completedTasksScreen.hidden ? completedWeekOffset : 0,
@@ -106,6 +107,8 @@ async function restoreMobileNavigation(view) {
       "listEditor", "projectEditor", "taskEditor"].every(key => current[key] === view[key]);
     if (current.reminderDialog && !view.reminderDialog) closeReminderDialogs();
     if (sameParent) {
+      if (current.staleReview && !view.staleReview) closeStaleReview({ fromHistory: true });
+      if (view.staleReview && view.staleReview !== current.staleReview) openStaleReview({ fromHistory: true, tab: view.staleReview });
       if (current.reminders && !view.reminders) closeReminders();
       if (view.reminders && !current.reminders) openReminders();
       if (current.trash && !view.trash) closeTrash({ fromHistory: true });
@@ -141,7 +144,11 @@ async function restoreMobileNavigation(view) {
         openDatePicker(view.projectEditor ? projectEls.dueDate.value : els.date.value,
           view.projectEditor ? projectEls.dueTime.value : els.time.value);
       }
-      if (view.timeDialog && !current.timeDialog) openTimeDialog();
+      if (view.timeDialog && !current.timeDialog) {
+        if (reminderDialog.open) reminderTime.click();
+        else if (reminderTimeDialog.open) document.querySelector("#reminder-default-time").click();
+        else if (view.datePicker) openTimeDialog();
+      }
       if (view.attachDialog && !current.attachDialog) openAttachDialog(view.attachSectionId || null,
         projectEls.taskList.querySelector(`[data-section-id="${view.attachSectionId || PROJECT_ROOT_SECTION_ID}"] .list-section-add`) || projectEls.editOpen);
       if (view.convertDialog && !current.convertDialog) openProjectConvertDialog();
@@ -184,6 +191,7 @@ async function restoreMobileNavigation(view) {
       await saveActiveListName(null, { fromHistory: true });
       if (els.listEditor.classList.contains("is-open")) return;
     }
+    if (!staleReviewScreen.hidden) closeStaleReview({ fromHistory: true });
     if (!remindersScreen.hidden) closeReminders();
     if (!trashScreen.hidden) closeTrash({ fromHistory: true });
     if (!els.completedTasksScreen.hidden) closeCompletedTasks({ fromHistory: true });
@@ -203,6 +211,7 @@ async function restoreMobileNavigation(view) {
     if (view.menu) openMainMenu({ allLists: view.allLists });
     if (view.settings) openSettings();
     if (view.reminders) openReminders();
+    if (view.staleReview) openStaleReview({ fromHistory: true, tab: view.staleReview });
     if (view.trash) openTrash({ fromHistory: true, detailId: view.trashDetail });
     if (view.completed) {
       openCompletedTasks();

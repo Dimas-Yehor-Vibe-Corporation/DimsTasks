@@ -275,7 +275,7 @@ function validateTaskPlacement(data, { listId, sectionId }) {
   }
 }
 
-function writeTaskEdits(data, store, records, originals, moveIds = []) {
+function writeTaskEdits(data, store, records, originals, moveIds = [], { userEdited = true } = {}) {
   const previous = new Map(originals.map(task => [task.id, task]));
   const current = new Map(data.tasks.map(task => [task.id, task]));
   const moving = new Set(moveIds);
@@ -294,7 +294,7 @@ function writeTaskEdits(data, store, records, originals, moveIds = []) {
     if (!Object.keys(changes).length) continue;
     const updated = { ...latest, ...changes };
     if (!updated.dueDate && (Object.hasOwn(changes, "dueDate") || Object.hasOwn(changes, "dueTime"))) updated.dueTime = null;
-    store.put(stampMeaningfulEdit(latest, updated));
+    store.put(userEdited ? stampMeaningfulEdit(latest, updated) : updated);
   }
 }
 
@@ -308,8 +308,8 @@ const taskDb = {
     stores.tasks.add({ ...task, savedSteps: source.savedSteps || [], savedProjectLayout: source.savedProjectLayout || null });
   }),
   edit: (task, before) => taskDb.editMany([task], [before]),
-  editMany: (records, originals, moveIds) => readwriteSnapshot(TASK_PLACEMENT_STORES, (data, stores) =>
-    writeTaskEdits(data, stores.tasks, records, originals, moveIds)),
+  editMany: (records, originals, moveIds, options) => readwriteSnapshot(TASK_PLACEMENT_STORES, (data, stores) =>
+    writeTaskEdits(data, stores.tasks, records, originals, moveIds, options)),
   moveToFront: (records, originals, fallbackTitle) => readwriteSnapshot(TASK_PLACEMENT_STORES, (data, stores) => {
     if (fallbackTitle && !keywordDestination(records[0], data)) {
       const { listId, sectionId, position } = originals[0];
@@ -778,14 +778,15 @@ function updateWorkflowSettings(changes) {
 }
 const reminderDb = {
   // `change` gets the latest record and returns its new reminder, or undefined to leave the task as is.
-  update: (ids, change) => readwriteSnapshot(["tasks"], (data, stores) => {
+  update: (ids, change, { userEdited = false } = {}) => readwriteSnapshot(["tasks"], (data, stores) => {
     const updatedAt = nowIso();
     return data.tasks.filter(task => ids.includes(task.id)).flatMap(task => {
       const reminder = change(task);
       if (reminder === undefined) return [];
       const updated = { ...task, reminder, updatedAt };
-      stores.tasks.put(updated);
-      return [updated];
+      const saved = userEdited ? stampMeaningfulEdit(task, updated) : updated;
+      stores.tasks.put(saved);
+      return [saved];
     });
   })
 };

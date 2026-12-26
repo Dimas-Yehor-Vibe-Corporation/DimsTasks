@@ -155,3 +155,11 @@ test("a reminder phrase leaves the deadline of the same title alone", () => {
   const only = "Звіт нагадай завтра о 9";
   assert.equal(context.parseTitleDate(only, "2026-12-24", "10:00", phrases(only)).date, null);
 });
+
+test("reminder dialog recognizes a complete phrase and keeps dotted dates", () => {
+  const parse = phrase => plain(context.parseReminderInput(phrase, "2026-12-24", "10:00", DEFAULT, { date: "2026-12-30", time: "18:00" }));
+  assert.deepEqual(parse("завтра о 14:00"), { kind: "at", at: "2026-12-25T14:00" });
+  assert.deepEqual(parse("Нагадай 27.12 о 14:00."), { kind: "at", at: "2026-12-27T14:00" });
+  assert.deepEqual(parse("за 2 години до терміну"), { kind: "before-due", offsetMinutes: 120 });
+  assert.equal(parse("завтра невідомо"), null);
+});

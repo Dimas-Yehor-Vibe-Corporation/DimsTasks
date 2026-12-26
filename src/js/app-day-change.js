@@ -9,7 +9,7 @@ async function processOverdueTasks() {
     const updated = returnOverdueTasksToInbox(tasks, { enabled: returnOverdueToInbox, localDate: localDateValue(), localTime: localTimeValue(), returnedAt });
     const changed = updated.filter((task, index) => task !== tasks[index]);
     if (!changed.length) return false;
-    await taskDb.editMany(changed, tasks);
+    await taskDb.editMany(changed, tasks, undefined, { userEdited: false });
     tasks = updated.sort(compareTasks);
     return true;
   })().finally(() => { overdueProcessing = null; });

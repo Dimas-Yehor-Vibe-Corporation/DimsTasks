@@ -283,6 +283,9 @@ els.timeDisplayHour.addEventListener("input", () => updateDraftTimeInput(els.tim
 els.timeDisplayMinute.addEventListener("input", () => updateDraftTimeInput(els.timeDisplayMinute, "minute"));
 els.timeDisplayHour.addEventListener("blur", normalizeDraftTimeInputs);
 els.timeDisplayMinute.addEventListener("blur", normalizeDraftTimeInputs);
+els.timeDialOptions.addEventListener("mousedown", event => {
+  if (event.target.closest("[data-time-value]")) event.preventDefault();
+});
 els.timeDialOptions.addEventListener("click", event => {
   const option = event.target.closest("[data-time-value]");
   if (!option) return;

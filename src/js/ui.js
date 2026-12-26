@@ -622,7 +622,10 @@ function renderMainMenuLists(lists, activeListId, selectedIds = new Set(), tasks
   if (allLists) activeGroup.append(heading);
   activeGroup.append(active);
   els.mainMenuLists.insertBefore(activeGroup, archiveGroup);
-  if (!allLists) els.mainMenuLists.insertBefore(createRemindersMenuItem(), activeGroup);
+  if (!allLists) {
+    els.mainMenuLists.insertBefore(createRemindersMenuItem(), activeGroup);
+    els.mainMenuLists.insertBefore(createStaleMenuItem(), activeGroup);
+  }
   if (isAllLists()) layoutAllListsColumns();
   if (isAllLists() && !visible.length) {
     const empty = document.createElement("p");

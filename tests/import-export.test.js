@@ -4,7 +4,7 @@ const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
 
-const model = ["model.js", "reminder-model.js"]
+const model = ["model.js", "reminder-model.js", "attention-model.js"]
   .map(name => fs.readFileSync(path.join(__dirname, "..", "src", "js", name), "utf8")).join("\n");
 const importExport = fs.readFileSync(path.join(__dirname, "..", "src", "js", "import-export.js"), "utf8");
 const context = vm.createContext({
@@ -541,7 +541,7 @@ test("backup 31 round-trips valid project list sections and safely reads older p
   context.appDb.exportAll = async () => current;
   t.after(() => { delete context.appDb.exportAll; });
   const payload = JSON.parse(await (await prepareBackup()).blob.text());
-  assert.equal(payload.formatVersion, 37);
+  assert.equal(payload.formatVersion, 38);
   assert.equal(payload.data.projects[0].defaultListSectionId, "prep");
   const imported = await parseBackup(file(payload));
   assert.equal(imported.projects[0].defaultListSectionId, "prep");
@@ -735,4 +735,26 @@ test("backup keeps reminders and rejects damaged ones", async () => {
   const workflow = { ...base("workflow"), returnOverdueToInbox: false };
   await parseBackup(payload([task], [{ ...workflow, reminderTime: "08:15" }]));
   await assert.rejects(parseBackup(payload([task], [{ ...workflow, reminderTime: "25:00" }])), /Некоректне налаштування/);
+});
+
+test("attention settings and suppression state survive backup validation", async () => {
+  const attention = vm.runInContext('createAttentionRecord(Date.parse("2026-01-01T00:00:00.000Z"))', context);
+  const current = completeBackupFields(structuredClone(data));
+  current.settings.push(attention);
+  const payload = { format: "local-first-pwa-backup", appId: "dims-tasks", formatVersion: BACKUP_FORMAT_VERSION, data: current };
+  const restored = await parseBackup(file(payload));
+  assert.equal(restored.settings.find(item => item.id === "attention").preferences.active.age, 30);
+  attention.preferences.active.repeat = -1;
+  await assert.rejects(parseBackup(file(payload)), /автоматичні нагадування/);
+});
+
+test("a prepared backup records its export time only inside the file", async t => {
+  const current = completeBackupFields(structuredClone(data));
+  const attention = vm.runInContext('createAttentionRecord(Date.parse("2026-01-01T00:00:00.000Z"))', context);
+  current.settings.push(attention);
+  context.appDb.exportAll = async () => current;
+  t.after(() => { delete context.appDb.exportAll; });
+  const payload = JSON.parse(await (await prepareBackup()).blob.text());
+  assert.equal(payload.data.settings.find(record => record.id === "attention").lastBackupAt, payload.exportedAt);
+  assert.equal(attention.lastBackupAt, null);
 });

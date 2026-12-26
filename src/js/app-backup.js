@@ -188,6 +188,7 @@ async function applyBackup(mode) {
       previous = await diagnostics.bind(diagnosticOp, appDb.replaceAll)(result);
     }
     clearPreparedBackupDownload();
+    clearBackupSavedConfirmation();
     clearBackupSelection();
     selectedTaskIds = new Set();
     selectedListIds = new Set();
@@ -201,6 +202,7 @@ async function applyBackup(mode) {
       try {
         await diagnostics.bind(undoOp, appDb.replaceAll)(previous, placementInventory(result));
         clearPreparedBackupDownload();
+        clearBackupSavedConfirmation();
         await initializeApp();
         els.backupStatus.textContent = "Імпорт відмінено. Попередні дані відновлено.";
         toast("Імпорт відмінено");
@@ -218,14 +220,34 @@ async function applyBackup(mode) {
   }
 }
 
+const backupSavedConfirmation = document.querySelector("#backup-confirm-saved");
+let pendingBackupConfirmation = null;
+function offerBackupSavedConfirmation() {
+  pendingBackupConfirmation = Date.now();
+  backupSavedConfirmation.hidden = false;
+}
+function clearBackupSavedConfirmation() {
+  pendingBackupConfirmation = null;
+  backupSavedConfirmation.hidden = true;
+}
+document.querySelector("#backup-saved-yes").addEventListener("click", async () => {
+  if (pendingBackupConfirmation === null) return;
+  const time = pendingBackupConfirmation;
+  clearBackupSavedConfirmation();
+  await markAttentionBackupSaved(time);
+});
+document.querySelector("#backup-saved-no").addEventListener("click", clearBackupSavedConfirmation);
+
 els.backupExport.addEventListener("click", async () => {
   const diagnosticOp = diagnostics.start("backup.export");
   if (backupBusy) return;
+  clearBackupSavedConfirmation();
   const useFolder = !!backupDirectoryHandle && typeof window.showDirectoryPicker === "function";
   if (!useFolder && els.backupDownloadLink.href) {
     els.backupDownloadLink.click();
     clearPreparedBackupDownload();
     els.backupStatus.textContent = "Завантаження бекапу повторено.";
+    offerBackupSavedConfirmation();
     return;
   }
   backupBusy = true;
@@ -242,8 +264,11 @@ els.backupExport.addEventListener("click", async () => {
       const prepared = await prepareBackup({ prefix, version });
       savedName = await writeBackupToDirectory(exportDirectory, prepared.fileName, prepared.blob);
       counts = prepared.counts;
+      clearBackupSavedConfirmation();
+      await markAttentionBackupSaved();
     } else {
       counts = await downloadBackup(els.backupDownloadLink, { prefix, version });
+      offerBackupSavedConfirmation();
     }
     diagnostics.capture("backup.prepared", diagnosticOp, { count: counts.tasks });
     backupNextVersion = version + 1;
