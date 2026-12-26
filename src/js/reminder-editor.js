@@ -262,7 +262,7 @@ async function editSelectedReminders(closeMenu) {
 async function saveReminders(ids, reminder) {
   if (!ensureCurrentDay()) return false;
   try {
-    await reminderDb.update(ids, () => reminder);
+    await reminderDb.update(ids, () => reminder, { userEdited: true });
   } catch {
     toast("Не вдалося зберегти нагадування");
     return false;

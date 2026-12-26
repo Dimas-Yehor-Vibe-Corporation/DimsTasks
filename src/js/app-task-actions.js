@@ -825,6 +825,7 @@ async function saveAndLeaveTaskEditor({ allowEmptyNew = false, returnToSearch = 
   }
   toast(editing ? "Зміни збережено" : "Завдання додано");
   if (searchOrigin) reopenSearchAfterTask(searchOrigin);
+  else if (!mobileNavApplying) reopenStaleReviewAfterTask(taskId);
 }
 
 async function deleteTask(id, { preserveDayGroups = false } = {}) {

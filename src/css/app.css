@@ -2051,3 +2051,28 @@ body.project-editor-open .projects-overview { visibility:hidden; }
 .reminder-stack button { width:100%; justify-self:stretch; }
 #reminder-due-time { margin-top:0; }
 #reminder-stop { width:100%; margin-top:12px; }
+
+.attention-heading { margin:4px 0 10px; font-size:1rem; font-weight:750; }
+.attention-card,.stale-review-row { display:grid; gap:8px; padding:12px; border:1px solid var(--line); border-radius:14px; background:var(--surface); }
+.attention-card strong,.stale-task-open strong { display:block; overflow-wrap:anywhere; }
+.attention-card small,.stale-task-open small { display:block; color:var(--muted); font-size:.83rem; margin-top:4px; }
+.attention-actions,.stale-review-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.attention-actions button,.stale-review-toolbar button { min-height:40px; padding:6px 12px; }
+.attention-setting h4 { margin:0 0 6px; font-size:1rem; }
+.attention-setting + .attention-setting { border-top:1px solid var(--line); }
+.attention-setting-row { grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:12px; margin-top:8px; }
+.attention-setting-row .theme-switch input { min-height:32px; padding:0; }
+.attention-setting input[type="number"] { width:5.5rem; min-width:0; }
+.stale-review-row input { width:22px; height:22px; accent-color:var(--accent); }
+.attention-setting small { color:var(--muted); }
+.stale-review-tabs { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin:12px 0; }
+.stale-review-tabs button { min-height:44px; border:1px solid var(--line); border-radius:12px; background:var(--surface); color:var(--text); font-weight:650; }
+.stale-review-tabs button[aria-selected="true"] { border-color:var(--accent); color:var(--accent); background:var(--selected); }
+.stale-review-tabs span { font-size:.82rem; color:var(--muted); }
+.stale-review-toolbar { margin-bottom:10px; }
+.stale-review-toolbar span { color:var(--muted); font-size:.85rem; }
+.stale-review-row { grid-template-columns:28px minmax(0,1fr); align-items:center; }
+.stale-review-row:has(input:checked) { background:var(--selected); }
+.stale-task-open { min-height:44px; text-align:left; padding:0; border:0; background:transparent; color:var(--text); font:inherit; }
+.stale-task-open:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+#stale-select-all[aria-pressed="true"] { color:var(--accent); }

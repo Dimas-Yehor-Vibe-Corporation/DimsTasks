@@ -48,7 +48,7 @@ async function readStore(page, name) {
   try {
     await page.click("#main-menu-open");
     await page.click("#settings-open");
-    assert.deepEqual(await page.locator(".backup-setting > .backup-actions > button").allTextContents(), ["Експорт бекапу", "Імпорт бекапу"]);
+    assert.deepEqual(await page.locator("#backup-export, #backup-import-open").allTextContents(), ["Експортувати копію", "Імпортувати копію"]);
     const downloadPromise = page.waitForEvent("download");
     await page.click("#backup-export");
     const download = await downloadPromise;
@@ -116,7 +116,7 @@ async function readStore(page, name) {
     await page.click("#backup-export");
     await fullDownloadPromise;
     const exported = await page.evaluate(async () => JSON.parse(await window.lastBackupBlob.text()));
-    assert.equal(exported.formatVersion, 35);
+    assert.equal(exported.formatVersion, 38);
     assert.equal(exported.data.tasks.length, 1000);
     assert.equal(exported.data.tasks[0].todayPosition, null);
     assert.equal(exported.data.projects.length, 100);

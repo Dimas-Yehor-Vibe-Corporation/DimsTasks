@@ -27,7 +27,7 @@ const { openTestApp, waitInPage } = require("./e2e-helper");
   } });
   page.setDefaultTimeout(8000);
   const waitReady = () => page.waitForFunction(() => Boolean(history.state?.dimsTasksNavigation));
-  const byTitle = title => page.locator("#trash-list button").filter({ hasText: title });
+  const byTitle = title => page.locator("#trash-list button").filter({ has: page.getByText(title, { exact: true }) });
   const waitTask = (id, present = true) => waitInPage(page, async ([id, present]) =>
     Boolean(await appDb.get("tasks", id)) === present, [id, present]);
   const settings = async () => {
@@ -193,7 +193,7 @@ const { openTestApp, waitInPage } = require("./e2e-helper");
     assert.equal(await page.evaluate(async () => (await appDb.all("trash")).length), 1);
 
     const backup = await page.evaluate(async () => JSON.parse(await (await prepareBackup()).blob.text()));
-    assert.equal(backup.formatVersion, 35);
+    assert.equal(backup.formatVersion, 38);
     assert.equal(backup.data.trash.length, 1);
     await page.click("#trash-menu-trigger");
     await page.click("#trash-clear");

@@ -18,6 +18,8 @@ const { openTestApp, waitInPage } = require("./e2e-helper");
       await sectionDb.put(errands);
       await projectDb.put(project);
       await taskDb.putMany([existing]);
+      sections = await sectionDb.all();
+      await loadProjects();
       await refresh();
       return { work: work.id, home: home.id, prep: prep.id, errands: errands.id, phase: phase.id, project: project.id };
     });
@@ -29,7 +31,7 @@ const { openTestApp, waitInPage } = require("./e2e-helper");
       await listOptions.getByRole("option", { name, exact: true }).click();
       await listOptions.waitFor({ state: "hidden" });
     }
-    const section = page.getByLabel("Секція для нових кроків", { exact: true });
+    const section = page.locator("#project-default-section");
     const openProjectScreen = async () => {
       await page.click("#nav-projects");
       await page.locator("#active-projects .project-card").filter({ hasText: "Тест секції" }).click();
@@ -77,11 +79,11 @@ const { openTestApp, waitInPage } = require("./e2e-helper");
     assert.equal(await section.inputValue(), ids.prep);
     await save();
     const added = await add("Крок після перезавантаження", ids.work, ids.prep, ids.phase);
-    assert.equal(added.position, 5);
+    assert.equal(added.position, await page.evaluate(async () => (await taskDb.all()).find(task => task.title === "Чинне завдання").position + 1));
     await page.locator("#project-task-list").getByText("Крок після перезавантаження").waitFor();
 
     const current = await page.evaluate(async () => JSON.parse(await (await prepareBackup()).blob.text()));
-    assert.equal(current.formatVersion, 35);
+    assert.equal(current.formatVersion, 38);
     assert.equal(current.data.projects[0].defaultListSectionId, ids.prep);
     const legacy = structuredClone(current);
     legacy.formatVersion = 30;

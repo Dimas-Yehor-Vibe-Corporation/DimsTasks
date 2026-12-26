@@ -203,7 +203,7 @@ async function deleteReminder(task) {
   if (!await saveReminders([task.id], null)) return;
   toast("Нагадування видалено", { action: async () => {
     try {
-      await reminderDb.update([task.id], current => current.reminder ? undefined : previous);
+      await reminderDb.update([task.id], current => current.reminder ? undefined : previous, { userEdited: true });
       await refresh();
       toast("Нагадування повернуто");
     } catch { toast("Не вдалося повернути нагадування"); }
@@ -249,6 +249,7 @@ async function showTaskFromReminder(id) {
   closeDuplicateMerge({ fromHistory: true });
   hideGlobalSearch();
   closeReminders({ fromHistory: true });
+  closeStaleReview({ fromHistory: true });
   closeTrash({ fromHistory: true });
   if (!els.completedTasksScreen.hidden) closeCompletedTasks({ fromHistory: true });
   closeSettings({ fromHistory: true, returnFocus: false });

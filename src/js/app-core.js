@@ -150,6 +150,8 @@ function renderCurrentTasks() {
   els.daySwitch.hidden = !isDayList();
   els.daySwitch.textContent = activeListId === TOMORROW_LIST_ID ? "← Сьогодні" : "Завтра →";
   renderReminderViews();
+  renderAttentionViews();
+  queueAttentionCheck();
   return rendered;
 }
 
@@ -449,6 +451,7 @@ async function initializeApp({ openStartScreen = false } = {}) {
   els.calendarRangeSelect.value = calendarRangeMode;
   await loadAndNormalizeTaskOrder();
   await loadProjects();
+  await initializeAttention();
   renderCurrentTasks();
   if (await processOverdueTasks()) renderCurrentTasks();
   if (openStartScreen) applyStartScreen();
