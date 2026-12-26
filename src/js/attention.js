@@ -17,6 +17,7 @@ let staleReviewSelections = { active: new Set(), archived: new Set() };
 let staleReviewTaskId = null;
 let attentionViewKey = "";
 let staleViewKey = "";
+let projectAttentionSettingsKey = "";
 
 function attentionData() { return { tasks, lists, projects }; }
 
@@ -314,6 +315,39 @@ function reopenStaleReviewAfterTask(taskId) {
 }
 
 // Settings use separate controls for eligibility age, repeat interval, enablement and snooze.
+function attentionUntilLabel(until) {
+  return Number.isFinite(until) ? `Відкладено до ${fullDateFormatter.format(new Date(until))} · ${localTimeValue(new Date(until))}` : "Відкладено";
+}
+
+function renderProjectAttentionSettings(now) {
+  const container = document.querySelector("#attention-projects-postponed");
+  const eligible = attentionCandidates(attentionData(), attentionRecord, now).projects;
+  const postponed = eligible.flatMap(project => {
+    const item = attentionRecord.suppressed.find(item => item.type === "projects" && item.id === project.id);
+    const until = item && attentionSuppressedUntil(attentionRecord, item);
+    return until > now ? [{ project, until }] : [];
+  });
+  const key = JSON.stringify(postponed.map(({ project, until }) => [project.id, project.title, until]));
+  if (key === projectAttentionSettingsKey) return;
+  projectAttentionSettingsKey = key;
+  container.hidden = postponed.length === 0;
+  container.replaceChildren(...postponed.map(({ project, until }) => {
+    const row = document.createElement("div");
+    row.className = "attention-setting";
+    const title = document.createElement("strong");
+    title.textContent = project.title;
+    const actions = document.createElement("div");
+    actions.className = "attention-actions";
+    const status = document.createElement("small");
+    status.textContent = attentionUntilLabel(until);
+    const resume = attentionAction("Відновити нагадування", "resume", "projects", project.id);
+    resume.setAttribute("aria-label", `Відновити нагадування: ${project.title}`);
+    actions.append(resume, status);
+    row.append(title, actions);
+    return row;
+  }));
+}
+
 function renderAttentionSettings() {
   for (const input of attentionSettings.querySelectorAll("[data-attention-field]")) {
     if (document.activeElement === input && input.type === "number") continue;
@@ -325,9 +359,10 @@ function renderAttentionSettings() {
     const type = status.dataset.attentionStatus;
     const item = attentionRecord.suppressed.find(item => item.type === type && item.id === null && attentionSuppressedUntil(attentionRecord, item) > now);
     const until = item && attentionSuppressedUntil(attentionRecord, item);
-    status.textContent = !item ? "" : Number.isFinite(until) ? `Відкладено до ${fullDateFormatter.format(new Date(until))} · ${localTimeValue(new Date(until))}` : "Відкладено";
+    status.textContent = item ? attentionUntilLabel(until) : "";
     status.parentElement.querySelector('[data-attention-action="resume"]').hidden = !item;
   }
+  renderProjectAttentionSettings(now);
 }
 
 function createAttentionSetting(type) {
@@ -369,6 +404,12 @@ function createAttentionSetting(type) {
   status.dataset.attentionStatus = type;
   actions.append(attentionAction("Відкласти на день", "snooze", type), attentionAction("Відновити нагадування", "resume", type), status);
   section.append(actions);
+  if (type === "projects") {
+    const postponed = document.createElement("div");
+    postponed.id = "attention-projects-postponed";
+    postponed.hidden = true;
+    section.append(postponed);
+  }
   return section;
 }
 attentionSettings.append(...ATTENTION_TYPES.map(createAttentionSetting));
@@ -394,10 +435,10 @@ attentionSettings.addEventListener("change", async event => {
 attentionSettings.addEventListener("click", async event => {
   const button = event.target.closest("[data-attention-action]");
   if (!button) return;
-  const { attentionAction: action, attentionType: type } = button.dataset;
+  const { attentionAction: action, attentionType: type, attentionId: id = null } = button.dataset;
   if (action === "snooze") await saveAttentionAction(type, [null], 1);
   else if (action === "resume") {
-    try { await changeAttention(record => ({ ...record, suppressed: record.suppressed.filter(item => item.type !== type || item.id !== null) })); }
+    try { await changeAttention(record => resumeAttention(record, type, id)); }
     catch { toast("Не вдалося відновити нагадування"); }
   }
 });

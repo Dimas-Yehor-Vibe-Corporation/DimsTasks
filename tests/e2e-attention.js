@@ -51,6 +51,71 @@ const scenarios = {
     await page.locator("#today-attention").waitFor({ state: "hidden" });
   },
 
+  "Individually postponed project reminders can be resumed from settings": async page => {
+    await page.evaluate(async () => {
+      await projectDb.put(createProject({ id: "first", title: "First project" }));
+      await projectDb.put(createProject({ id: "second", title: "Second project" }));
+    });
+    await reload(page);
+    await today(page);
+    for (const id of ["first", "second"]) {
+      await projectCard(page, id).locator('[data-attention-action="review"]').click();
+      await projectCard(page, id).waitFor({ state: "detached" });
+    }
+    await reload(page);
+    await settings(page);
+    const resume = id => page.locator(`#attention-settings [data-attention-action="resume"][data-attention-id="${id}"]`);
+    await resume("first").waitFor();
+    await resume("second").waitFor();
+    await resume("first").click();
+    await resume("first").waitFor({ state: "detached" });
+    assert.equal(await resume("second").isVisible(), true);
+    assert.deepEqual((await state(page)).suppressed.map(item => item.id), ["second"]);
+    await reload(page);
+    await today(page);
+    await projectCard(page, "first").waitFor();
+    assert.equal(await projectCard(page, "second").count(), 0);
+    await settings(page);
+    await resume("second").click();
+    await resume("second").waitFor({ state: "detached" });
+    await reload(page);
+    await today(page);
+    await projectCard(page, "first").waitFor();
+    await projectCard(page, "second").waitFor();
+  },
+
+  "Leaving an unchanged stale task restores its review tab": async page => {
+    await page.evaluate(async () => {
+      await listDb.put(createList({ id: "archive", title: "Archive", isListArchived: true }));
+      await taskDb.putMany([
+        createTask({ id: "active", title: "Active task", createdAt: "2025-01-01T00:00:00.000Z" }),
+        createTask({ id: "archived", title: "Archived task", listId: "archive", createdAt: "2025-01-01T00:00:00.000Z" })
+      ]);
+    });
+    await reload(page);
+    await menu(page);
+    await page.click("#main-menu-stale-review");
+    for (const [tab, title] of [["active", "Active task"], ["archived", "Archived task"]]) {
+      await page.click(`#stale-${tab}-tab`);
+      for (const back of ["button", "history"]) {
+        await page.locator(`[data-stale-id="${tab}"] .stale-task-open`).click();
+        await page.locator("#task-editor").waitFor();
+        await page.waitForFunction(id => history.state?.view?.taskEditor === id, tab);
+        if (back === "button") await page.click("#task-editor-back");
+        else await page.goBack();
+        await page.locator("#task-editor").waitFor({ state: "hidden" });
+        await page.locator("#stale-review-screen").waitFor();
+        assert.equal(await page.getAttribute(`#stale-${tab}-tab`, "aria-selected"), "true");
+        assert.deepEqual(await page.locator("#stale-review-list strong").allTextContents(), [title]);
+        const current = await page.evaluate(async id => (await taskDb.all()).find(task => task.id === id), tab);
+        assert.equal(current.lastEditedAt, null);
+      }
+    }
+    await reload(page);
+    await menu(page);
+    assert.equal(await page.textContent("[data-stale-count]"), "2");
+  },
+
   "Stale review sorts eligible tasks, selects the current tab, persists review and independent settings": async page => {
     await page.evaluate(async () => {
       await listDb.put(createList({ id: "archive", title: "Archive", isListArchived: true }));

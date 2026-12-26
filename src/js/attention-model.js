@@ -110,6 +110,10 @@ function suppressAttention(record, type, ids, now, snoozeDays = null) {
     snoozedUntil: snoozeDays === null ? null : new Date(attentionAdvance(now, snoozeDays)).toISOString() }))] };
 }
 
+function resumeAttention(record, type, id = null) {
+  return { ...record, suppressed: record.suppressed.filter(item => item.type !== type || item.id !== id) };
+}
+
 function clearResolvedAttention(record, candidates) {
   const eligible = Object.fromEntries(["projects", "active", "archived"].map(type => [type, new Set(candidates[type].map(item => item.id))]));
   const suppressed = record.suppressed.filter(item => item.id === null || eligible[item.type]?.has(item.id));

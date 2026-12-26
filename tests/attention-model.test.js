@@ -5,7 +5,7 @@ const test = require("node:test");
 const vm = require("node:vm");
 const context = vm.createContext({ crypto: { randomUUID: () => "generated" }, INBOX_LIST_ID: "inbox" });
 for (const file of ["model.js", "attention-model.js"]) vm.runInContext(fs.readFileSync(path.join(__dirname, "../src/js", file), "utf8"), context);
-const { createAttentionRecord, attentionCandidates, dueAttention, suppressAttention, clearResolvedAttention, recordSuccessfulBackup,
+const { createAttentionRecord, attentionCandidates, dueAttention, suppressAttention, resumeAttention, clearResolvedAttention, recordSuccessfulBackup,
   attentionAdvance, validAttentionRecord, createTask, createProject, createList } = context;
 const at = (year, month, day, hour = 12) => new Date(year, month - 1, day, hour).getTime();
 const iso = time => new Date(time).toISOString();
@@ -66,6 +66,21 @@ test("review and snooze suppress only the selected category or target, repeat at
   assert.deepEqual(ids(dueAttention(candidates, saved, now).projects), ["empty", "other"]);
   const disabled = { ...saved, preferences: { ...saved.preferences, active: { ...saved.preferences.active, enabled: false } } };
   assert.deepEqual(ids(dueAttention(candidates, disabled, now).active), []);
+  assert.equal(validAttentionRecord(saved), true);
+});
+
+test("Resuming one postponed project preserves other project and category suppressions", () => {
+  const candidates = attentionCandidates(data([], [project("first"), project("second")]), record, now);
+  let saved = suppressAttention(record, "projects", ["first"], now);
+  saved = suppressAttention(saved, "projects", ["second"], now, 1);
+  saved = suppressAttention(saved, "backup", [null], now, 1);
+  saved = resumeAttention(saved, "projects", "first");
+  assert.deepEqual(ids(dueAttention(candidates, saved, now).projects), ["first"]);
+  saved = suppressAttention(saved, "projects", [null], now, 1);
+  assert.deepEqual(ids(dueAttention(candidates, saved, now).projects), []);
+  saved = resumeAttention(saved, "projects");
+  assert.deepEqual(ids(dueAttention(candidates, saved, now).projects), ["first"]);
+  assert.deepEqual(ids(saved.suppressed), ["second", null]);
   assert.equal(validAttentionRecord(saved), true);
 });
 
