@@ -710,7 +710,7 @@ async function resolveProjectOverdue(deleteTasks) {
     if (deleteTasks) trashIds = await diagnostics.bind(diagnosticOp, taskDb.deleteMany)(affected.map(task => task.id));
     else {
       const updatedAt = new Date().toISOString();
-      await diagnostics.bind(diagnosticOp, taskDb.editMany)(affected.map(task => ({ ...task, dueDate: null, dueTime: null,
+      await diagnostics.bind(diagnosticOp, taskDb.editMany)(affected.map(task => ({ ...task, dueDate: null, dueTime: null, recurrence: null,
         ...(reminders.has(task.id) && { reminder: reminders.get(task.id) }), updatedAt })), affected);
     }
     selectedTaskIds = new Set([...selectedTaskIds].filter(id => !affected.some(task => task.id === id)));
@@ -726,7 +726,7 @@ async function resolveProjectOverdue(deleteTasks) {
             const current = await taskDb.all();
             const dates = new Map(affected.map(task => [task.id, task]));
             await diagnostics.bind(diagnosticOp, taskDb.editMany)(current.filter(task => dates.has(task.id)).map(task => ({
-              ...task, dueDate: dates.get(task.id).dueDate, dueTime: dates.get(task.id).dueTime,
+              ...task, dueDate: dates.get(task.id).dueDate, dueTime: dates.get(task.id).dueTime, recurrence: dates.get(task.id).recurrence ?? null,
               ...(reminders.has(task.id) && { reminder: dates.get(task.id).reminder }),
               updatedAt: new Date().toISOString()
             })), current);

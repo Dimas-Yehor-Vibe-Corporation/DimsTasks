@@ -247,6 +247,7 @@ async function savePendingDateSelection() {
   taskTitleBaseTime = pendingDateValue ? pendingTimeValue : "";
   els.editor.dataset.dateChosen = "true";
   taskTitleRecognition.override();
+  if (!pendingDateValue) stopEditorRecurrence();
   els.dateLabel.textContent = readableDueDate(pendingDateValue, pendingTimeValue);
   applyDateTone(els.datePickerOpen, pendingDateValue, pendingTimeValue);
   updateDesktopSaveState();

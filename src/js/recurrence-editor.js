@@ -4,6 +4,8 @@ let manualRepeat = null;
 let recognizedRepeat = null;
 let overriddenRepeatPhrase = null;
 let repeatTaskId = null;
+// Repetition switched off together with the deadline. A new deadline brings it back.
+let repeatWithoutDeadline = null;
 
 for (const [index, label] of ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд"].entries()) {
   const wrapper = document.createElement("label");
@@ -23,6 +25,19 @@ function applyRecurringDraft(task, rule) {
 function readManualRecurrence() { return manualRepeat; }
 function readEditorRecurrence() {
   return recognizedRepeat ? recurrenceFromDeadline(recognizedRepeat, els.date.value) : manualRepeat;
+}
+
+// Repetition needs a deadline, so «Без дати» removes both.
+function stopEditorRecurrence() {
+  const rule = readEditorRecurrence();
+  if (!rule) return;
+  const fromTitle = Boolean(recognizedRepeat);
+  manualRepeat = null;
+  if (fromTitle) taskTitleRecognition.overrideRecurrence();
+  // Dismissing the phrase updates the editor synchronously. Store the snapshot afterwards.
+  repeatWithoutDeadline = { rule, fromTitle };
+  renderRepeatControls(null);
+  toast("Повторення вимкнено, бо терміну немає");
 }
 
 function renderRepeatControls(rule) {
@@ -57,6 +72,7 @@ function renderRepeatControls(rule) {
 
 function loadEditorRecurrence(task) {
   overriddenRepeatPhrase = null;
+  repeatWithoutDeadline = null;
   manualRepeat = task?.recurrence || null;
   recognizedRepeat = null;
   repeatTaskId = task?.id || null;
@@ -69,10 +85,16 @@ els.input.addEventListener("titlerecurrence", event => {
   const phrase = JSON.stringify(event.detail);
   if (phrase !== overriddenRepeatPhrase) overriddenRepeatPhrase = null;
   recognizedRepeat = overriddenRepeatPhrase ? null : event.detail;
+  if (repeatWithoutDeadline && els.date.value) {
+    const { rule, fromTitle } = repeatWithoutDeadline;
+    manualRepeat = fromTitle ? recurrenceFromDeadline(rule, els.date.value) : rule;
+    repeatWithoutDeadline = null;
+  }
   renderRepeatControls(readEditorRecurrence());
 });
 repeatPanel.addEventListener("change", event => {
   const activeRepeatPhrase = recognizedRepeat;
+  repeatWithoutDeadline = null;
   const previousRule = readEditorRecurrence();
   const mode = repeatControl("mode").value;
   const anchor = repeatControl("anchor").value || els.date.value || localDateValue();
