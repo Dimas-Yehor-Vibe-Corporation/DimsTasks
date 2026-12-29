@@ -34,6 +34,8 @@ const { openTestApp, waitInPage } = require("./e2e-helper");
       for (const title of ["Квіти", "Вікна", "Пил", "Масово"]) await taskDb.put(createTask({ title, dueDate: "2026-12-30", recurrence }));
       await taskDb.put(createTask({ title: "Стара", recurrence }));
       await taskDb.put(createTask({ title: "Кава" }));
+      await taskDb.put(createTask({ title: "Оренда", dueDate: "2026-12-30" }));
+      await taskDb.put(createTask({ title: "Полив", dueDate: "2026-12-30", recurrence }));
       await taskDb.put(createTask({ title: "Звіт", dueDate: "2026-12-30", recurrence, reminder: createReminder({ kind: "before-due", offsetMinutes: 60 }) }));
       const project = createProject({ title: "Ремонт" });
       await projectDb.put(project);
@@ -72,6 +74,29 @@ const { openTestApp, waitInPage } = require("./e2e-helper");
     assert.equal(await label(), "Ніколи");
     await leave();
     assert.deepEqual(await saved("Кава щодня"), [null, null]);
+
+    // The title phrase takes precedence over an absent or older manual rule.
+    for (const title of ["Оренда", "Полив"]) {
+      await open(title);
+      await page.fill("#task-title", title + " щомісяця");
+      await page.click("#task-repeat summary");
+      assert.equal(await label(), "За розкладом");
+      assert.equal(await page.inputValue("#repeat-unit"), "month");
+      await pick(noDate);
+      assert.equal(await label(), "Ніколи");
+      await pick('[data-date-shortcut="tomorrow"]');
+      assert.equal(await label(), "За розкладом", title);
+      assert.equal(await page.inputValue("#repeat-unit"), "month", title);
+      assert.equal(await page.inputValue("#repeat-anchor"), "2026-12-27", title);
+      await leave();
+      const task = await page.evaluate(async title => (await taskDb.all()).find(task => task.title.startsWith(title)), title);
+      assert.deepEqual([task.dueDate, task.recurrence?.unit, task.recurrence?.anchor], ["2026-12-27", "month", "2026-12-27"]);
+      await open(task.title);
+      await page.click("#task-repeat summary");
+      assert.equal(await label(), "За розкладом");
+      assert.equal(await page.inputValue("#repeat-unit"), "month");
+      await leave();
+    }
 
     // Keeping the deadline for the sake of its reminder keeps the repetition too.
     await open("Звіт");

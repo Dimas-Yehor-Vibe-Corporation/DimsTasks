@@ -29,10 +29,13 @@ function readEditorRecurrence() {
 
 // Repetition needs a deadline, so «Без дати» removes both.
 function stopEditorRecurrence() {
-  if (!readEditorRecurrence()) return;
-  repeatWithoutDeadline = manualRepeat;
+  const rule = readEditorRecurrence();
+  if (!rule) return;
+  const fromTitle = Boolean(recognizedRepeat);
   manualRepeat = null;
-  if (recognizedRepeat) taskTitleRecognition.overrideRecurrence();
+  if (fromTitle) taskTitleRecognition.overrideRecurrence();
+  // Dismissing the phrase updates the editor synchronously. Store the snapshot afterwards.
+  repeatWithoutDeadline = { rule, fromTitle };
   renderRepeatControls(null);
   toast("Повторення вимкнено, бо терміну немає");
 }
@@ -83,7 +86,8 @@ els.input.addEventListener("titlerecurrence", event => {
   if (phrase !== overriddenRepeatPhrase) overriddenRepeatPhrase = null;
   recognizedRepeat = overriddenRepeatPhrase ? null : event.detail;
   if (repeatWithoutDeadline && els.date.value) {
-    manualRepeat = repeatWithoutDeadline;
+    const { rule, fromTitle } = repeatWithoutDeadline;
+    manualRepeat = fromTitle ? recurrenceFromDeadline(rule, els.date.value) : rule;
     repeatWithoutDeadline = null;
   }
   renderRepeatControls(readEditorRecurrence());
