@@ -12,6 +12,84 @@ const browserNames = ["chromium", "firefox"];
 const scenarioTimeout = 60000;
 
 const scenarios = [
+  ...[390, 1280].flatMap(width => ["light", "dark"].map(theme =>
+    [`Recurrence editor: ${width}px, ${theme}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.emulateMedia({ colorScheme: theme });
+      await page.evaluate(() => taskDb.put(createTask({ title: "Recurring task", dueDate: localDateValue() })));
+      await reload(page);
+      await page.waitForFunction(theme => document.documentElement.dataset.theme === theme, theme);
+      await card(page, "Recurring task").locator(".task-open").click();
+      await page.locator("#task-repeat summary").click();
+      const panel = page.locator("#task-repeat");
+      const mode = panel.locator("#repeat-mode");
+      await mode.selectOption("calendar");
+      await panel.locator("#repeat-unit").selectOption("week");
+      await panel.locator("#repeat-days").waitFor();
+      await panel.locator("#repeat-anchor").waitFor();
+      await panel.locator("#repeat-end").selectOption("until");
+      await panel.locator("#repeat-until").waitFor();
+      await panel.locator("#repeat-end").selectOption("remaining");
+      await panel.locator("#repeat-remaining").waitFor();
+      assert.equal(await panel.locator("#repeat-until").isVisible(), false);
+      await mode.selectOption("completion");
+      assert.equal(await panel.locator("#repeat-days").isVisible(), false);
+      assert.equal(await panel.locator("#repeat-anchor").isVisible(), false);
+      await panel.locator("#repeat-clock").check();
+      assert.ok(await panel.locator("#repeat-preview").textContent());
+      assert.ok(await panel.evaluate(element => element.scrollWidth <= element.clientWidth + 1));
+      const controls = panel.locator("select,input,button").filter({ visible: true });
+      for (const control of await controls.all()) {
+        const box = await control.boundingBox();
+        assert.ok(box && box.x >= 0 && box.x + box.width <= width + 1, "Control exceeds viewport width");
+      }
+    }])),
+
+  ...[["7 minutes", "7", "minutes", 7], ["2 hours", "2", "hours", 120],
+    ...[15, 60, 240].map(minutes => [`preset ${minutes} minutes`, null, null, minutes])]
+    .map(([name, duration, unit, minutes]) => [`Reminder snooze: ${name}`, async ({ page }) => {
+      await seedDueReminder(page);
+      const dialog = page.locator("#reminder-due-dialog");
+      const confirm = dialog.locator('#reminder-custom-snooze button[type="submit"]');
+      if (duration !== null) {
+        await dialog.locator("#reminder-snooze-duration").fill(duration);
+        await dialog.locator("#reminder-snooze-unit").selectOption(unit);
+      }
+      // Advance after the dialog opened to distinguish confirmation from presentation time.
+      const confirmedAt = await page.evaluate(() => Date.now() + 90_000);
+      await page.clock.setFixedTime(confirmedAt);
+      await (duration === null ? dialog.locator(`[data-reminder-snooze="${minutes}"]`) : confirm).click();
+      const expected = new Date(confirmedAt + minutes * 60_000).toISOString();
+      await waitInPage(page, async expected => (await taskDb.all())[0].reminder.delivery.snoozedUntil === expected, expected);
+      await dialog.waitFor({ state: "hidden" });
+      await reload(page);
+      assert.equal(await page.evaluate(async () => (await taskDb.all())[0].reminder.delivery.snoozedUntil), expected);
+      assert.equal(await page.evaluate(async () => reminderMoment((await taskDb.all())[0], reminderDefaultTime)), Date.parse(expected));
+      assert.equal(await dialog.isVisible(), false);
+    }]),
+
+  ["Reminder snooze: invalid input and dismissal", async ({ page }) => {
+    await seedDueReminder(page);
+    const dialog = page.locator("#reminder-due-dialog");
+    const duration = dialog.locator("#reminder-snooze-duration");
+    const confirm = dialog.locator('#reminder-custom-snooze button[type="submit"]');
+    const original = await page.evaluate(async () => (await taskDb.all())[0].reminder);
+    for (const invalid of ["", "0", "-1", "1.5", "abc", "525601"]) {
+      await duration.fill(invalid);
+      await confirm.click();
+      await dialog.locator("#reminder-snooze-error").waitFor();
+      assert.equal(await duration.getAttribute("aria-invalid"), "true");
+      assert.equal(await dialog.isVisible(), true);
+      assert.deepEqual(await page.evaluate(async () => (await taskDb.all())[0].reminder), original);
+    }
+    await duration.fill("7");
+    await dialog.locator("#reminder-due-close").click();
+    await dialog.waitFor({ state: "hidden" });
+    await reload(page);
+    assert.deepEqual(await page.evaluate(async () => (await taskDb.all())[0].reminder), original);
+    assert.equal(await dialog.isVisible(), false);
+  }],
+
   ["Перемикання сонечка й терміну через МеДО в «Сьогодні»", async ({ page }) => {
     const date = await page.evaluate(async () => {
       const date = localDateValue();
@@ -411,6 +489,17 @@ async function center(row) {
     if (point) return point;
   }
   throw new Error("Картка не зупинилася на місці за 10 с");
+}
+
+async function seedDueReminder(page) {
+  await page.evaluate(() => taskDb.put(createTask({
+    title: "Due reminder",
+    reminder: createReminder({ kind: "at", at: localDateTimeValue(new Date(Date.now() - 60_000)) })
+  })));
+  await reload(page);
+  await page.locator("#reminder-due-dialog").waitFor();
+  await waitInPage(page, async () => Boolean((await taskDb.all())[0]?.reminder?.delivery?.presented));
+  await page.waitForFunction(() => !reminderQueueBusy);
 }
 
 async function seedTasks(page, names, { today = false } = {}) {

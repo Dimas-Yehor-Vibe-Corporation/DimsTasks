@@ -125,6 +125,13 @@ function presentedReminder(task, now, defaultTime) {
     triggeredOn: formatLocalDate(new Date(now)), snoozedUntil: reminderDelivery(task, defaultTime)?.snoozedUntil ?? null } };
 }
 
+// Allow up to a year of snoozing, expressed in whole minutes or hours.
+function customSnoozeMinutes(value, unit) {
+  if (!/^\d+$/.test(value) || !["minutes", "hours"].includes(unit)) return null;
+  const minutes = Number(value) * (unit === "hours" ? 60 : 1);
+  return Number.isSafeInteger(minutes) && minutes > 0 && minutes <= 525600 ? minutes : null;
+}
+
 function snoozedReminder(task, minutes, now, defaultTime) {
   return { ...task.reminder, stopped: false, delivery: { base: reminderBase(task.reminder, task, defaultTime), presented: false,
     triggeredOn: formatLocalDate(new Date(now)), snoozedUntil: new Date(now + minutes * 60000).toISOString() } };

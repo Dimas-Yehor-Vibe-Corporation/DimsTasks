@@ -163,3 +163,16 @@ test("reminder dialog recognizes a complete phrase and keeps dotted dates", () =
   assert.deepEqual(parse("за 2 години до терміну"), { kind: "before-due", offsetMinutes: 120 });
   assert.equal(parse("завтра невідомо"), null);
 });
+
+test("custom snooze accepts positive whole durations up to a year", () => {
+  for (const [value, unit, expected] of [
+    ["7", "minutes", 7], ["2", "hours", 120], ["8760", "hours", 525600],
+    ["", "minutes", null], ["0", "minutes", null], ["-1", "hours", null],
+    ["1.5", "hours", null], ["1e2", "minutes", null], ["8761", "hours", null],
+    ["99999999999999999999", "minutes", null], ["7", "days", null]
+  ]) assert.equal(context.customSnoozeMinutes(value, unit), expected);
+  const now = at("2026-12-24T15:30");
+  const task = absolute("2026-12-24T15:00");
+  const reminder = context.snoozedReminder(task, context.customSnoozeMinutes("7", "minutes"), now, DEFAULT);
+  assert.equal(reminder.delivery.snoozedUntil, new Date(now + 7 * 60000).toISOString());
+});

@@ -2009,12 +2009,26 @@ body.project-editor-open .projects-overview { visibility:hidden; }
 .reminders-entry[hidden],.task-reminder-row[hidden],.today-reminders[hidden] { display:none; }
 .reminders-entry .selection-glyph,.main-menu-item > .selection-glyph { width:20px; height:20px; justify-self:center; }
 .meta-chip > .selection-glyph { width:20px; height:20px; flex:none; }
-.task-recurrence { margin:12px 0; }
-.task-recurrence summary { cursor:pointer; padding:8px 0; font-weight:600; }
-.task-recurrence label { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:8px 0; }
-.task-recurrence :is(input, select) { max-width:100%; font:inherit; color:inherit; background:var(--surface); }
-.task-recurrence input[type=number] { width:5em; }
-#repeat-days:not([hidden]) { display:flex; flex-wrap:wrap; gap:8px; }
+.task-recurrence { margin:10px 0; min-width:0; }
+.task-recurrence summary { cursor:pointer; list-style:none; border-color:transparent; max-width:100%; padding-inline:13px; border-radius:var(--op-radius-control); }
+.task-recurrence summary::-webkit-details-marker { display:none; }
+.task-recurrence summary .dropdown-chevron { margin-left:4px; flex:none; }
+.task-recurrence[open] summary .dropdown-chevron { transform:rotate(180deg); }
+.repeat-body { display:grid; gap:14px; max-width:480px; margin-top:6px; padding:14px; border:1px solid var(--line); border-radius:16px; background:var(--surface); }
+#repeat-options { display:grid; gap:14px; min-width:0; }
+.repeat-body label { display:grid; gap:6px; min-width:0; color:var(--muted); font-size:.88rem; font-weight:600; }
+.repeat-body :is(input:not([type=checkbox]),select),.reminder-custom-controls :is(input,select) { width:100%; min-width:0; min-height:44px; box-sizing:border-box; padding:8px 10px; border:1px solid var(--line); border-radius:12px; background:var(--bg); color:var(--text); font:inherit; font-size:1rem; }
+.repeat-body :is(input,select,button):focus-visible,.task-recurrence summary:focus-visible,.reminder-custom-controls :is(input,select):focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.repeat-interval-controls { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,2fr); gap:8px; }
+#repeat-days:not([hidden]) { display:grid; grid-template-columns:repeat(auto-fit,minmax(40px,1fr)); gap:4px; }
+#repeat-days label { display:grid; place-items:center; min-height:44px; padding:4px 0; border:1px solid var(--line); border-radius:10px; background:var(--bg); cursor:pointer; }
+#repeat-days label:has(input:checked) { color:var(--accent); background:var(--selected); border-color:var(--accent); }
+#repeat-days input { position:absolute; width:1px; height:1px; opacity:0; }
+#repeat-days label:has(input:focus-visible) { outline:2px solid var(--accent); outline-offset:2px; }
+.repeat-body .repeat-clock-row { display:grid; grid-template-columns:24px minmax(0,1fr); align-items:center; gap:10px; min-height:44px; padding:10px; border-radius:12px; background:var(--control); color:var(--text); cursor:pointer; }
+.repeat-clock-row input { width:22px; height:22px; margin:0; accent-color:var(--accent); }
+#repeat-preview { margin:0; padding:10px 12px; color:var(--accent); background:var(--selected); border-radius:12px; font-size:.9rem; line-height:1.45; }
+#repeat-skip { width:100%; min-height:44px; }
 .task-recurrence [hidden] { display:none; }
 .task-reminder-row { margin-top:10px; }
 #task-reminder { flex:0 1 auto; min-width:0; text-align:start; cursor:pointer; }
@@ -2058,6 +2072,11 @@ body.project-editor-open .projects-overview { visibility:hidden; }
 .reminder-stack button { width:100%; justify-self:stretch; }
 #reminder-due-time { margin-top:0; }
 #reminder-stop { width:100%; margin-top:12px; }
+#reminder-custom-snooze { margin-top:8px; }
+.reminder-custom-controls { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) auto; gap:6px; align-items:stretch; }
+.reminder-custom-controls button { min-height:44px; padding-inline:10px; }
+#reminder-snooze-error { margin:8px 0 0; }
+#reminder-snooze-duration[aria-invalid="true"] { border-color:var(--danger); }
 
 .attention-heading { margin:4px 0 10px; font-size:1rem; font-weight:750; }
 .attention-card,.stale-review-row { display:grid; gap:8px; padding:12px; border:1px solid var(--line); border-radius:14px; background:var(--surface); }

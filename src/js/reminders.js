@@ -320,6 +320,9 @@ async function showNextReminder() {
       { ...motionOptions("motion-feedback"), fill: "forwards" }));
     if (reminderDayChanged()) { await hideDueReminder(); return; }
     dueReminder = task;
+    document.querySelector("#reminder-custom-snooze").reset();
+    document.querySelector("#reminder-snooze-error").hidden = true;
+    document.querySelector("#reminder-snooze-duration").removeAttribute("aria-invalid");
     document.querySelector("#reminder-series-stop").hidden = !task.recurrence || !(task.reminder.kind === "before-due" || task.recurrence.repeatClock);
     document.querySelector("#reminder-stop").textContent = task.recurrence ? "Вимкнути цього разу" : "Більше не нагадувати";
     const shown = { ...task, reminder: presentedReminder(task, Date.now(), reminderDefaultTime) };
@@ -396,9 +399,34 @@ reminderDueDialog.addEventListener("cancel", event => { event.preventDefault(); 
 document.querySelector("#reminder-due-close").addEventListener("click", showNextReminder);
 document.querySelector("#reminder-series-stop").addEventListener("click", () => changeDueReminder(task => ({ ...stoppedReminder(task.reminder), seriesStopped: true }), "Нагадування для серії вимкнено"));
 document.querySelector("#reminder-stop").addEventListener("click", () => changeDueReminder(task => stoppedReminder(task.reminder), "Більше не нагадуватимемо"));
+function snoozeDueReminder(minutes) {
+  const confirmedAt = Date.now();
+  return changeDueReminder(task => snoozedReminder(task, minutes, confirmedAt, reminderDefaultTime), "Нагадування відкладено");
+}
+
+const customSnoozeForm = document.querySelector("#reminder-custom-snooze");
+const customSnoozeDuration = document.querySelector("#reminder-snooze-duration");
+const customSnoozeError = document.querySelector("#reminder-snooze-error");
+customSnoozeForm.addEventListener("input", () => {
+  customSnoozeError.hidden = true;
+  customSnoozeDuration.removeAttribute("aria-invalid");
+});
+customSnoozeForm.addEventListener("submit", event => {
+  event.preventDefault();
+  const minutes = customSnoozeMinutes(customSnoozeDuration.value.trim(), document.querySelector("#reminder-snooze-unit").value);
+  if (minutes === null) {
+    customSnoozeError.textContent = "Введіть ціле число більше нуля (до 365 днів).";
+    customSnoozeError.hidden = false;
+    customSnoozeDuration.setAttribute("aria-invalid", "true");
+    customSnoozeDuration.focus();
+    return;
+  }
+  void snoozeDueReminder(minutes);
+});
+
 reminderDueDialog.addEventListener("click", event => {
   const minutes = Number(event.target.closest("[data-reminder-snooze]")?.dataset.reminderSnooze);
-  if (minutes) { void changeDueReminder(task => snoozedReminder(task, minutes, Date.now(), reminderDefaultTime), "Нагадування відкладено"); return; }
+  if (minutes) { void snoozeDueReminder(minutes); return; }
   const card = event.target.closest("#reminder-due-card");
   if (!card || reminderQueueBusy) return;
   const toggle = event.target.closest(".toggle");
