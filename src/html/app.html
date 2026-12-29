@@ -498,7 +498,7 @@
         </div>
       </details>
     </div>
-    <p class="settings-version"><span>Версія 0.49 · 25 грудня 2026</span><button id="check-app-update" type="button" data-settings-keywords="нова версія">Перевірити оновлення</button></p>
+    <p class="settings-version"><span>__RELEASE_LABEL__</span><button id="check-app-update" type="button" data-settings-keywords="нова версія">Перевірити оновлення</button></p>
   </div>
 </section>
 <dialog id="keyword-picker" class="list-dropdown-options list-picker-sheet" hidden></dialog>
@@ -887,16 +887,17 @@
       <input id="task-date" name="date" type="hidden">
       <input id="task-time" name="time" type="hidden">
     </div>
-    <details id="task-repeat" class="task-recurrence"><summary>Повторювати · <span id="repeat-label">Ніколи</span></summary>
+    <details id="task-repeat" class="task-recurrence"><summary class="meta-chip"><svg class="selection-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11V8a3 3 0 0 1 3-3h12l-3-3m3 3-3 3M20 13v3a3 3 0 0 1-3 3H5l3 3m-3-3 3-3"/></svg><span>Повторювати · <span id="repeat-label">Ніколи</span></span><span class="dropdown-chevron" aria-hidden="true"></span></summary>
+      <div class="repeat-body">
       <label>Рахувати <select id="repeat-mode"><option value="">Без повторення</option><option value="calendar">Від заданої дати</option><option value="completion">Від дати виконання</option></select></label>
       <div id="repeat-options" hidden>
-        <label>Кожні <input id="repeat-interval" type="number" min="1" max="999" value="1"> <select id="repeat-unit" aria-label="Одиниця часу"><option value="day">дні</option><option value="week">тижні</option><option value="month">місяці</option></select></label>
+        <label class="repeat-interval-row">Кожні <span class="repeat-interval-controls"><input aria-label="Інтервал" inputmode="numeric" id="repeat-interval" type="number" min="1" max="999" value="1"> <select id="repeat-unit" aria-label="Одиниця часу"><option value="day">дні</option><option value="week">тижні</option><option value="month">місяці</option></select></span></label>
         <label>Початок розкладу <input type="date" id="repeat-anchor"></label><div id="repeat-days" aria-label="Дні тижня"></div>
         <label>Завершення <select id="repeat-end"><option value="">Без кінця</option><option value="until">До дати включно</option><option value="remaining">Кількість виконань</option></select></label>
         <input id="repeat-until" type="date" aria-label="Остання дата"><input id="repeat-remaining" type="number" min="1" value="3" aria-label="Залишилося виконань">
-        <label><input id="repeat-clock" type="checkbox"> Повторювати нагадування на конкретний час разом із терміном</label>
-        <p id="repeat-preview"></p><button id="repeat-skip" type="button">Пропустити цей раз</button>
-      </div></details>
+        <label class="repeat-clock-row"><input id="repeat-clock" type="checkbox"><span>Повторювати нагадування на конкретний час разом із терміном</span></label>
+        <p id="repeat-preview" role="status"></p><button id="repeat-skip" class="secondary-action" type="button">Пропустити цей раз</button>
+      </div></div></details>
     <div id="task-reminder-row" class="composer-actions task-reminder-row"><button id="task-reminder" class="meta-chip" type="button" aria-haspopup="dialog"><svg class="selection-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#selection-icon-bell"/></svg><span id="task-reminder-label">Додати нагадування</span></button></div>
     <div class="task-attributes" aria-label="Атрибути завдання">
       <div id="task-project-row" class="project-attribute" hidden>
@@ -1197,6 +1198,14 @@
   <div id="reminder-due-content"><p id="reminder-due-time" class="reminder-hint"></p><ul id="reminder-due-card" class="reminder-list"></ul></div>
   <p id="reminder-snooze-label" class="reminder-hint">Нагадати ще раз через</p>
   <div class="reminder-choices" role="group" aria-labelledby="reminder-snooze-label"><button type="button" data-reminder-snooze="15">15 хв</button><button type="button" data-reminder-snooze="60">1 год</button><button type="button" data-reminder-snooze="240">4 год</button></div>
+  <form id="reminder-custom-snooze" novalidate>
+    <div class="reminder-custom-controls">
+      <input id="reminder-snooze-duration" type="text" inputmode="numeric" autocomplete="off" placeholder="7" aria-label="Тривалість" aria-describedby="reminder-snooze-error">
+      <select id="reminder-snooze-unit" aria-label="Одиниця часу"><option value="minutes">хвилин</option><option value="hours">годин</option></select>
+      <button class="primary-action" type="submit">Нагадати</button>
+    </div>
+    <p id="reminder-snooze-error" class="form-error" role="alert" hidden></p>
+  </form>
   <button id="reminder-series-stop" class="secondary-action" type="button" hidden>Вимкнути нагадування для всієї серії</button>
   <button id="reminder-stop" class="secondary-action" type="button">Більше не нагадувати</button>
 </dialog>

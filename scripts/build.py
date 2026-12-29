@@ -1,4 +1,6 @@
 from hashlib import sha256
+import re
+from subprocess import check_output, CalledProcessError, DEVNULL
 from pathlib import Path
 from shutil import copy2, copytree
 
@@ -16,7 +18,24 @@ if missing:
 
 css = "\n\n".join(path.read_text(encoding="utf-8") for path in CSS_FILES)
 js = "\n\n".join(path.read_text(encoding="utf-8") for path in JS_FILES)
-body = HTML_FILE.read_text(encoding="utf-8")
+def release_label():
+    try:
+        tags = check_output(["git", "tag", "--points-at", "HEAD", "--sort=-version:refname"],
+                            cwd=ROOT, text=True, stderr=DEVNULL).splitlines()
+        tag = next((tag for tag in tags if re.fullmatch(r"v\d+(?:\.\d+)+", tag)), None)
+        if tag:
+            date = check_output(["git", "for-each-ref", "--format=%(creatordate:short)", f"refs/tags/{tag}"],
+                                cwd=ROOT, text=True, stderr=DEVNULL).strip()
+            year, month, day = map(int, date.split("-"))
+            months = ("січня", "лютого", "березня", "квітня", "травня", "червня",
+                      "липня", "серпня", "вересня", "жовтня", "листопада", "грудня")
+            return f"Версія {tag[1:]} · {day} {months[month - 1]} {year}"
+    except (OSError, CalledProcessError, ValueError):
+        pass
+    return "Версія розробки"
+
+
+body = HTML_FILE.read_text(encoding="utf-8").replace("__RELEASE_LABEL__", release_label())
 document = f'''<!doctype html>
 <html lang="uk">
 <head>
