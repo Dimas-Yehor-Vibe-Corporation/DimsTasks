@@ -11,27 +11,36 @@ permissions:
   pages: write
   id-token: write
 
-concurrency:
-  group: pages
-  cancel-in-progress: true
-
 jobs:
   checks:
     uses: ./.github/workflows/checks.yml
   build:
     runs-on: ubuntu-latest
+    outputs:
+      current: ${{ steps.current.outputs.current }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.sha }}
           fetch-depth: 0
           fetch-tags: true
+      - name: Check current main commit
+        id: current
+        run: |
+          main=$(git ls-remote --exit-code origin refs/heads/main | cut -f1)
+          if [ "$(git rev-parse HEAD)" = "$main" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-python@v5
+        if: steps.current.outputs.current == 'true'
         with:
           python-version: "3.12"
       - run: python scripts/build.py
+        if: steps.current.outputs.current == 'true'
       - uses: actions/configure-pages@v5
+        if: steps.current.outputs.current == 'true'
       - uses: actions/upload-pages-artifact@v3
+        if: steps.current.outputs.current == 'true'
         with:
           path: dist
   deploy:
@@ -40,7 +49,22 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     needs: [checks, build]
+    if: needs.build.outputs.current == 'true'
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Recheck current main before publishing
+        id: current
+        run: |
+          main=$(git ls-remote --exit-code origin refs/heads/main | cut -f1)
+          if [ "$(git rev-parse HEAD)" = "$main" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Deploy
+        if: steps.current.outputs.current == 'true'
         id: deployment
         uses: actions/deploy-pages@v4
