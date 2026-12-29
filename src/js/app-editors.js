@@ -438,8 +438,7 @@ els.list.addEventListener("click", async event => {
       if (!wrapper.isConnected || dateBeforeToggle !== activePlanDate()) return;
       syncListCollapseAll();
       await animateGroup(wrapper, collapsed);
-      groupToggle.setAttribute("aria-expanded", String(!collapsed));
-      groupToggle.setAttribute("aria-label", `${collapsed ? "Розгорнути" : "Згорнути"} групу «${group.title || TODAY_GROUP_NAMES.get(group.color)}»`);
+      updateGroupToggleLabel(groupToggle, collapsed);
     } catch (_error) {
       toast("Не вдалося зберегти стан групи");
     } finally {

@@ -461,6 +461,7 @@ async function addTask({ deferUpcomingRender = false } = {}) {
       await diagnostics.bind(diagnosticOp, taskDb.insertBlock)((records, previous, data) => {
         const block = createTaskBlock(titles, fields, records);
         block.forEach((item, index) => {
+          item.durationMinutes = editorDuration.base;
           applyKeywordDraft(item, prepared[index], data);
           item.dueDate = prepared[index].date || date || null;
           item.dueTime = item.dueDate ? prepared[index].time || taskTitleBaseTime || null : null;
@@ -600,12 +601,13 @@ async function reorderSelectedTasks({ beforeType = "task", beforeId, groupId = n
 function openTaskTextEdits(initial = JSON.parse(els.editor.dataset.initialState || "{}")) {
   const title = preparedTaskEditorTitle();
   if (title === null) return null;
-  const { description, dueDate, dueTime, reminder, recurrence } = JSON.parse(editorState());
+  const { description, dueDate, dueTime, durationMinutes, reminder, recurrence } = JSON.parse(editorState());
   const repeatChanged = JSON.stringify(recurrence) !== JSON.stringify(initial.recurrence);
   return {
     ...(editorPlacementBeforeKeyword && currentEditorPlacement()),
     ...(title.trim() && title !== initial.title && { title: title.trim() }),
     ...(repeatChanged && { recurrence }),
+    ...(durationMinutes !== initial.durationMinutes && { durationMinutes }),
     ...(description !== initial.description && { description: description.trim() }),
     ...((dueDate !== initial.dueDate || repeatChanged && recurrence && !dueDate) && { dueDate: dueDate || repeatChanged && recurrence?.anchor || null }),
     ...((dueTime !== initial.dueTime || dueDate !== initial.dueDate) && { dueTime: dueDate && dueTime || null }),
@@ -648,6 +650,7 @@ async function saveOpenTask() {
   await refresh({ diagnosticOp, diagnosticTask: id });
   if (els.editor.dataset.taskId === id) {
     els.input.value = updatedTask.title;
+    editorDuration.reset(updatedTask);
     loadEditorReminder(updatedTask);
     resetTaskTitleRecognition({ literal: true });
     rememberEditorState();
@@ -795,7 +798,7 @@ function confirmTaskDetachChoice() {
     els.input.focus();
     return;
   }
-  const editedTask = { ...task, title, description: els.description.value.trim(), reminder: editorReminderRecord(),
+  const editedTask = { ...task, title, description: els.description.value.trim(), reminder: editorReminderRecord(), durationMinutes: editorDuration.value,
     dueDate: els.date.value || null, dueTime: els.date.value && els.time.value ? els.time.value : null };
   if (choice === "project") {
     mobileNavApplying = true;
@@ -935,11 +938,18 @@ async function commitTaskCompletion(task, changes, toggle, { fromSearch = false,
   if (!task) return;
   const completedAt = new Date().toISOString();
   const completedTask = { ...task, ...changes, status: "completed", completedAt, updatedAt: completedAt };
-  const groupDate = fromSearch || activeListId === TODAY_LIST_ID ? localDateValue() : null;
+  const completionDay = localDateValue();
+  const groupDate = isDayList() ? activePlanDate() : fromSearch ? completionDay : null;
   const storedGroupLayout = groupDate ? await settingsDb.todayLayout(groupDate) : null;
   const previousGroupLayout = storedGroupLayout && isValidDayPlanShape(storedGroupLayout) ? storedGroupLayout : null;
-  const groupSuccessor = previousGroupLayout
+  let groupSuccessor = previousGroupLayout && groupDate === completionDay
     ? carryTodayProjectGroup(previousGroupLayout, tasks, completedTask, groupDate, projects) : null;
+  // Save the post-completion plan atomically so undo can restore the original
+  // membership without overwriting a later move on either day.
+  if (!groupSuccessor && previousGroupLayout?.groups.some(group => group.taskIds.includes(task.id))) {
+    const after = tasks.map(record => record.id === task.id ? completedTask : record);
+    groupSuccessor = normalizeDayPlan(previousGroupLayout, visibleTodayLayoutTasks(groupDate, after), groupDate);
+  }
   const repeatRule = completedTask.recurrence;
   let successor = null;
   const saveOccurrence = (data, stores) => {
@@ -978,11 +988,11 @@ async function commitTaskCompletion(task, changes, toggle, { fromSearch = false,
           stores.tasks.put(restored);
         };
         try {
-          if (groupSuccessor && groupDate === localDateValue()) {
+          if (groupSuccessor && completionDay === localDateValue()) {
             await settingsDb.changeTodayLayoutAndTasks(groupSuccessor, previousGroupLayout, groupDate, [], [], undoOccurrence);
           } else await readwriteSnapshot(TASK_PLACEMENT_STORES, undoOccurrence);
         } catch { toast("Не вдалося скасувати: завдання вже змінилося"); return; }
-      } else if (groupSuccessor && groupDate === localDateValue()) {
+      } else if (groupSuccessor && completionDay === localDateValue()) {
         try {
           await diagnostics.bind(diagnosticOp, settingsDb.changeTodayLayoutAndTasks)(groupSuccessor, previousGroupLayout, groupDate, [restored], [completedTask]);
         } catch (error) {

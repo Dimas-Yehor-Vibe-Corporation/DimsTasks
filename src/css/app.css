@@ -146,7 +146,7 @@ h1 { font-size:clamp(2.25rem,9vw,3.4rem); line-height:1; letter-spacing:-.05em; 
 .today-group-label { display:flex; align-items:center; min-width:0; min-height:44px; white-space:nowrap; }
 .today-group-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--group-ink,var(--group-color)); }
 .today-group-count { flex:none; }
-.today-group-time { flex:none; margin-inline-start:8px; }
+.today-group-duration, .today-group-time { flex:none; margin-inline-start:8px; }
 .today-group-add { position:relative; flex:none; width:44px; height:44px; border:0; border-radius:10px; background:transparent; color:inherit; cursor:pointer; }
 .today-group-add::before,.today-group-add::after { content:""; position:absolute; left:13px; top:21px; width:18px; height:2px; border-radius:1px; background:currentColor; }
 .today-group-add::after { transform:rotate(90deg); }
@@ -2009,6 +2009,10 @@ body.project-editor-open .projects-overview { visibility:hidden; }
 .reminders-entry[hidden],.task-reminder-row[hidden],.today-reminders[hidden] { display:none; }
 .reminders-entry .selection-glyph,.main-menu-item > .selection-glyph { width:20px; height:20px; justify-self:center; }
 .meta-chip > .selection-glyph { width:20px; height:20px; flex:none; }
+#duration-presets { display:flex; flex-wrap:wrap; gap:6px; }
+.duration-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.task-meta-primary:has(.with-duration) { flex-wrap:wrap; }
+.task-date.with-duration { min-width:0; white-space:normal; }
 .task-recurrence { margin:10px 0; min-width:0; }
 .task-recurrence summary { cursor:pointer; list-style:none; border-color:transparent; max-width:100%; padding-inline:13px; border-radius:var(--op-radius-control); }
 .task-recurrence summary::-webkit-details-marker { display:none; }

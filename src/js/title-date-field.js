@@ -39,6 +39,17 @@ function stripAcceptedTitleSpans(title, spans) {
   return title;
 }
 
+function parseTitleDuration(line) {
+  const command = /(?<![\p{L}\p{N}_])(?:тривалість|триває)\s+(?:(\d+(?:[.,]\d+)?)\s*(?:години|годину|годин|година|год|г)(?:\s*(\d+)\s*(?:хвилини|хвилину|хвилин|хвилина|хв))?|(\d+)(?:\s*(?:хвилини|хвилину|хвилин|хвилина|хв))?)(?![\p{L}\p{N}_]|[.,]\d)/iu;
+  const match = command.exec(line);
+  if (!match) return null;
+  const [text, hours, extra, minutes] = match;
+  if (extra && (Number(extra) >= 60 || /[.,]/.test(hours))) return null;
+  const durationMinutes = hours ? Math.round(Number(hours.replace(",", ".")) * 60) + Number(extra || 0) : Number(minutes);
+  if (!Number.isSafeInteger(durationMinutes) || durationMinutes <= 0) return null;
+  return { start: match.index, end: match.index + text.length, text, durationMinutes };
+}
+
 function prepareTitleDateDrafts(value, accepted) {
   let offset = 0;
   return value.split("\n").map(title => {
@@ -47,9 +58,10 @@ function prepareTitleDateDrafts(value, accepted) {
     offset += title.length + 1;
     const cleaned = stripAcceptedTitleSpans(title, spans).trim();
     const destination = spans.findLast(span => span.destination)?.destination;
+    const durationMinutes = spans.find(span => span.durationMinutes)?.durationMinutes;
     const reminder = spans.findLast(span => span.reminder)?.reminder;
     const literalTitle = destination && stripAcceptedTitleSpans(title, spans.filter(span => !span.destination)).trim();
-    return { title: cleaned, ...(destination && { destination, literalTitle }), ...(reminder && { reminder }), ...(spans.some(span => span.recurrence) && { recurrence: spans.find(span => span.recurrence).recurrence }), date: spans.findLast(span => span.date)?.date || null, time: spans.findLast(span => span.time)?.time || null, empty: spans.length > 0 && !cleaned };
+    return { title: cleaned, ...(durationMinutes && { durationMinutes }), ...(destination && { destination, literalTitle }), ...(reminder && { reminder }), ...(spans.some(span => span.recurrence) && { recurrence: spans.find(span => span.recurrence).recurrence }), date: spans.findLast(span => span.date)?.date || null, time: spans.findLast(span => span.time)?.time || null, empty: spans.length > 0 && !cleaned };
   });
 }
 
@@ -76,7 +88,8 @@ function createTitleDateField(field, mirror, dismissButton, onChange, getBaseDat
         .map(span => ({ ...span, start: span.start - offset, end: span.end - offset }));
       const literal = ignored.filter(span => !span.destination);
       const repeat = parseRecurrencePhrase(line, localDateValue(now));
-      const repeatSpans = repeat ? [repeat] : [];
+      const duration = parseTitleDuration(line);
+      const repeatSpans = [repeat, duration].filter(Boolean);
       const today = localDateValue(now);
       const time = localTimeValue(now);
       const overlapsRepeat = span => span.start < repeat.end && span.end > repeat.start;
@@ -112,6 +125,13 @@ function createTitleDateField(field, mirror, dismissButton, onChange, getBaseDat
       }
       const places = matchListKeywords(line, ignored, parsed.spans);
       parsed.spans.push(...places);
+      if (duration && !ignored.some(span => span.start < duration.end && span.end > duration.start)) {
+        // Only accept a suffix or a command followed by another recognized command.
+        const rest = line.slice(duration.end);
+        const followed = parsed.spans.some(span => span.start >= duration.end &&
+          /^\s*\.?\s*$/u.test(line.slice(duration.end, span.start)));
+        if (!rest.trim() || TITLE_SEPARATOR_END.test(rest) || followed) parsed.spans.push(duration);
+      }
       const spans = joinTitleSeparators(line, parsed.spans).map(span => ({
         ...span, start: span.start + offset, end: span.end + offset,
         ...(span.phrase !== undefined && { phrase: `${offset}:${span.phrase}` })
@@ -144,7 +164,7 @@ function createTitleDateField(field, mirror, dismissButton, onChange, getBaseDat
     mirror.append(field.value.slice(cursor), "\n");
     syncScroll();
     dismissButton.hidden = !accepted.length;
-    dismissButton.textContent = accepted.some(span => span.destination || span.recurrence || span.reminder) ? "Залишити все в назві" : "Залишити дату й час у назві";
+    dismissButton.textContent = accepted.some(span => span.destination || span.durationMinutes || span.recurrence || span.reminder) ? "Залишити все в назві" : "Залишити дату й час у назві";
   }
   function update() {
     const next = field.value;
@@ -154,11 +174,12 @@ function createTitleDateField(field, mirror, dismissButton, onChange, getBaseDat
     const lines = parseLines(next);
     candidates = lines.flatMap(line => line.spans);
     accepted = composing ? [] : lines.flatMap(line => line.spans.filter(span => span.destination
-      ? span === line.place : span.recurrence ? true : span.reminder ? isSameTitlePhrase(span, line.phrase) : span.date === line.date && (!span.time || span.time === line.time))
+      ? span === line.place : span.durationMinutes || span.recurrence ? true : span.reminder ? isSameTitlePhrase(span, line.phrase) : span.date === line.date && (!span.time || span.time === line.time))
       .sort((a, b) => a.start - b.start));
     const last = composing ? null : lines.findLast(line => line.date);
     render();
     onChange(last?.date || null, last?.time || null, accepted.findLast(span => span.destination)?.destination);
+    field.dispatchEvent(new CustomEvent("titleduration", { detail: accepted.findLast(span => span.durationMinutes)?.durationMinutes || null }));
     field.dispatchEvent(new CustomEvent("titlerecurrence", { detail: accepted.findLast(span => span.recurrence)?.recurrence || null }));
     field.dispatchEvent(new CustomEvent("titlereminder", { detail: accepted.findLast(span => span.reminder)?.reminder || null }));
   }
@@ -201,11 +222,15 @@ function createTitleDateField(field, mirror, dismissButton, onChange, getBaseDat
     },
     override(placement = false) {
       const spans = parseLines(field.value).flatMap(line => line.spans);
-      dismissed.push(...spans.filter(span => !span.reminder && !span.recurrence && Boolean(span.destination) === placement));
+      dismissed.push(...spans.filter(span => !span.durationMinutes && !span.reminder && !span.recurrence && Boolean(span.destination) === placement));
       update();
     },
     overrideRecurrence() {
       dismissed.push(...parseLines(field.value).flatMap(line => line.spans).filter(span => span.recurrence));
+      update();
+    },
+    overrideDuration() {
+      dismissed.push(...parseLines(field.value).flatMap(line => line.spans).filter(span => span.durationMinutes));
       update();
     },
     overrideReminder() {

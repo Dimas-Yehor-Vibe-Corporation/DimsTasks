@@ -68,9 +68,11 @@
 
 ```js
 { id, entityVersion, listId, sectionId, projectId, projectSectionId, title, description,
-  status, completedAt, lastEditedAt, dueDate, dueTime, addedToTodayDate, reminder, position, todayPosition, projectPosition,
+  status, completedAt, lastEditedAt, dueDate, dueTime, durationMinutes, addedToTodayDate, reminder, position, todayPosition, projectPosition,
   returnedToInboxAt, savedSteps, savedProjectLayout, customFields, createdAt, updatedAt }
 ```
+
+`durationMinutes` is optional (positive integer minutes, null or missing when unset). A timed deadline starts the interval. Its end is derived and never stored.
 
 `listId` обов'язковий; за замовчуванням це «Нові». `sectionId` і `projectId` можуть бути `null`. `position` задає порядок у списку/секції, `projectPosition` — незалежний порядок кроків проєкту. `todayPosition` зберігається для сумісності зі старими записами й одноразово переноситься до плану поточної дати; нове впорядкування його не змінює. `status`: `active | completed | archived`.
 `addedToTodayDate: YYYY-MM-DD | null` — ручне додавання активного завдання до «Сьогодні» на конкретну локальну дату. Подання поточної дати об'єднує завдання з терміном сьогодні та вручну додані завдання без дублікатів. Термін має пріоритет: ручне додавання можна вмикати й вимикати навіть для завдання з терміном сьогодні; його зняття не приховує таке завдання. На інші дати поле не діє, «Завтра» його не враховує. Список, проєкт, термін і порядок вихідного списку не змінюються.
@@ -216,6 +218,8 @@
 ## Резервна копія
 
 Поточний формат 38 охоплює всі шість stores, включно з Кошиком і строком його зберігання. Імпорт приймає формати 1–38 після перевірки. Пункти про попередні формати нижче описують історію сумісності. [Оболонка, нормалізація, заміна і злиття](import-export.md).
+
+Format 40 adds optional Task.durationMinutes. Older backups leave it unset.
 
 Формат 39 додає необов’язкове поле завдання `recurrence` з режимом, початком розкладу, інтервалом, днями тижня та кінцевою датою або залишком виконань. Необов’язкове поле `monthDay` (1–31) зберігає заданий день місяця, навіть якщо перше повторення припадає на останній день коротшого місяця. Завершення атомарно зберігає історію та один наступний активний запис.
 

@@ -31,10 +31,10 @@ function joinTitleSeparators(line, spans) {
     const alone = span.reminder || (leading && linked) || !rest.trim() || TITLE_SEPARATOR_END.test(rest)
       || TITLE_SEPARATOR_AFTER.test(rest) || titleSeparatorBefore(`-${rest}`, "", true);
     // Between two commands the full stop cannot belong to an abbreviation in the title.
-    const anyCase = linked || /^\P{L}*нагадай/iu.test(span.text);
+    const anyCase = linked || span.durationMinutes || /^\P{L}*нагадай/iu.test(span.text);
     const match = alone && titleSeparatorBefore((index ? "-" : "") + gap, span.text, anyCase);
     const start = match ? span.start - match[0].length : span.start;
-    separated = separated || Boolean(match || span.reminder);
+    separated = separated || Boolean(match || span.reminder || span.durationMinutes);
     let end = separated && index === ordered.length - 1 && TITLE_SEPARATOR_END.test(rest) ? line.length : span.end;
     const after = leading && rest.match(TITLE_SEPARATOR_AFTER);
     if (after && after[0].length < rest.length) end += after[0].length;
