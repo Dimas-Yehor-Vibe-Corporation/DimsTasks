@@ -405,9 +405,15 @@ function clockMinutes(time) {
   return hours * 60 + minutes;
 }
 
-function intervalMinutes(start, end) {
+function intervalMinutes(start, end, currentDuration) {
   if (!start || !end) return null;
-  return (clockMinutes(end) - clockMinutes(start) + 1440) % 1440 || null;
+  const startMinutes = clockMinutes(start);
+  const difference = clockMinutes(end) - startMinutes;
+  if (currentDuration >= 1440) {
+    const endDay = Math.floor((startMinutes + currentDuration) / 1440);
+    return endDay * 1440 + difference;
+  }
+  return (difference + 1440) % 1440 || null;
 }
 
 function scheduledEnd(start, minutes) {

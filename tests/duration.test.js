@@ -17,6 +17,14 @@ test("the end follows start and duration, including midnight", () => {
   assert.equal(model.scheduledEnd("16:00", null), null);
 });
 
+test("editing the end time retains the day of a multi-day interval", () => {
+  assert.equal(model.intervalMinutes("09:00", "10:15", 1500), 1515);
+  assert.equal(model.intervalMinutes("09:00", "08:45", 1500), 1425);
+  assert.equal(model.intervalMinutes("23:50", "00:15", 1450), 1465);
+  assert.equal(model.intervalMinutes("23:50", "00:10", 15), 20);
+  assert.equal(model.intervalMinutes("09:00", "", 1500), null);
+});
+
 test("only active members count after completion, undo and moves", () => {
   const tasks = new Map([30, 80, null, 60].map((durationMinutes, id) =>
     [id, model.createTask({ durationMinutes, status: id === 3 ? "completed" : "active" })]));

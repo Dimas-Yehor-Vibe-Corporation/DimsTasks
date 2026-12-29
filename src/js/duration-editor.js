@@ -8,7 +8,7 @@ const editorDuration = (() => {
   let base = null;
   let value = null;
 
-  function render(next) {
+  function render(next, normalizeFields = false) {
     value = next;
     const finish = scheduledEnd(els.time.value, value);
     part("label").textContent = value ? "· " + formatDuration(value) : "";
@@ -17,8 +17,11 @@ const editorDuration = (() => {
     start.value = els.time.value;
     end.value = finish?.time || "";
     part("offset").textContent = finish?.offset || "";
-    if (document.activeElement !== hours) hours.value = value ? Math.floor(value / 60) : "";
-    if (document.activeElement !== minutes) minutes.value = value ? value % 60 : "";
+    // Keep both inputs as typed until blur so carried minutes aren't counted twice.
+    if (normalizeFields || ![hours, minutes].includes(document.activeElement)) {
+      hours.value = value ? Math.floor(value / 60) : "";
+      minutes.value = value ? value % 60 : "";
+    }
   }
 
   function setManual(next) {
@@ -39,7 +42,7 @@ const editorDuration = (() => {
     input.addEventListener("input", () => {
       if (hours.validity.valid && minutes.validity.valid) setManual(Number(hours.value) * 60 + Number(minutes.value));
     });
-    input.addEventListener("blur", () => render(value));
+    input.addEventListener("blur", () => render(value, true));
   }
   part("clear").addEventListener("click", () => setManual(null));
   part("schedule").addEventListener("click", () => els.datePickerOpen.click());
@@ -49,7 +52,7 @@ const editorDuration = (() => {
     els.editor.dataset.dateChosen = "true";
     taskTitleRecognition.override();
   });
-  end.addEventListener("change", () => setManual(intervalMinutes(start.value, end.value)));
+  end.addEventListener("change", () => setManual(intervalMinutes(start.value, end.value, value)));
   els.input.addEventListener("titleduration", event => render(event.detail ?? base));
   return {
     get base() { return base; },
@@ -57,7 +60,7 @@ const editorDuration = (() => {
     reset(task) {
       panel.open = false;
       base = task?.durationMinutes ?? null;
-      render(base);
+      render(base, true);
     }
   };
 })();

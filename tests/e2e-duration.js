@@ -8,8 +8,8 @@ const { openTestApp, waitInPage } = require("./e2e-helper");
     await page.locator(".task-open").filter({ hasText: "Дзвінок" }).first().click();
     await panel.locator("summary").click();
   };
-  const save = async () => {
-    await page.click("#task-editor-back");
+  const save = async (button = "#task-editor-back") => {
+    await page.click(button);
     await page.locator("#task-editor").waitFor({ state: "hidden" });
   };
   const stored = () => page.evaluate(async () => (await taskDb.all()).find(task => task.title === "Дзвінок"));
@@ -55,6 +55,56 @@ const { openTestApp, waitInPage } = require("./e2e-helper");
     await page.fill("#task-title", "Дзвінок. триває 1 год 20 хв");
     await save();
     assert.equal((await stored()).durationMinutes, 80);
+    // Start each keyboard edit with empty fields and exercise both save controls.
+    const hours = panel.locator("#duration-hours");
+    const minutes = panel.locator("#duration-minutes");
+    for (const blurBeforeSave of [true, false]) {
+      if (!blurBeforeSave) await page.setViewportSize({ width: 1280, height: 844 });
+      await open();
+      await page.click("#duration-clear");
+      assert.equal(await hours.inputValue(), "");
+      await minutes.press("7");
+      await minutes.press("5");
+      if (blurBeforeSave) {
+        await minutes.press("Tab");
+        assert.equal(await hours.inputValue(), "1");
+        assert.equal(await minutes.inputValue(), "15");
+      }
+      await save(blurBeforeSave ? "#task-editor-back" : "#desktop-save-task");
+      assert.equal((await stored()).durationMinutes, 75);
+      await open();
+      assert.equal(await hours.inputValue(), "1");
+      assert.equal(await minutes.inputValue(), "15");
+      await page.click("#duration-clear");
+      await save();
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open();
+    await page.fill("#duration-start", "09:00");
+    await hours.fill("25");
+    await save();
+    assert.equal((await stored()).durationMinutes, 1500);
+    await open();
+    assert.equal(await page.inputValue("#duration-end"), "10:00");
+    assert.match(await page.textContent("#duration-offset"), /\+1/);
+    await page.fill("#duration-end", "10:15");
+    await save();
+    assert.equal((await stored()).durationMinutes, 1515);
+    await open();
+    assert.equal(await hours.inputValue(), "25");
+    assert.equal(await minutes.inputValue(), "15");
+    assert.equal(await page.inputValue("#duration-end"), "10:15");
+    assert.match(await page.textContent("#duration-offset"), /\+1/);
+    await page.click("#duration-clear");
+    await page.fill("#duration-start", "23:50");
+    await page.fill("#duration-end", "00:10");
+    await save();
+    assert.equal((await stored()).durationMinutes, 20);
+    await open();
+    assert.equal(await minutes.inputValue(), "20");
+    assert.equal(await page.inputValue("#duration-end"), "00:10");
+    assert.match(await page.textContent("#duration-offset"), /\+1/);
+    await save();
     await page.openFullTaskEditor();
     await page.fill("#task-title", "Читання триває 1,5 год");
     await save();
@@ -74,7 +124,7 @@ const { openTestApp, waitInPage } = require("./e2e-helper");
       await step.locator(".task-date").filter({ hasText: duration }).waitFor();
     }
     assert.deepEqual(errors, []);
-    console.log("Task duration: quick add, interval, reload, rollover, cancel, clear and undated creation");
+    console.log("Task duration: quick add, interval, keyboard overflow, multi-day edits, reload, rollover, cancel, clear and undated creation");
   } finally {
     await browser.close();
   }
