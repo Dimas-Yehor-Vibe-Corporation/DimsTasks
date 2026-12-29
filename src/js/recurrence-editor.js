@@ -17,11 +17,13 @@ for (const [index, label] of ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "�
 function applyRecurringDraft(task, rule) {
   if (!rule) return;
   task.dueDate ||= rule.anchor;
-  task.recurrence = { ...rule, anchor: rule.days.length || rule === manualRepeat ? rule.anchor : task.dueDate };
+  task.recurrence = rule === manualRepeat ? { ...rule } : recurrenceFromDeadline(rule, task.dueDate);
 }
 
 function readManualRecurrence() { return manualRepeat; }
-function readEditorRecurrence() { return recognizedRepeat || manualRepeat; }
+function readEditorRecurrence() {
+  return recognizedRepeat ? recurrenceFromDeadline(recognizedRepeat, els.date.value) : manualRepeat;
+}
 
 function renderRepeatControls(rule) {
   repeatControl("mode").value = rule?.mode || "";

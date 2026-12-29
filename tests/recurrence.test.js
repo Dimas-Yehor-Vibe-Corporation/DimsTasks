@@ -22,6 +22,15 @@ test("calendar and completion intervals diverge when the task is late", () => {
   assert.equal(context.nextRecurrenceDate({ ...fixed, mode: "completion" }, start, "2026-07-22"), "2026-07-29");
 });
 
+test("a phrase without a weekday counts from the deadline", () => {
+  const monthly = context.recurrenceFromDeadline(rule("щомісяця"), "2026-07-15");
+  assert.equal(monthly.anchor, "2026-07-15");
+  assert.equal(context.nextRecurrenceDate(monthly, "2026-07-15", start), "2026-08-15");
+  assert.equal(context.recurrenceFromDeadline(rule("щомісяця"), "").anchor, start);
+  assert.equal(context.recurrenceFromDeadline(rule("щосереди"), "2026-07-15").anchor, "2026-07-08");
+  assert.equal(context.recurrenceFromDeadline(rule("кожного 10 числа"), "2026-07-10").monthDay, 10);
+});
+
 test("counts, inclusive limits, weekdays and short months", () => {
   const daily = rule("щодня, усього 1 раз");
   assert.equal(context.nextRecurrenceDate(daily, start, start), null);
