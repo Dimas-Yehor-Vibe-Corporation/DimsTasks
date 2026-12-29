@@ -273,10 +273,19 @@ function readableDueDate(date, time = "") {
   return `${readableDate(date)}${date && time ? ` · ${time}` : ""}`;
 }
 
+function updateGroupToggleLabel(toggle, collapsed) {
+  toggle.setAttribute("aria-expanded", String(!collapsed));
+  toggle.setAttribute("aria-label", `${collapsed ? "Розгорнути" : "Згорнути"} ${toggle.dataset.groupLabel}`);
+}
+
 function renderTaskDueDate(element, task) {
   const hasDueDate = Boolean(task.dueDate);
-  element.hidden = !hasDueDate;
-  element.textContent = hasDueDate ? readableDueDate(task.dueDate, task.dueTime) : "";
+  const duration = formatDuration(task.durationMinutes);
+  const end = scheduledEnd(task.dueTime, task.durationMinutes);
+  element.classList.toggle("with-duration", Boolean(duration));
+  element.hidden = !hasDueDate && !duration;
+  const date = hasDueDate ? readableDueDate(task.dueDate, task.dueTime) : "";
+  element.textContent = [date + (end ? `–${end.time}${end.offset}` : ""), duration].filter(Boolean).join(" · ");
   if (hasDueDate) applyDateTone(element, task.dueDate, task.dueTime);
   else delete element.dataset.dateTone;
 }
@@ -285,7 +294,7 @@ function renderTaskTodayIndicator(element, task) {
 }
 
 function editorState() {
-  return JSON.stringify({ title: els.input.value, description: els.description.value, dueDate: els.date.value, dueTime: els.time.value, listId: els.taskListSelect.value, sectionId: els.taskSectionSelect.value, projectSectionId: els.taskProjectSectionSelect.value, recurrence: readEditorRecurrence(), reminder: editorReminderSchedule() });
+  return JSON.stringify({ title: els.input.value, description: els.description.value, dueDate: els.date.value, dueTime: els.time.value, durationMinutes: editorDuration.value, listId: els.taskListSelect.value, sectionId: els.taskSectionSelect.value, projectSectionId: els.taskProjectSectionSelect.value, recurrence: readEditorRecurrence(), reminder: editorReminderSchedule() });
 }
 
 function rememberEditorState() {
@@ -1567,8 +1576,8 @@ function renderTaskCardDetails(row, task, taskLists, taskProjects, { contextList
   const taskListIcon = taskListBadge.querySelector(".inbox-icon");
   setListGlyph(taskListIcon, taskList);
   const manualToday = task.status === "active" && task.addedToTodayDate === localDateValue();
-  row.querySelector(".task-meta-primary").hidden = !task.dueDate && !manualToday && !hasReminder && !showTaskList;
-  row.querySelector(".task-meta").hidden = !task.dueDate && !manualToday && !hasReminder && !hasProjectBadges && !showTaskList;
+  row.querySelector(".task-meta-primary").hidden = taskDate.hidden && !manualToday && !hasReminder && !showTaskList;
+  row.querySelector(".task-meta").hidden = taskDate.hidden && !manualToday && !hasReminder && !hasProjectBadges && !showTaskList;
   const savedStepsLabel = row.querySelector(".task-saved-steps");
   row.querySelector(".task-open").setAttribute("aria-label",
     `Відкрити деталі: ${task.title}${savedStepsLabel.hidden ? "" : `, ${savedStepsLabel.textContent}`}`);
@@ -1654,7 +1663,7 @@ function renderTasks(tasks, selectedIds = new Set(), taskLists = [], taskProject
     return [task.id, row];
   }));
   if (groupedToday) {
-    const tasksById = showEarliestGroupTime ? new Map(active.map(task => [task.id, task])) : null;
+    const tasksById = new Map(active.map(task => [task.id, task]));
     const groups = new Map(layout.groups.map(group => [group.id, group]));
     const placedIds = new Set(layout.groups.flatMap(group => group.taskIds));
     for (const item of layout.items) if (item.type === "task") placedIds.add(item.id);
@@ -1676,10 +1685,11 @@ function renderTasks(tasks, selectedIds = new Set(), taskLists = [], taskProject
       toggle.type = "button";
       toggle.className = "today-group-toggle";
       toggle.setAttribute("aria-controls", `today-group-tasks-${group.id}`);
-      toggle.setAttribute("aria-expanded", String(!group.collapsed));
       const groupTitle = group.title || TODAY_GROUP_NAMES.get(group.color);
-      const earliest = tasksById ? earliestGroupTime(group.taskIds, tasksById) : null;
-      toggle.setAttribute("aria-label", `${group.collapsed ? "Розгорнути" : "Згорнути"} групу «${groupTitle}»${earliest ? `, найраніший час ${earliest}` : ""}`);
+      const duration = formatDuration(groupDuration(group.taskIds, tasksById));
+      const earliest = showEarliestGroupTime ? earliestGroupTime(group.taskIds, tasksById) : null;
+      toggle.dataset.groupLabel = `групу «${groupTitle}»${duration ? `, залишилось ${duration}` : ""}${earliest ? `, найраніший час ${earliest}` : ""}`;
+      updateGroupToggleLabel(toggle, group.collapsed);
       const label = document.createElement("span");
       label.className = "today-group-label";
       const count = document.createElement("span");
@@ -1695,6 +1705,12 @@ function renderTasks(tasks, selectedIds = new Set(), taskLists = [], taskProject
         time.dateTime = earliest;
         time.textContent = earliest;
         label.append(time);
+      }
+      if (duration) {
+        const total = document.createElement("span");
+        total.className = "today-group-duration";
+        total.textContent = duration;
+        label.append(total);
       }
       toggle.append(label);
       const add = document.createElement("button");
@@ -1947,6 +1963,7 @@ function openNewTaskEditor(listId, originListId = listId) {
   els.time.value = "";
   els.dateLabel.textContent = readableDueDate(els.date.value);
   applyDateTone(els.datePickerOpen, els.date.value, els.time.value);
+  editorDuration.reset(null);
   loadEditorReminder(null);
   resetTaskTitleRecognition();
   rememberEditorState();
@@ -2020,6 +2037,7 @@ function openTaskDetails(task) {
   els.time.value = task.dueDate ? (task.dueTime || "") : "";
   els.dateLabel.textContent = readableDueDate(task.dueDate, task.dueTime);
   applyDateTone(els.datePickerOpen, els.date.value, els.time.value);
+  editorDuration.reset(task);
   loadEditorReminder(task);
   resetTaskTitleRecognition({ literal: true });
   rememberEditorState();

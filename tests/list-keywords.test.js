@@ -221,7 +221,7 @@ test("a full stop or «крапка» separates commands and stays in ordinary t
     ["Звіт завтра о 15 крапка нагадай за годину крапка", "Звіт"],
     ["Звіт. Завтра о 15. Нагадай о 9. Офіс", "Звіт"],
     ["Звіт завтра. Нагадай о 9 здати Олені", "Звіт здати Олені"],
-    ["Звіт завтра. Нагадай о 9. Тривалість 1 година", "Звіт. Тривалість 1 година"],
+    ["Звіт завтра. Нагадай о 9. Тривалість 1 година", "Звіт"],
     ["Звіт завтра.", "Звіт."],
     ["Оплатити 500 грн. завтра", "Оплатити 500 грн."],
     ["Нагадай заплатити 500 грн. завтра", "заплатити 500 грн."],
@@ -419,5 +419,23 @@ test("independent synonyms share placement and preserve the matched spelling", (
     assert.equal(draft.title, "Купити воду");
     assert.equal(draft.destination.listId, "work");
     assert.equal(draft.destination.sectionId, null);
+  }
+});
+
+test("duration commands are independent, dismissible and bounded by other commands", () => {
+  const { field, recognition, dismiss } = titleField();
+  field.value = "Дзвінок. Тривалість 30\nТренування. триває 1 год 20 хв\nЧитання триває 1,5 год\nЗвіт ТРИВАЄ 1.5 год. Завтра. Офіс\nІнше";
+  field.input();
+  const drafts = recognition.prepare();
+  assert.deepEqual(Array.from(drafts, d => [d.title, d.durationMinutes]), [
+    ["Дзвінок", 30], ["Тренування", 80], ["Читання", 90], ["Звіт", 90], ["Інше", undefined]
+  ]);
+  assert.ok(drafts[3].date && drafts[3].destination);
+  dismiss.click();
+  assert.equal(recognition.prepare()[0].title, "Дзвінок. Тривалість 30");
+  for (const text of ["Дія триває 0", "Дія триває 1,5", "Дія триває 2 дні", "Дія триває 5 хв після обіду", "Дія триває 1 год 75 хв"]) {
+    field.value = text;
+    field.input();
+    assert.equal(recognition.prepare()[0].title, text);
   }
 });

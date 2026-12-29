@@ -541,7 +541,7 @@ test("backup 31 round-trips valid project list sections and safely reads older p
   context.appDb.exportAll = async () => current;
   t.after(() => { delete context.appDb.exportAll; });
   const payload = JSON.parse(await (await prepareBackup()).blob.text());
-  assert.equal(payload.formatVersion, 39);
+  assert.equal(payload.formatVersion, 40);
   assert.equal(payload.data.projects[0].defaultListSectionId, "prep");
   const imported = await parseBackup(file(payload));
   assert.equal(imported.projects[0].defaultListSectionId, "prep");
@@ -757,4 +757,15 @@ test("a prepared backup records its export time only inside the file", async t =
   const payload = JSON.parse(await (await prepareBackup()).blob.text());
   assert.equal(payload.data.settings.find(record => record.id === "attention").lastBackupAt, payload.exportedAt);
   assert.equal(attention.lastBackupAt, null);
+});
+
+test("optional task duration survives backup and rejects invalid minutes", async () => {
+  const current = completeBackupFields(structuredClone(data));
+  const payload = { format: "local-first-pwa-backup", appId: "dims-tasks", formatVersion: BACKUP_FORMAT_VERSION, data: current };
+  current.tasks[0].durationMinutes = 80;
+  assert.equal((await parseBackup(file(payload))).tasks[0].durationMinutes, 80);
+  for (const invalid of [0, -1, 1.5, "30"]) {
+    current.tasks[0].durationMinutes = invalid;
+    await assert.rejects(parseBackup(file(payload)), /Некоректне завдання/);
+  }
 });
