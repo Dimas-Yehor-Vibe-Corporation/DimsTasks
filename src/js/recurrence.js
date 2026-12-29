@@ -10,6 +10,11 @@ function recurrenceDate(anchor, unit, amount, monthDay = null) {
   return Number.isFinite(date.getTime()) && date.getUTCFullYear() <= 9999 ? date.toISOString().slice(0, 10) : null;
 }
 
+// A phrase without its own weekday counts from the deadline of the task.
+function recurrenceFromDeadline(rule, dueDate) {
+  return rule.days.length || !dueDate ? rule : { ...rule, anchor: dueDate };
+}
+
 function validRecurrence(rule) {
   if (rule == null) return true;
   const validDate = value => typeof value === "string" && /^\d{4}-\d\d-\d\d$/.test(value) && recurrenceDate(value, "day", 0) === value;

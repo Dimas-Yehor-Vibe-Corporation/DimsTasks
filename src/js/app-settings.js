@@ -240,3 +240,16 @@ els.calendarRangeSelect.addEventListener("change", async () => {
     toast("Не вдалося зберегти період календаря");
   }
 });
+function renderAppearanceSettings() {
+  const theme = useSystemTheme ? (systemThemeQuery.matches ? "dark" : "light") : manualTheme;
+  applyTheme(theme, { manualTheme, useSystemTheme });
+}
+
+async function loadAppearanceSettings() {
+  const appearance = await settingsDb.appearance();
+  manualTheme = appearance.theme;
+  useSystemTheme = appearance.useSystemTheme;
+  renderOpenProps(appearance.accentPalette);
+  renderInterfaceAccent(appearance.interfaceAccent);
+  renderAppearanceSettings();
+}
