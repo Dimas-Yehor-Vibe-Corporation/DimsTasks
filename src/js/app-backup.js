@@ -301,3 +301,10 @@ els.backupFile.addEventListener("change", () => chooseBackup(els.backupFile.file
 els.backupMerge.addEventListener("click", () => applyBackup("merge"));
 els.backupReplace.addEventListener("click", () => applyBackup("replace"));
 els.backupCancel.addEventListener("click", () => { diagnostics.capture("operation.cancelled", diagnostics.start("backup.import")); clearBackupSelection(); els.backupStatus.textContent = "Імпорт скасовано"; });
+function clearPreparedBackupDownload() {
+  if (!els.backupDownloadLink?.href) return;
+  const url = els.backupDownloadLink.href;
+  els.backupDownloadLink.removeAttribute("href");
+  els.backupDownloadLink.removeAttribute("download");
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}

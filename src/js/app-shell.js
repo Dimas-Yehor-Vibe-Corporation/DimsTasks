@@ -512,31 +512,6 @@ els.newListTitle.addEventListener("keydown", event => {
     hideNewListForm();
   }
 });
-els.completedTasksOpen.addEventListener("click", openCompletedTasks);
-els.completedTasksClose.addEventListener("click", () => closeCompletedTasks());
-els.completedTasksOlder.addEventListener("click", () => { completedWeekOffset++; renderCompletedTasks(); });
-els.completedTasksNewer.addEventListener("click", () => { completedWeekOffset--; renderCompletedTasks(); });
-els.completedTasksList.addEventListener("click", event => {
-  const row = event.target.closest("[data-task-id]");
-  if (!row) return;
-  completedDetailId = row.dataset.taskId;
-  renderCompletedTasks();
-  els.completedTaskDetailBack.focus({ preventScroll: true });
-});
-els.completedTaskDetailBack.addEventListener("click", () => { completedDetailId = null; renderCompletedTasks(); });
-els.completedTaskRestore.addEventListener("click", async () => {
-  const task = tasks.find(item => item.id === completedDetailId && item.status === "completed");
-  if (!task) return;
-  const diagnosticOp = diagnostics.start("task.reopen", { task: task.id, list: task.listId });
-  els.completedTaskRestore.disabled = true;
-  try {
-    await diagnostics.bind(diagnosticOp, taskDb.edit)({ ...task, status: "active", completedAt: null, updatedAt: new Date().toISOString() }, task);
-    completedDetailId = null;
-    await refresh();
-    toast("Завдання повернуто в активні");
-  } catch (_error) { diagnostics.error(diagnosticOp, _error); toast("Не вдалося повернути завдання"); }
-  finally { els.completedTaskRestore.disabled = false; }
-});
 window.addEventListener("popstate", event => {
   if (mobileNavigationEnabled()) return;
   if (event.state?.allLists) { openMainMenu({ fromHistory: true, allLists: true }); return; }
