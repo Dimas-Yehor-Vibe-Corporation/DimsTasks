@@ -77,17 +77,31 @@ function createTitleDateField(field, mirror, dismissButton, onChange, getBaseDat
       const literal = ignored.filter(span => !span.destination);
       const repeat = parseRecurrencePhrase(line, localDateValue(now));
       const repeatSpans = repeat ? [repeat] : [];
-      const phrases = parseTitleReminders(line, localDateValue(now), localTimeValue(now), reminderDefaultTime, [...literal, ...repeatSpans],
-        { date: getBaseDate() || repeat?.recurrence.anchor, time: getBaseTime() });
-      const parsed = parseTitleDate(line, localDateValue(now), localTimeValue(now), [...literal, ...repeatSpans, ...phrases], getBaseDate());
-      if (repeat && ![...literal, ...phrases].some(span => span.start < repeat.end && span.end > repeat.start)) parsed.spans.push(repeat);
+      const today = localDateValue(now);
+      const time = localTimeValue(now);
+      const overlapsRepeat = span => span.start < repeat.end && span.end > repeat.start;
+      // «Щопонеділка» and «кожного 10 числа» name a day, so a time beside them belongs to that day.
+      let repeatDay = repeat && (repeat.recurrence.days.length || repeat.recurrence.monthDay) && !literal.some(overlapsRepeat)
+        ? repeat.recurrence.anchor : null;
+      const parse = () => {
+        const phrases = parseTitleReminders(line, today, time, reminderDefaultTime, [...literal, ...repeatSpans],
+          { date: repeatDay || getBaseDate() || repeat?.recurrence.anchor, time: getBaseTime() });
+        return { phrases, parsed: parseTitleDate(line, today, time, [...literal, ...repeatSpans, ...phrases], repeatDay || getBaseDate()) };
+      };
+      let { phrases, parsed } = parse();
+      if (repeatDay === today && parsed.date === today && parsed.time && parsed.time <= time) {
+        // The time has already passed today, so the first deadline is the next day of the schedule.
+        repeatDay = nextRecurrenceDate(repeat.recurrence, today, today, true) || today;
+        ({ phrases, parsed } = parse());
+      }
+      if (repeat && ![...literal, ...phrases].some(overlapsRepeat)) parsed.spans.push(repeat);
       // A phrase that cannot set a reminder stays in the title and still never becomes a deadline.
       // «До терміну» needs a deadline. Without one the phrase stays in the title.
       parsed.spans.push(...phrases.filter(span => span.reminder && !phrases.some(part => isSameTitlePhrase(part, span) &&
         literal.some(item => item.start < part.end && item.end > part.start))
         && (span.reminder.kind === "at" || parsed.date || getBaseDate() || repeat)));
       if (repeat && parsed.spans.includes(repeat) && !parsed.date) {
-        repeat.date = repeat.recurrence.days.length || repeat.recurrence.anchor !== localDateValue(now) ? repeat.recurrence.anchor : getBaseDate() || repeat.recurrence.anchor;
+        repeat.date = repeatDay || getBaseDate() || repeat.recurrence.anchor;
         parsed.date = repeat.date;
       }
       if (repeat && parsed.spans.includes(repeat)) {

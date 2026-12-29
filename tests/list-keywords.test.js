@@ -137,6 +137,33 @@ test("recurrence keeps its end separate from the deadline, reminder and destinat
   assert.equal(recognition.prepare()[0].recurrence, undefined);
 });
 
+test("a time beside a repeat phrase keeps the day that the phrase names", () => {
+  const { field, recognition } = titleField();
+  const draft = value => { field.value = value; return recognition.prepare()[0]; };
+  const due = value => { const { title, date, time } = draft(value); return [title, date, time]; };
+  // Today is Thursday, 3 September, 09:00.
+  assert.deepEqual(due("Спорт щопонеділка"), ["Спорт", "2026-09-07", null]);
+  assert.deepEqual(due("Спорт щопонеділка о 18"), ["Спорт", "2026-09-07", "18:00"]);
+  assert.deepEqual(due("Спорт щопонеділка о 8"), ["Спорт", "2026-09-07", "08:00"]);
+  assert.deepEqual(due("Оренда кожного 10 числа о 9"), ["Оренда", "2026-09-10", "09:00"]);
+  assert.deepEqual(due("Спорт щочетверга о 18"), ["Спорт", "2026-09-03", "18:00"]);
+  assert.deepEqual(due("Спорт щочетверга о 8"), ["Спорт", "2026-09-10", "08:00"]);
+  assert.deepEqual(due("Оренда кожного 3 числа о 8"), ["Оренда", "2026-10-03", "08:00"]);
+  // A date in the title wins, and phrases without a day keep the nearest time.
+  assert.deepEqual(due("Полив завтра щопонеділка о 18"), ["Полив", "2026-09-04", "18:00"]);
+  assert.deepEqual(due("Полив щодня о 8"), ["Полив", "2026-09-04", "08:00"]);
+  assert.deepEqual(due("Полив щодня о 18"), ["Полив", "2026-09-03", "18:00"]);
+  assert.equal(draft("Спорт щопонеділка о 18 нагадай о 9").reminder.at, "2026-09-07T09:00");
+  const later = titleField(() => "2026-09-20");
+  later.field.value = "Спорт щопонеділка о 18";
+  assert.equal(later.recognition.prepare()[0].date, "2026-09-07");
+  // A repeat phrase left in the title no longer sets the day.
+  field.value = "Спорт щопонеділка";
+  recognition.reset({ literal: true });
+  field.value = "Спорт щопонеділка о 18";
+  assert.deepEqual(due(field.value), ["Спорт щопонеділка", "2026-09-03", "18:00"]);
+});
+
 test("a reminder phrase never becomes a deadline, even when its time has passed", () => {
   const { field, recognition } = titleField();
   const draft = value => { field.value = value; field.input(); return recognition.prepare()[0]; };
