@@ -49,3 +49,12 @@ test("recurring occurrences keep the interval while moving the date", () => {
   assert.equal(next.durationMinutes, 90);
   assert.equal(model.scheduledEnd(next.dueTime, next.durationMinutes).time, "15:30");
 });
+
+test("group estimates allow three minute marks before starting and keep day overflow", () => {
+  for (const [i, start] of [40, 40, 40, 45, 45, 45].entries()) {
+    assert.equal(model.groupFinishMinutes(new Date(2026, 0, 1, 12, 35 + i, 59), 17), 720 + start + 17);
+  }
+  assert.equal(model.groupFinishMinutes(new Date(2026, 0, 1, 23, 59), 20), 1465);
+  assert.equal(model.groupFinishMinutes(new Date(2026, 0, 1), 20), 25);
+  assert.equal(model.groupFinishMinutes(new Date(), 0), null);
+});

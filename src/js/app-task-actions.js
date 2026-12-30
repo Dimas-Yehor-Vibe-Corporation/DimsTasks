@@ -939,9 +939,10 @@ async function commitTaskCompletion(task, changes, toggle, { fromSearch = false,
   const completedAt = new Date().toISOString();
   const completedTask = { ...task, ...changes, status: "completed", completedAt, updatedAt: completedAt };
   const completionDay = localDateValue();
-  const groupDate = isDayList() ? activePlanDate() : fromSearch ? completionDay : null;
-  const storedGroupLayout = groupDate ? await settingsDb.todayLayout(groupDate) : null;
-  const previousGroupLayout = storedGroupLayout && isValidDayPlanShape(storedGroupLayout) ? storedGroupLayout : null;
+  const groupDate = isDayList() ? activePlanDate() : completionDay;
+  const storedGroupLayout = await settingsDb.todayLayout(groupDate);
+  const trackGroup = isDayList() || fromSearch || storedGroupLayout?.groups?.some?.(group => group?.finishMinutes && group.taskIds?.includes(task.id));
+  const previousGroupLayout = trackGroup && storedGroupLayout && isValidDayPlanShape(storedGroupLayout) ? storedGroupLayout : null;
   let groupSuccessor = previousGroupLayout && groupDate === completionDay
     ? carryTodayProjectGroup(previousGroupLayout, tasks, completedTask, groupDate, projects) : null;
   // Save the post-completion plan atomically so undo can restore the original
@@ -949,6 +950,15 @@ async function commitTaskCompletion(task, changes, toggle, { fromSearch = false,
   if (!groupSuccessor && previousGroupLayout?.groups.some(group => group.taskIds.includes(task.id))) {
     const after = tasks.map(record => record.id === task.id ? completedTask : record);
     groupSuccessor = normalizeDayPlan(previousGroupLayout, visibleTodayLayoutTasks(groupDate, after), groupDate);
+  }
+  if (!skip && groupSuccessor) {
+    const source = previousGroupLayout.groups.find(group => group.finishMinutes && group.taskIds.includes(task.id));
+    const remaining = source && groupSuccessor.groups.find(group => group.id === source.id);
+    if (remaining) {
+      const duration = groupDuration(remaining.taskIds, new Map(tasks.map(record => [record.id, record])));
+      if (duration) remaining.finishMinutes = groupFinishMinutes(new Date(completedAt), duration);
+      else delete remaining.finishMinutes;
+    }
   }
   const repeatRule = completedTask.recurrence;
   let successor = null;

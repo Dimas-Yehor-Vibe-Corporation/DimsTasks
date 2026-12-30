@@ -424,6 +424,12 @@ function scheduledEnd(start, minutes) {
   return { time, offset: days ? ` +${days} дн.` : "" };
 }
 
+function groupFinishMinutes(now, duration) {
+  if (!validDuration(duration)) return null;
+  const minute = now.getHours() * 60 + now.getMinutes();
+  return Math.ceil((minute + 3) / 5) * 5 + duration;
+}
+
 function groupDuration(taskIds, tasksById) {
   let total = 0;
   for (const id of taskIds) {
@@ -735,7 +741,8 @@ function normalizeTodayGroups(layout, visible, date) {
     groupIds.add(group.id);
     colors.add(group.color);
     groups.push({ id: group.id, color: group.color, title: typeof group.title === "string" && group.title.trim() ? group.title.trim().slice(0, 80) : null,
-      collapsed: group.collapsed === true, taskIds });
+      collapsed: group.collapsed === true, taskIds,
+      ...(validDuration(group.finishMinutes) ? { finishMinutes: group.finishMinutes } : {}) });
   }
   if (!groups.length) return null;
   const items = [];

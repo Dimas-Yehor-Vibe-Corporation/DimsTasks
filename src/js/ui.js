@@ -1665,6 +1665,10 @@ function renderTasks(tasks, selectedIds = new Set(), taskLists = [], taskProject
   if (groupedToday) {
     const tasksById = new Map(active.map(task => [task.id, task]));
     const groups = new Map(layout.groups.map(group => [group.id, group]));
+    const selectedGroup = selectedGroupIds.size === 1 && groups.get([...selectedGroupIds][0]);
+    const clock = document.querySelector("#estimate-group");
+    clock.hidden = layout.date !== localDateValue() || !selectedGroup || !groupDuration(selectedGroup.taskIds, tasksById);
+    clock.setAttribute("aria-pressed", String(Boolean(selectedGroup?.finishMinutes)));
     const placedIds = new Set(layout.groups.flatMap(group => group.taskIds));
     for (const item of layout.items) if (item.type === "task") placedIds.add(item.id);
     const newlyVisible = active.filter(task => !placedIds.has(task.id)).map(task => rows.get(task.id));
@@ -1689,6 +1693,8 @@ function renderTasks(tasks, selectedIds = new Set(), taskLists = [], taskProject
       const duration = formatDuration(groupDuration(group.taskIds, tasksById));
       const earliest = showEarliestGroupTime ? earliestGroupTime(group.taskIds, tasksById) : null;
       toggle.dataset.groupLabel = `групу «${groupTitle}»${duration ? `, залишилось ${duration}` : ""}${earliest ? `, найраніший час ${earliest}` : ""}`;
+      const finish = layout.date === localDateValue() && scheduledEnd("00:00", group.finishMinutes);
+      if (finish && duration) toggle.dataset.groupLabel += `, розрахункове завершення ${finish.time}${finish.offset}`;
       updateGroupToggleLabel(toggle, group.collapsed);
       const label = document.createElement("span");
       label.className = "today-group-label";
@@ -1709,7 +1715,12 @@ function renderTasks(tasks, selectedIds = new Set(), taskLists = [], taskProject
       if (duration) {
         const total = document.createElement("span");
         total.className = "today-group-duration";
-        total.textContent = duration;
+        if (finish) {
+          const icon = document.querySelector("#estimate-group svg").cloneNode(true);
+          const detail = document.createElement("small");
+          detail.textContent = `(${duration})`;
+          total.append(icon, finish.time + finish.offset, detail);
+        } else total.textContent = duration;
         label.append(total);
       }
       toggle.append(label);
