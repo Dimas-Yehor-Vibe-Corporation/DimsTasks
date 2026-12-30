@@ -48,6 +48,7 @@
         </div>
       </div>
         <div id="selected-group-actions" class="selection-actions" aria-label="Дії з вибраними групами" hidden>
+          <button id="estimate-group" class="toolbar-action" type="button" hidden aria-label="Розрахувати час завершення" title="Розрахувати завершення. Утримуйте, щоб вимкнути"><svg class="selection-glyph" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg></button>
           <button id="rename-selected-group" class="toolbar-action" type="button" aria-label="Перейменувати групу" aria-haspopup="dialog"><span class="rename-group-icon" aria-hidden="true">T</span></button>
           <button id="recolor-selected-group" class="toolbar-action" type="button" aria-label="Змінити колір групи" aria-haspopup="dialog"><svg class="selection-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3a9 9 0 0 0 0 18h1.1a1.6 1.6 0 0 0 1.1-2.7 1.6 1.6 0 0 1 1.1-2.7H17a5 5 0 0 0 5-5A9 9 0 0 0 12 3Z"/><circle cx="7.5" cy="11" r=".8" fill="currentColor" stroke="none"/><circle cx="10" cy="7" r=".8" fill="currentColor" stroke="none"/><circle cx="15" cy="7" r=".8" fill="currentColor" stroke="none"/><circle cx="18" cy="11" r=".8" fill="currentColor" stroke="none"/></svg></button>
           <button id="delete-selected-group" class="toolbar-action destructive" type="button" aria-label="Видалити вибрані групи" aria-haspopup="dialog"><span class="trash-icon" aria-hidden="true"></span></button>
@@ -314,7 +315,10 @@
   <div class="settings-panel">
     <header class="settings-header">
       <button id="settings-close" class="settings-close" type="button" aria-label="Повернутися до головного меню"><span aria-hidden="true"></span></button>
-      <h2 id="settings-title">Налаштування</h2>
+      <div>
+        <h2 id="settings-title">Налаштування</h2>
+        <p id="settings-release">__RELEASE_LABEL__</p>
+      </div>
     </header>
     <div class="settings-search-field">
       <input id="settings-search" type="search" placeholder="Пошук налаштувань" aria-label="Пошук налаштувань" aria-controls="settings-search-results" autocomplete="off">
@@ -498,7 +502,7 @@
         </div>
       </details>
     </div>
-    <p class="settings-version"><span>__RELEASE_LABEL__</span><button id="check-app-update" type="button" data-settings-keywords="нова версія">Перевірити оновлення</button></p>
+    <p class="settings-version"><button id="check-app-update" type="button" data-settings-keywords="нова версія">Перевірити оновлення</button></p>
   </div>
 </section>
 <dialog id="keyword-picker" class="list-dropdown-options list-picker-sheet" hidden></dialog>

@@ -273,3 +273,5 @@ IndexedDB 4 додає store `trash` із ключем `id` без змін до
 У НаГ → «Кошик» доступні відновлення, «Видалити назавжди», «Очистити кошик» і «Строк зберігання». «Відмінити» в тості стосується конкретної дії й має коротке вікно. Окрема дія «Очистити дані» вилучає вибрані робочі дані напряму. Вибір усіх її категорій очищає також Кошик.
 
 Налаштування `trash-retention` у store `settings` містить `days` зі значенням 2, 7, 14 або 30. За відсутності налаштування діє 7 днів. Сплив обчислюється від початкового часу видалення за чинним строком. Формат резервної копії 34 містить записи кошика і його строк. Копії попередніх форматів мають порожній кошик і типовий строк при заміні даних. Імпорт перевіряє знімки й розміщення та відкидає прострочені записи.
+
+Day-plan groups may store a positive integer `finishMinutes`, a local minute offset from the plan's midnight including day overflow. Today displays this snapshot until explicitly cleared or recalculated. Completing a member updates it in the same transaction, so undo restores the previous estimate. No database migration is required.

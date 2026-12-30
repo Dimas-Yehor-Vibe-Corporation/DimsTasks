@@ -11,6 +11,12 @@ const { openTestApp } = require("./e2e-helper");
     const search = settings.getByRole("searchbox", { name: "Пошук налаштувань" });
     const results = settings.locator("#settings-search-results");
     const fullSettings = settings.locator(".settings-list");
+    const release = settings.locator("#settings-release");
+    await release.waitFor();
+    const version = await release.textContent();
+    assert.match(version, /^Версія (?:\d+\.\d+\.\d+|розробки · [a-f0-9]{12})/);
+    const releaseBox = await release.boundingBox();
+    assert.ok(releaseBox && releaseBox.y >= 0 && releaseBox.y + releaseBox.height <= 844);
     const appearance = settings.locator(".settings-group").filter({ has: page.locator("#settings-appearance-heading") });
     const theme = appearance.locator("#theme-toggle");
     const systemTheme = appearance.locator("#system-theme-toggle");
@@ -22,6 +28,8 @@ const { openTestApp } = require("./e2e-helper");
     await nightTheme.waitFor();
     assert.match(await results.locator("li").first().innerText(), /^Нічна тема/);
     await fullSettings.waitFor({ state: "hidden" });
+    await release.waitFor();
+    assert.equal(await release.textContent(), version);
 
     await search.fill("старт екран");
     await results.getByRole("button", { name: "Стартовий екран Вигляд і запуск", exact: true }).waitFor();
@@ -54,6 +62,12 @@ const { openTestApp } = require("./e2e-helper");
     await search.fill("період зберігання журналу");
     await results.getByRole("button", { name: "Період зберігання журналу Діагностика", exact: true }).click();
     await settings.locator("#diagnostics-retention").waitFor();
+
+    await search.fill("нова версія");
+    await results.getByRole("button", { name: /Перевірити оновлення/ }).click();
+    await settings.locator("#check-app-update").waitFor();
+    assert.equal(await search.inputValue(), "");
+    assert.equal(await release.textContent(), version);
 
     await page.click("#settings-close");
     await settings.waitFor({ state: "hidden" });

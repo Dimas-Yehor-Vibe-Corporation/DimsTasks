@@ -32,17 +32,24 @@ async function manuallyCheckForAppUpdate() {
   }
 }
 
+const settingsRelease = document.getElementById("settings-release");
+const settingsBuildId = document.querySelector('meta[name="dimstasks-build"]')?.content;
+if (settingsRelease.textContent === "Версія розробки" && settingsBuildId) {
+  settingsRelease.textContent += ` · ${settingsBuildId}`;
+}
+
 let versionTapAnimation;
-els.checkAppUpdate.parentElement.addEventListener("click", ({ target }) => {
-  const item = target.closest("button, span");
-  if (!item || motionReduced.matches) return;
+function animateVersionTap({ currentTarget: item }) {
+  if (motionReduced.matches) return;
   versionTapAnimation?.cancel();
   versionTapAnimation = item.animate(
     [{ scale: 1 }, { scale: 0.94, offset: 0.28 }, { scale: 1.04, offset: 0.66 }, { scale: 1 }],
     { duration: 320, easing: "ease-out" }
   );
-}, { capture: true });
+}
 
+settingsRelease.addEventListener("click", animateVersionTap);
+els.checkAppUpdate.addEventListener("click", animateVersionTap);
 els.checkAppUpdate.addEventListener("click", manuallyCheckForAppUpdate);
 
 if ("serviceWorker" in navigator) {

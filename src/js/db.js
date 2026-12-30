@@ -863,19 +863,9 @@ const settingsDb = {
     const removed = taskChanges.filter(change => change.remove).map(change => change.id);
     const edits = taskChanges.filter(change => !change.remove);
     const update = (stores, _tx, data) => {
-      if (localDateValue() !== currentLocalDate) throw new Error("Настала нова доба");
-      if (layout && (layout.date !== date || !isValidDayPlanShape({ ...layout, id: dayPlanId(date) }))) {
-        throw new Error("Денне компонування більше не актуальне");
-      }
-      const key = dayPlanId(date);
-      const current = data.settings.find(record => record.id === key) || null;
-      const shape = value => value ? JSON.stringify({ date: value.date, groups: value.groups, items: value.items }) : null;
-      if (shape(current) !== shape(expected)) throw new Error("Денне компонування змінилося");
-      if (layout) {
-        const now = new Date().toISOString();
-        stores.settings.put({ id: key, entityVersion: 1, date,
-          groups: layout.groups, items: layout.items, createdAt: current?.createdAt || now, updatedAt: now });
-      } else if (current) stores.settings.delete(key);
+      const current = data.settings.find(record => record.id === dayPlanId(date)) || null;
+      if (!sameDayPlan(current, expected)) throw new Error("Денне компонування змінилося");
+      writeDayPlan(stores.settings, current, layout, date);
       if (edits.length) writeTaskEdits(data, stores.tasks, edits, originals);
       afterWrite?.(data, stores);
     };
@@ -1057,6 +1047,28 @@ const settingsDb = {
   }
 };
 
+
+function sameDayPlan(first, second) {
+  const shape = value => value ? JSON.stringify({ date: value.date, groups: value.groups, items: value.items }) : null;
+  return shape(first) === shape(second);
+}
+
+function writeDayPlan(store, current, layout, date) {
+  if (localDateValue() !== currentLocalDate) throw new Error("Настала нова доба");
+  const id = dayPlanId(date);
+  if (!layout) {
+    if (current) store.delete(id);
+    return null;
+  }
+  if (layout.date !== date || !isValidDayPlanShape({ ...layout, id })) {
+    throw new Error("Денне компонування більше не актуальне");
+  }
+  const now = new Date().toISOString();
+  const record = { id, entityVersion: 1, date, groups: layout.groups, items: layout.items,
+    createdAt: current?.createdAt || now, updatedAt: now };
+  store.put(record);
+  return record;
+}
 
 async function readwriteSnapshot(names, action, readNames = names) {
   let result, failure;

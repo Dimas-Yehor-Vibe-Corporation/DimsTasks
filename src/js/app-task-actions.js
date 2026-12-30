@@ -933,41 +933,59 @@ async function completeTask(task, changes = {}, toggle, options = {}) {
   }
 }
 
-async function commitTaskCompletion(task, changes, toggle, { fromSearch = false, skip = false }) {
+async function commitTaskCompletion(task, changes, toggle, { skip = false }) {
   const diagnosticOp = diagnostics.start("task.complete", { task: task?.id, list: task?.listId });
   if (!task) return;
-  const completedAt = new Date().toISOString();
-  const completedTask = { ...task, ...changes, status: "completed", completedAt, updatedAt: completedAt };
-  const completionDay = localDateValue();
-  const groupDate = isDayList() ? activePlanDate() : fromSearch ? completionDay : null;
-  const storedGroupLayout = groupDate ? await settingsDb.todayLayout(groupDate) : null;
-  const previousGroupLayout = storedGroupLayout && isValidDayPlanShape(storedGroupLayout) ? storedGroupLayout : null;
-  let groupSuccessor = previousGroupLayout && groupDate === completionDay
-    ? carryTodayProjectGroup(previousGroupLayout, tasks, completedTask, groupDate, projects) : null;
-  // Save the post-completion plan atomically so undo can restore the original
-  // membership without overwriting a later move on either day.
-  if (!groupSuccessor && previousGroupLayout?.groups.some(group => group.taskIds.includes(task.id))) {
-    const after = tasks.map(record => record.id === task.id ? completedTask : record);
-    groupSuccessor = normalizeDayPlan(previousGroupLayout, visibleTodayLayoutTasks(groupDate, after), groupDate);
-  }
-  const repeatRule = completedTask.recurrence;
-  let successor = null;
-  const saveOccurrence = (data, stores) => {
-    const latest = data.tasks.find(item => item.id === task.id);
-    if (latest?.status !== "active" || latest.updatedAt !== task.updatedAt) throw new Error("Завдання вже змінилося");
-    successor = recurringSuccessor(completedTask, localDateValue(), completedAt, data.tasks, skip);
-    if (successor) stores.tasks.add(successor);
-    if (skip) stores.tasks.delete(task.id);
-    else stores.tasks.put({ ...completedTask, recurrence: null });
-  };
+  const now = new Date();
+  const completedAt = now.toISOString();
+  const completionDay = formatLocalDate(now);
+  const planDates = [completionDay, nextLocalDate(now)];
+  const storesForCompletion = [...TASK_PLACEMENT_STORES, "settings", "projects"];
+  let completedTask, successor;
+  const planChanges = [];
   try {
-    if (repeatRule && groupSuccessor) {
-      await settingsDb.changeTodayLayoutAndTasks(previousGroupLayout, groupSuccessor, groupDate, [completedTask], [task], saveOccurrence);
-    } else if (repeatRule) {
-      await readwriteSnapshot(TASK_PLACEMENT_STORES, saveOccurrence);
-    } else if (groupSuccessor) {
-      await diagnostics.bind(diagnosticOp, settingsDb.changeTodayLayoutAndTasks)(previousGroupLayout, groupSuccessor, groupDate, [completedTask], [task]);
-    } else await diagnostics.bind(diagnosticOp, taskDb.edit)(completedTask, task);
+    await diagnostics.bind(diagnosticOp, readwriteSnapshot)(storesForCompletion, (data, stores) => {
+      if (completionDay !== localDateValue()) throw new Error("Настала нова доба");
+      const latest = data.tasks.find(item => item.id === task.id);
+      if (latest?.status !== "active") throw new Error("Завдання вже змінилося");
+      completedTask = { ...latest, ...changes, status: "completed", completedAt, updatedAt: completedAt };
+      if (completedTask.recurrence && latest.updatedAt !== task.updatedAt) {
+        throw new Error("Завдання вже змінилося");
+      }
+      if (completedTask.recurrence) {
+        successor = recurringSuccessor(completedTask, completionDay, completedAt, data.tasks, skip);
+      }
+      const after = data.tasks.map(record => record.id === task.id ? completedTask : record);
+      if (successor) after.push(successor);
+      const remainingTasks = new Map(after.map(record => [record.id, record]));
+      for (const date of planDates) {
+        const before = data.settings.find(record => record.id === dayPlanId(date));
+        if (!before || !isValidDayPlanShape(before)) continue;
+        const source = before.groups.find(group => group.taskIds.includes(task.id));
+        if (!source && !before.items.some(item => item.type === "task" && item.id === task.id)) continue;
+        const today = date === completionDay;
+        const visible = visibleTodayLayoutTasks(date, after, data.projects);
+        const carried = today && carryTodayProjectGroup(before, data.tasks, completedTask, date, data.projects);
+        const next = normalizeDayPlan(carried || before, visible, date);
+        if (today && !skip && source?.finishMinutes) {
+          const remaining = next?.groups.find(group => group.id === source.id);
+          if (remaining) {
+            const finish = groupFinishMinutes(now, groupDuration(remaining.taskIds, remainingTasks));
+            if (finish === null) delete remaining.finishMinutes;
+            else remaining.finishMinutes = finish;
+          }
+        }
+        const saved = writeDayPlan(stores.settings, before, next, date);
+        planChanges.push({ before, saved });
+      }
+      if (completedTask.recurrence) {
+        if (successor) stores.tasks.add(successor);
+        if (skip) stores.tasks.delete(task.id);
+        else stores.tasks.put({ ...completedTask, recurrence: null });
+      } else {
+        writeTaskEdits(data, stores.tasks, [completedTask], [latest]);
+      }
+    });
   } catch (error) {
     diagnostics.error(diagnosticOp, error);
     if (toggle) toggle.disabled = false;
@@ -980,26 +998,37 @@ async function commitTaskCompletion(task, changes, toggle, { fromSearch = false,
     duration: 3000,
     action: async () => {
       const restored = { ...completedTask, status: "active", completedAt: null, updatedAt: new Date().toISOString() };
-      if (repeatRule) {
-        const undoOccurrence = (data, stores) => {
-          if (successor && data.tasks.find(item => item.id === successor.id)?.updatedAt !== successor.updatedAt) throw new Error("Наступне завдання вже змінилося");
-          if (!skip && data.tasks.find(item => item.id === task.id)?.updatedAt !== completedAt) throw new Error("Завдання вже змінилося");
-          if (successor) stores.tasks.delete(successor.id);
-          stores.tasks.put(restored);
-        };
-        try {
-          if (groupSuccessor && completionDay === localDateValue()) {
-            await settingsDb.changeTodayLayoutAndTasks(groupSuccessor, previousGroupLayout, groupDate, [], [], undoOccurrence);
-          } else await readwriteSnapshot(TASK_PLACEMENT_STORES, undoOccurrence);
-        } catch { toast("Не вдалося скасувати: завдання вже змінилося"); return; }
-      } else if (groupSuccessor && completionDay === localDateValue()) {
-        try {
-          await diagnostics.bind(diagnosticOp, settingsDb.changeTodayLayoutAndTasks)(groupSuccessor, previousGroupLayout, groupDate, [restored], [completedTask]);
-        } catch (error) {
-          diagnostics.error(diagnosticOp, error);
-          await diagnostics.bind(diagnosticOp, taskDb.edit)(restored, completedTask);
-        }
-      } else await diagnostics.bind(diagnosticOp, taskDb.edit)(restored, completedTask);
+      try {
+        await diagnostics.bind(diagnosticOp, readwriteSnapshot)([...TASK_PLACEMENT_STORES, "settings"], (data, stores) => {
+          const latest = data.tasks.find(item => item.id === task.id);
+          const currentSuccessor = successor && data.tasks.find(item => item.id === successor.id);
+          const canUndo = skip ? !latest : latest?.status === "completed" && latest.completedAt === completedAt;
+          if (!canUndo) {
+            throw new Error("Завдання вже змінилося");
+          }
+          if (completedTask.recurrence) {
+            if ((!skip && latest.updatedAt !== completedAt) ||
+                (successor && currentSuccessor?.updatedAt !== successor.updatedAt)) {
+              throw new Error("Завдання вже змінилося");
+            }
+            if (successor) stores.tasks.delete(successor.id);
+            stores.tasks.put(restored);
+          } else {
+            writeTaskEdits(data, stores.tasks, [restored], [completedTask]);
+          }
+          if (completionDay !== localDateValue()) return;
+          for (const { before, saved } of planChanges) {
+            const current = data.settings.find(record => record.id === before.id);
+            if (sameDayPlan(current, saved) && current?.updatedAt === saved?.updatedAt) {
+              writeDayPlan(stores.settings, current, before, before.date);
+            }
+          }
+        });
+      } catch (error) {
+        diagnostics.error(diagnosticOp, error);
+        toast("Не вдалося скасувати: завдання вже змінилося");
+        return;
+      }
       await refresh();
       toast("Виконання скасовано");
     }
