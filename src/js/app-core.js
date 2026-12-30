@@ -242,8 +242,8 @@ async function loadAndNormalizeTaskOrder() {
   renderCurrentTasks();
 }
 
-function visibleTodayLayoutTasks(date, records = tasks) {
-  return visibleProjectTasks(records, projects).filter(task => isTaskInDayPlan(task, date, localDateValue()))
+function visibleTodayLayoutTasks(date, records = tasks, projectRecords = projects) {
+  return visibleProjectTasks(records, projectRecords).filter(task => isTaskInDayPlan(task, date, localDateValue()))
     .map(task => ({ ...task, todayPosition: null }));
 }
 

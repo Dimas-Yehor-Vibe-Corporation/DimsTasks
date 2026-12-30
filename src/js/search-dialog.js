@@ -443,7 +443,7 @@ globalSearch.dialog.addEventListener("click", async event => {
       closeGlobalSearch();
       toast("Завдання додано");
     } else if (button.dataset.searchAction === "complete") {
-      await completeTask(tasks.find(task => task.id === id && task.status === "active"), {}, button, { fromSearch: true });
+      await completeTask(tasks.find(task => task.id === id && task.status === "active"), {}, button);
     } else if (["add-today", "remove-today"].includes(button.dataset.searchAction)) {
       if (!ensureCurrentDay()) {
         closeGlobalSearch();

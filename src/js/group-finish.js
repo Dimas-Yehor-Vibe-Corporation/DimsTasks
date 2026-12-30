@@ -3,19 +3,29 @@ const estimateButton = document.querySelector("#estimate-group");
 async function saveGroupEstimate(plan, group, edits = [], clear = false) {
   try {
     if (!ensureCurrentDay() || plan.date !== localDateValue()) throw new Error("Date changed");
-    const records = new Map(tasks.map(task => [task.id, task]));
-    const originals = edits.map(task => records.get(task.id));
-    for (const task of edits) {
-      const current = records.get(task.id);
-      if (!current || validDuration(current.durationMinutes)) throw new Error("Task changed");
-      records.set(task.id, { ...current, durationMinutes: task.durationMinutes,
-        updatedAt: task.updatedAt, lastEditedAt: task.lastEditedAt });
-    }
-    const updated = { ...group };
-    if (clear) delete updated.finishMinutes;
-    else updated.finishMinutes = groupFinishMinutes(new Date(), groupDuration(group.taskIds, records));
-    const next = { ...plan, groups: plan.groups.map(item => item.id === group.id ? updated : item) };
-    await settingsDb.changeTodayLayoutAndTasks(plan, next, plan.date, edits.map(task => records.get(task.id)), originals);
+    await readwriteSnapshot([...TASK_PLACEMENT_STORES, "settings"], (data, stores) => {
+      if (plan.date !== localDateValue()) throw new Error("Date changed");
+      const current = data.settings.find(record => record.id === dayPlanId(plan.date));
+      if (!sameDayPlan(current, plan)) throw new Error("Day plan changed");
+      const records = new Map(data.tasks.map(task => [task.id, task]));
+      const originals = edits.map(edit => records.get(edit.id));
+      const updatedTasks = edits.map((edit, index) => {
+        const task = originals[index];
+        if (!task || task.status !== "active" || isTaskCompleted(task) || validDuration(task.durationMinutes)) {
+          throw new Error("Task changed");
+        }
+        const updated = { ...task, ...edit };
+        records.set(task.id, updated);
+        return updated;
+      });
+      const updated = { ...group };
+      const finish = clear ? null : groupFinishMinutes(new Date(), groupDuration(group.taskIds, records));
+      if (finish === null) delete updated.finishMinutes;
+      else updated.finishMinutes = finish;
+      const next = { ...plan, groups: plan.groups.map(item => item.id === group.id ? updated : item) };
+      writeDayPlan(stores.settings, current, next, plan.date);
+      writeTaskEdits(data, stores.tasks, updatedTasks, originals);
+    });
     selectedTodayGroupIds.clear();
     await refresh();
   } catch {

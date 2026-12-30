@@ -667,6 +667,7 @@ label.settings-row:not(:has(:disabled)),button.settings-row { cursor:pointer; }
 .theme-icon { width:21px; height:21px; justify-self:center; border:2px solid currentColor; border-radius:50%; position:relative; }
 .theme-icon::after { content:""; position:absolute; width:17px; height:17px; left:5px; top:-4px; border-radius:50%; background:var(--surface); }
 #settings-screen .settings-header h2 { font-weight:700; }
+#settings-release { margin:4px 0 0; color:var(--muted); font-size:.76rem; line-height:1.4; overflow-wrap:anywhere; }
 #settings-screen .settings-list { gap:calc(var(--op-inset) * 2); }
 :is(#settings-screen,#title-help-dialog) .settings-group > summary {
   display:flex;
