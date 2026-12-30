@@ -960,7 +960,7 @@ async function commitTaskCompletion(task, changes, toggle, { skip = false }) {
       const remainingTasks = new Map(after.map(record => [record.id, record]));
       for (const date of planDates) {
         const before = data.settings.find(record => record.id === dayPlanId(date));
-        if (!isValidDayPlanShape(before)) continue;
+        if (!before || !isValidDayPlanShape(before)) continue;
         const source = before.groups.find(group => group.taskIds.includes(task.id));
         if (!source && !before.items.some(item => item.type === "task" && item.id === task.id)) continue;
         const today = date === completionDay;
