@@ -1191,8 +1191,8 @@ body.task-editor-open { overflow:hidden; }
 .description-edit-mode #task-form .detail-fields { display:flex; flex:1 1 auto; flex-direction:column; min-height:72px; overflow-y:auto; margin:0; }
 .description-edit-mode #task-form .detail-fields .rich-description-shell { display:flex; flex:1 1 auto; flex-direction:column; min-height:0; }
 .description-edit-mode #task-form .detail-fields .rich-description { flex:1 1 auto; height:auto!important; min-height:2.5em; max-height:none; overflow-y:auto; }
+.description-edit-mode #task-form .detail-fields:focus-within { min-height:calc(2.5em + 92px); }
 .description-edit-mode #task-form .detail-fields .rich-toolbar { flex:0 0 auto; }
-.description-edit-mode #task-form .detail-fields .rich-toolbar { position:sticky; bottom:0; z-index:2; background:var(--surface); }
 .description-edit-mode #task-form .description-edit-actions { display:flex; flex:0 0 auto; justify-content:space-between; gap:12px; margin-top:0; }
 .description-edit-mode #task-form .description-edit-actions button { flex:1 1 0; }
 
