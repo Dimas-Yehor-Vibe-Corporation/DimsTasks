@@ -3,13 +3,18 @@ name: Deploy GitHub Pages
 on:
   push:
     branches: [main]
-    tags: ["v*"]
+  # release-tag.yml also starts this after a version tag is pushed.
   workflow_dispatch:
 
 permissions:
   contents: read
   pages: write
   id-token: write
+
+# A rebuild of the same commit has the newer release label, so it replaces a run in progress.
+concurrency:
+  group: pages-${{ github.sha }}
+  cancel-in-progress: true
 
 jobs:
   checks:

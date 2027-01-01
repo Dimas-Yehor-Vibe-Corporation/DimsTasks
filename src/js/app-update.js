@@ -32,10 +32,11 @@ async function manuallyCheckForAppUpdate() {
   }
 }
 
-const settingsRelease = document.getElementById("settings-release");
+const releaseLabels = document.querySelectorAll(".release-label");
 const settingsBuildId = document.querySelector('meta[name="dimstasks-build"]')?.content;
-if (settingsRelease.textContent === "Версія розробки" && settingsBuildId) {
-  settingsRelease.textContent += ` · ${settingsBuildId}`;
+for (const label of releaseLabels) {
+  if (label.textContent === "Версія розробки" && settingsBuildId) label.textContent += ` · ${settingsBuildId}`;
+  label.addEventListener("click", animateVersionTap);
 }
 
 let versionTapAnimation;
@@ -48,7 +49,6 @@ function animateVersionTap({ currentTarget: item }) {
   );
 }
 
-settingsRelease.addEventListener("click", animateVersionTap);
 els.checkAppUpdate.addEventListener("click", animateVersionTap);
 els.checkAppUpdate.addEventListener("click", manuallyCheckForAppUpdate);
 
