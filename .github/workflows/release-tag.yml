@@ -1,0 +1,19 @@
+name: Publish release label
+
+# The tag is pushed after the merge, so the site is already built without it,
+# and the github-pages environment rejects deployments from tags. Rebuild from
+# main instead, so that Settings shows the new version.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  actions: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh workflow run pages.yml --ref main --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
